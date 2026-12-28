@@ -166,3 +166,17 @@ modules, three held-out probes per target and model-free Docker capsule replay.
 The local suite passed 40 tests, including a rejected partial candidate, exact
 replay and changed-oracle refusal. Static Jinja and Django manifest checks
 passed. The larger hosted tests use deliberately seeded faults, pending CI.
+
+### Release checks · 29 December 2026 IST
+
+7522a4a passed hosted runtime run 52361250161. The coordinated Jinja edit
+passed 453 regressions plus six probes. Django passed 47 plus three. Each
+rejected the first proposal and passed model-free Docker capsule replay.
+Both cases used seeded faults. Keep them separate from the historical cases.
+
+pip-audit reported advisories on MCP 1.29.0 and pytest 8.4.2. Upgraded to
+1.30.0 and 9.2.0 respectively. Repeat audits of the 45 Linux CPython 3.12
+wheels and six Docker Python packages reported no known vulnerabilities.
+Wheel and sdist passed strict Twine checks and the clean offline wheel install
+passed pip check and doctor. CI now also checks HTTPS chat compatibility with
+the hosted Qwen instance, hardened Docker flags and the Dockerfile.

@@ -68,6 +68,15 @@ class Chat:
                     for k in ("prompt_eval_count", "eval_count", "total_duration")
                     if type(body.get(k)) is int and body[k] >= 0
                 }
+            else:
+                if body["choices"][0].get("finish_reason") not in ("stop", None):
+                    raise ValueError("incomplete chat response")
+                usage = body.get("usage") or {}
+                self.usage = {
+                    k: usage[k]
+                    for k in ("prompt_tokens", "completion_tokens")
+                    if type(usage.get(k)) is int and usage[k] >= 0
+                }
             msg = body["message"] if self.local else body["choices"][0]["message"]
             return schema.model_validate_json(msg["content"])
         finally:

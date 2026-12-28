@@ -1,4 +1,5 @@
-FROM python:3.12-slim
-RUN python -m pip install --no-cache-dir MarkupSafe==3.0.2 pytest==8.4.2 pluggy==1.6.0 iniconfig==2.3.0 packaging==25.0 pygments==2.19.2
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+COPY requirements.txt /opt/requirements.txt
+RUN python -m pip install --only-binary=:all: --require-hashes --no-cache-dir -r /opt/requirements.txt
 USER 65534:65534
 WORKDIR /tmp

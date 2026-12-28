@@ -41,7 +41,7 @@ does not bundle these packages. License metadata below is provisional pending re
 - [pydantic 2.13.4](https://pypi.org/project/pydantic/2.13.4/) MIT
 - [pydantic_core 2.46.4](https://pypi.org/project/pydantic_core/2.46.4/) MIT
 - [Pygments 2.21.1](https://pypi.org/project/Pygments/2.21.1/) BSD-2-Clause
-- [pytest 8.4.2](https://pypi.org/project/pytest/8.4.2/) MIT
+- [pytest 9.2.0](https://pypi.org/project/pytest/9.2.0/) MIT
 - [rich 15.0.0](https://pypi.org/project/rich/15.0.0/) MIT
 - [shellingham 1.5.4](https://pypi.org/project/shellingham/1.5.4/) ISC License
 - [typer 0.16.0](https://pypi.org/project/typer/0.16.0/) MIT
@@ -59,7 +59,7 @@ or modifications distributed. Complete optional dependency notice review remains
 | --- | --- | --- | --- |
 | [FastAPI](https://pypi.org/project/fastapi/0.141.1/) | 0.141.1 | MIT | HTTP routes and request schemas |
 | [Uvicorn](https://pypi.org/project/uvicorn/0.38.0/) | 0.38.0 | BSD-3-Clause | Loopback ASGI server |
-| [MCP](https://pypi.org/project/mcp/1.29.0/) | 1.29.0 | MIT | FastMCP and stdio client |
+| [MCP](https://pypi.org/project/mcp/1.30.0/) | 1.30.0 | MIT | FastMCP and stdio client |
 | [HTTPX](https://pypi.org/project/httpx/0.28.1/) | 0.28.1 | BSD-3-Clause | Transport and tests |
 
 Unmodified dependencies installed via pip. Preserve applicable upstream notices

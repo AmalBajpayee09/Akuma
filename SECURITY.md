@@ -9,7 +9,7 @@ A malicious test can forge output. No result is certified as a verified repair.
 
 Linux Docker passed the controls in scripts/isolation.py. Independent audit is pending. Use only disposable test machines
 with Docker Engine or Docker Desktop in Linux containers mode. Prepare a trusted local
-image tagged akuma-runner:local containing Python 3.11+, pytest 8.4.2 and optional
+image tagged akuma-runner:local containing Python 3.11+, pytest 9.2.0 and optional
 Node 24/npm with required dependencies preinstalled. No image build or pull is automatic.
 Use akuma test --docker --repo examples/python. Expect a read-only source mount,
 non-root user, isolated tmpfs, disabled network, dropped capabilities and CPU, PID and

@@ -24,7 +24,7 @@ Linux x86_64, Python 3.12.16. These are the resolved runtime and optional browse
 | [jsonschema 4.26.0](https://pypi.org/project/jsonschema/4.26.0/) | MIT | COPYING 4f92a015a13c4d1a040bef018aa13430b4f1bc73b41b16bb846c346766de7439 |
 | [jsonschema-specifications 2025.9.1](https://pypi.org/project/jsonschema-specifications/2025.9.1/) | MIT | COPYING 42dcd63495f87b4eb7c7757afa379bb55a53f94afd7a5f657d9adf57236e515c |
 | [markdown-it-py 4.4.0](https://pypi.org/project/markdown-it-py/4.4.0/) | MIT | LICENSE 4a2260d6e2cd0f5a151a1e86dbfe7d3ed552b1e2beabf9941c1ba5c49cbce484, LICENSE.markdown-it 792c48c5a849a15fdf9e37e8bcf9e6d1dd13b32b46c642a748a0a46a9919d473 |
-| [mcp 1.29.0](https://pypi.org/project/mcp/1.29.0/) | MIT | LICENSE 5e13dbbc1d120fc2a03cecde7c91424ae2d7de11b63d58ded2f4431e261ee50d |
+| [mcp 1.30.0](https://pypi.org/project/mcp/1.30.0/) | MIT | LICENSE 5e13dbbc1d120fc2a03cecde7c91424ae2d7de11b63d58ded2f4431e261ee50d |
 | [mdurl 0.1.2](https://pypi.org/project/mdurl/0.1.2/) | MIT | LICENSE 7c605df6e28667a9603118e98274f64a49ce3eed0d26fccce9534a345e0ef955 |
 | [packaging 26.4](https://pypi.org/project/packaging/26.4/) | Apache-2.0 OR BSD-2-Clause | LICENSE cad1ef5bd340d73e074ba614d26f7deaca5c7940c3d8c34852e65c4909686c48, LICENSE.APACHE 0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594, LICENSE.BSD b70e7e9b742f1cc6f948b34c16aa39ffece94196364bc88ff0d2180f0028fac5 |
 | [playwright 1.56.0](https://pypi.org/project/playwright/1.56.0/) | Apache-2.0 | LICENSE 7fab1461b41970ff376f1c9303a637076bfaaeb71cd12dd3a1c44aaf59a1a2b9 |
@@ -36,7 +36,7 @@ Linux x86_64, Python 3.12.16. These are the resolved runtime and optional browse
 | [pyee 13.0.1](https://pypi.org/project/pyee/13.0.1/) | MIT | LICENSE 1ff556ca206b107f10e1c562ae454d3292e0296c3510eb90eb7f114caee32a66 |
 | [Pygments 2.21.1](https://pypi.org/project/Pygments/2.21.1/) | BSD-2-Clause | AUTHORS 71a83872ad82f57be692cf827e048e2cd51d45169cfa1ea3f28706d97a872c0f, LICENSE a9d66f1d526df02e29dce73436d34e56e8632f46c275bbdffc70569e882f9f17 |
 | [PyJWT 2.15.1](https://pypi.org/project/PyJWT/2.15.1/) | MIT | AUTHORS.rst 925ce43461029eedbf558ec0b7cf7fc4b045def5120ebb97937c70814071cf07, LICENSE 797a7a20231d4c433e9f1911db1731d06b5828b98f499819a034f7c0f56f5ce5 |
-| [pytest 8.4.2](https://pypi.org/project/pytest/8.4.2/) | MIT | AUTHORS c2017d6288262cf9c39aecc8e51df3422a9f2bbca1e4b55d28491022070c7577, LICENSE ca836a5f9ecca3b2f350230faa20a48fb8b145653b5568d784862df864706b9b |
+| [pytest 9.2.0](https://pypi.org/project/pytest/9.2.0/) | MIT | LICENSE ca836a5f9ecca3b2f350230faa20a48fb8b145653b5568d784862df864706b9b |
 | [python-dotenv 1.2.5](https://pypi.org/project/python-dotenv/1.2.5/) | BSD-3-Clause | LICENSE 80619b7049f08c81683ad0e01f08f257a840652dd71ee83146d36658c7d2c2b9 |
 | [python-multipart 0.0.37](https://pypi.org/project/python-multipart/0.0.37/) | Apache-2.0 | LICENSE.txt cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30 |
 | [referencing 0.37.0](https://pypi.org/project/referencing/0.37.0/) | MIT | COPYING 42dcd63495f87b4eb7c7757afa379bb55a53f94afd7a5f657d9adf57236e515c |

@@ -15,12 +15,16 @@ def test_identity():
     status=dict(line.split(':',1) for line in pathlib.Path('/proc/self/status').read_text().splitlines() if ':' in line)
     assert int(status['CapEff'],16)==0
     assert int(status['NoNewPrivs'])==1
+    assert int(status["Seccomp"])==2
+    import resource
+    assert resource.getrlimit(resource.RLIMIT_NOFILE)==(256,256)
 def test_network():
     assert {name for _,name in socket.if_nameindex()}=={'lo'}
 def test_mounts():
     assert not pathlib.Path('/var/run/docker.sock').exists()
     assert not pathlib.Path('/input/.git').exists()
     assert os.statvfs('/input').f_flag & os.ST_RDONLY
+    assert os.statvfs("/tmp").f_flag & os.ST_NOEXEC
     assert os.statvfs('/').f_flag & os.ST_RDONLY
     pathlib.Path('/tmp/scratch').write_text('ok')
 def test_limits():

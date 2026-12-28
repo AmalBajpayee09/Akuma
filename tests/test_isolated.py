@@ -146,3 +146,53 @@ def test_joint_repair_replay_and_drift(bundle, monkeypatch):
     assert manifest["hashes"] == {
         p.name: digest(p.read_bytes()) for p in root.iterdir()
     }
+
+
+def test_container_policy(tmp_path):
+    args = command("pytest", True, tmp_path)
+    required = {
+        "--network=none",
+        "--user=65534:65534",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges",
+        "--read-only",
+        "--ipc=none",
+        "--ulimit=nofile=256:256",
+        "--memory-swap=512m",
+        "--memory=512m",
+        "--pids-limit=96",
+        "--tmpfs=/tmp:rw,nosuid,nodev,noexec,size=128m",
+    }
+    assert required <= set(args)
+    assert args.count("--mount") == 1
+    assert args[args.index("--mount") + 1].endswith(",dst=/input,readonly")
+
+
+def test_incomplete_cloud_response(monkeypatch):
+    from akuma.repair.boundary import Choice
+
+    class Transport:
+        status = 200
+
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def request(self, *args):
+            pass
+
+        def getresponse(self):
+            return self
+
+        def read(self, size):
+            return (
+                b'{"choices":[{"finish_reason":"length","message":{"content":"{}"}}]}'
+            )
+
+        def close(self):
+            pass
+
+    monkeypatch.setenv("AKUMA_API_KEY", "example")
+    monkeypatch.setenv("AKUMA_CHAT_URL", "https://example.invalid/v1/chat/completions")
+    monkeypatch.setattr("http.client.HTTPSConnection", Transport)
+    with pytest.raises(ValueError, match="incomplete chat"):
+        Chat("openai", "test").complete({}, 10, Choice)
