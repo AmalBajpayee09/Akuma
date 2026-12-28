@@ -21,14 +21,36 @@ the CLI JSON. Flat Node TAP returned 0 with one passing test. Nested project SHA
 was missing in that smoke run. Fixed scoped Git detection and added a regression.
 All 15 tests passed locally. No models, cloud charges, Docker, Windows or hosted CI tested.
 
+## GitHub checkpoint · 28 December
+
+The GitHub connector published all five milestones on feat/akuma-v0.1 after
+initializing the empty branch with AGENTS.md. Terminal HTTPS authentication
+remained unavailable. Each remote commit was fetched and compared to the
+tested local tree with git diff --exit-code. All five comparisons were clean.
+
+| Original local commit | GitHub commit |
+| --- | --- |
+| 1507028 | 3bf473a |
+| 7888958 | c4a6938 |
+| c852531 | 33e1884 |
+| a0c33ce | 0192fb0 |
+| ff73aca | 5b07f60 |
+
+The first local history remains on checkpoint/day1-local. The working branch
+now tracks origin/feat/akuma-v0.1. All 15 tests passed again at 5b07f60.
+GitHub Actions completed successfully on all five milestone commits.
+
 ## Resume
-Read git log -5 --oneline and git status --short. If restoring from the handoff zip,
-extract it and clone its bundle with git clone -b feat/akuma-v0.1 Akuma.bundle Akuma.
-Only for that new bundle clone, set origin to https://github.com/AmalBajpayee09/Akuma.git
-using git remote set-url origin. Check remote branches and reconcile any changes
-before git push -u origin feat/akuma-v0.1. Compare git rev-parse HEAD to
-git ls-remote origin refs/heads/feat/akuma-v0.1. Never force.
-Run python -m pip install . and python -m pytest -q. Start A05 with
-akuma test --repo examples/python --trusted-local. Reproduce the same assertion
-twice on a pinned clean revision, then implement scratch patch policy and independent
-verification. No repair or release claim yet.
+
+Use the GitHub branch as the starting point. The Day 1 bundle predates publication.
+Do not push the old bundle history over the GitHub branch.
+
+    git clone -b feat/akuma-v0.1 https://github.com/AmalBajpayee09/Akuma.git
+    cd Akuma
+    python -m pip install .
+    python -m pytest -q
+    akuma test --repo examples/python --trusted-local
+
+Start A05 by reproducing the same assertion twice on a pinned clean revision.
+Then implement scratch patch policy and independent verification. No repair
+or release claim yet.
