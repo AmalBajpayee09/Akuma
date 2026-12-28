@@ -34,6 +34,8 @@ def command(adapter, docker, root):
         "akuma-" + uuid.uuid4().hex,
         "--network=none",
         "--read-only",
+        "--log-driver=none",
+        "--env=PYTHONHASHSEED=0",
         "--user=65534:65534",
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges",
@@ -139,7 +141,7 @@ def read_result(root: Path, name):
 # Fixed container entrypoint runs in a size-limited tmpfs. Only the input is mounted.
 WRAPPER = """
 import base64,json,pathlib,shutil,subprocess,sys
-shutil.copytree('/input','/tmp/project')
+shutil.copytree('/input','/tmp/project',copy_function=shutil.copyfile)
 root=pathlib.Path('/tmp/project')
 rc=subprocess.call(sys.argv[1:],cwd=root)
 if sys.argv[1]=='python':

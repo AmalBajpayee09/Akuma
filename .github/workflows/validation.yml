@@ -1,0 +1,48 @@
+name: Runtime validation
+on:
+  push:
+    branches: [feat/akuma-v0.1]
+    paths: ['src/**','containers/**','scripts/**','.github/workflows/validation.yml','pyproject.toml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: python -m pip install .
+      - run: python -m pytest -q --tb=short
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - run: docker build -t akuma-runner:local containers
+      - name: Verify container isolation and timeout cleanup
+        run: python scripts/isolation.py
+      - name: Start ephemeral CPU model server
+        run: |
+          docker run -d --name inference -p 127.0.0.1:11434:11434 ollama/ollama:0.11.10
+          curl --retry 10 --retry-connrefused --fail http://127.0.0.1:11434/api/version
+          docker exec inference ollama pull qwen2.5-coder:1.5b > /dev/null 2>&1
+          curl -fsS http://127.0.0.1:11434/api/tags
+      - name: Verify live model
+        run: python scripts/live_model.py
+      - if: always()
+        run: docker rm -f inference || true

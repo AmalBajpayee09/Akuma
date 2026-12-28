@@ -119,3 +119,10 @@ Resume from the remote feature branch. Review docs/RELEASE.md before any release
 work. A13 and A14 have fixture evidence. Pending checks are Windows, live Docker
 isolation, real model inference and licensing. Do not overwrite newer GitHub
 history with an older ZIP. No public release, tag or license has been issued.
+
+## Runtime validation · 28 December 2026 IST
+
+Resumed at 6379840. The local environment has no Docker daemon, Windows host or
+configured LLM. Added a Linux container image recipe, runtime policy checks,
+Ollama JSON schema output with measured token counters and a Windows CI job.
+Live outcomes are pending the first hosted run.

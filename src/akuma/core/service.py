@@ -331,13 +331,14 @@ def run_project(
                         patch = propose(
                             chat,
                             contract,
-                            min(30, budget.command_timeout_seconds, remaining),
+                            min(budget.command_timeout_seconds, remaining),
                         )
                         updated = approved(contract, patch)
                         save(
                             "PROPOSE",
                             attempt=attempt,
                             source=provider,
+                            usage=chat.usage,
                             accepted=updated is not None,
                         )
                         if updated:

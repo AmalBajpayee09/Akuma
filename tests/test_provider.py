@@ -49,3 +49,32 @@ def test_transport(monkeypatch, name):
     monkeypatch.setattr("http.client.HTTPSConnection", Connection)
     monkeypatch.setattr("http.client.HTTPConnection", Connection)
     assert generate(Chat(name, "example"), "Check limit", 1).test.startswith("def")
+
+
+def test_ollama_output(monkeypatch):
+    from akuma.repair.boundary import Choice
+
+    class Connection:
+        def __init__(self, host, port, timeout):
+            assert (host, port) == ("127.0.0.1", 11434)
+
+        def request(self, method, path, data, headers):
+            body = json.loads(data)
+            assert "operator" in body["format"]["properties"]
+            assert body["options"]["temperature"] == 0
+
+        def getresponse(self):
+            return self
+
+        status = 200
+
+        def read(self, size):
+            return b'{"done":true,"eval_count":9,"message":{"content":"{\\"operator\\":\\">=\\"}"}}'
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr("http.client.HTTPConnection", Connection)
+    client = Chat("ollama", "local")
+    assert client.complete({}, 2, Choice).operator == ">="
+    assert client.usage == {"eval_count": 9}

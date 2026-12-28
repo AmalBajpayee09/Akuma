@@ -19,13 +19,23 @@ class Chat:
             raise ValueError
         self.local = provider == "ollama"
         self.model = model
+        self.usage = {}
 
     def complete(self, request, timeout, schema=Proposal):
         headers = {"Content-Type": "application/json"}
         if self.local:
             conn = http.client.HTTPConnection("127.0.0.1", 11434, timeout=timeout)
             path = "/api/chat"
-            options = {"format": "json", "stream": False}
+            options = {
+                "format": schema.model_json_schema(),
+                "stream": False,
+                "options": {
+                    "temperature": 0,
+                    "seed": 0,
+                    "num_predict": 512,
+                    "num_ctx": 4096,
+                },
+            }
         else:
             url = urlsplit(os.environ["AKUMA_CHAT_URL"])
             if (
@@ -50,6 +60,14 @@ class Chat:
             if len(raw) > 65536:
                 raise ValueError
             body = json.loads(raw)
+            if self.local:
+                if body.get("done") is False or body.get("done_reason") == "length":
+                    raise ValueError("incomplete generation")
+                self.usage = {
+                    k: body[k]
+                    for k in ("prompt_eval_count", "eval_count", "total_duration")
+                    if type(body.get(k)) is int and body[k] >= 0
+                }
             msg = body["message"] if self.local else body["choices"][0]["message"]
             return schema.model_validate_json(msg["content"])
         finally:
