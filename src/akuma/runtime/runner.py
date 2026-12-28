@@ -143,7 +143,12 @@ WRAPPER = """
 import base64,json,pathlib,shutil,subprocess,sys
 shutil.copytree('/input','/tmp/project',copy_function=shutil.copyfile)
 root=pathlib.Path('/tmp/project')
+paths=[p.relative_to(root) for p in root.rglob('*') if p.is_file()]
 rc=subprocess.call(sys.argv[1:],cwd=root)
+for rel in paths:
+    path=root/rel
+    if path.is_symlink() or not path.is_file() or path.stat().st_size>500000 or path.read_bytes()!=(pathlib.Path('/input')/rel).read_bytes():
+        sys.exit(3)
 if sys.argv[1]=='python':
     payload=[]
     for name in ('.cases.json','.result.xml'):

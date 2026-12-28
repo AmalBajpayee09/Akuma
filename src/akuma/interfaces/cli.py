@@ -81,6 +81,7 @@ def run(
     repo: Path = Path("."),
     goal: str = "",
     reproduce: bool = False,
+    spec: Path | None = None,
     candidate: Path | None = None,
     provider: str | None = None,
     model: str | None = None,
@@ -97,6 +98,7 @@ def run(
         goal,
         reproduce,
         candidate=candidate,
+        spec=spec,
         provider=provider,
         model=model,
     )

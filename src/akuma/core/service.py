@@ -14,6 +14,7 @@ from akuma.evidence.store import Store
 from akuma.intelligence.scan import baseline, inventory
 from akuma.intelligence.selection import affected
 from akuma.providers.http import Chat
+from akuma.repair import isolated
 from akuma.repair.boundary import approved, propose
 from akuma.runtime.runner import command, execute, read_result
 from akuma.testing.adapters import clean, parse_pytest, parse_tap
@@ -61,6 +62,7 @@ def run_project(
     provider=None,
     model=None,
     base=None,
+    spec: Path | None = None,
     _id=None,
     _cancel=None,
 ):
@@ -79,6 +81,10 @@ def run_project(
         raise ValueError("repair only")
     if reproduce and suite != "all":
         raise ValueError("full suite required")
+    if spec and (
+        not docker or mode != "repair" or provider != "ollama" or not model or candidate
+    ):
+        raise ValueError("isolated specification requires Docker and Ollama")
     budget = config(root)
     runner = "trusted-local" if trusted_local else "docker" if docker else "none"
     settings = [
@@ -119,8 +125,33 @@ def run_project(
             seed=0,
         )
         run.environment = environment() if trusted_local else {}
+        external = None
+        if spec:
+            external = isolated.read_spec(spec, index["files"])
+            run.commit = external.revision
+            run.config_hash = digest(
+                (run.config_hash + external.model_dump_json()).encode()
+            )
+            run.environment = {
+                "image": isolated.image_id(),
+                "seed": 0,
+                "source": "manifest",
+            }
         if trusted_local:
             run.commit, run.dirty = baseline(root)
+
+        def original():
+            if external:
+                return (
+                    external.matches(inventory(root)["files"])
+                    and isolated.image_id() == run.environment["image"]
+                )
+            return (
+                baseline(root) == (run.commit, False)
+                and pinned(root, run.commit, index["files"])
+                and environment() == run.environment
+            )
+
         store.artifact(
             run,
             "inventory.json",
@@ -164,17 +195,25 @@ def run_project(
             raise Blocked("choose --docker or explicitly --trusted-local")
         if docker and not shutil.which("docker"):
             raise Blocked("Docker unavailable")
-        if reproduce and (
-            not trusted_local
-            or index["plan"] != ["pytest"]
-            or run.dirty is not False
-            or not pinned(root, run.commit, index["files"])
+        if reproduce and external and index["plan"] != ["pytest"]:
+            raise Blocked("requires pytest snapshot")
+        if (
+            reproduce
+            and not external
+            and (
+                not trusted_local
+                or index["plan"] != ["pytest"]
+                or run.dirty is not False
+                or not pinned(root, run.commit, index["files"])
+            )
         ):
             raise Blocked(
                 "requires a clean, fully indexed and tracked trusted pytest fixture"
             )
 
-        def check(adapter, stage, contract=None, updated=None, challenge=False):
+        def check(
+            adapter, stage, contract=None, updated=None, challenge=False, attempt=1
+        ):
             with tempfile.TemporaryDirectory() as tmp:
                 scratch = Path(tmp).resolve(strict=True) / "project"
                 scratch.mkdir()
@@ -186,6 +225,8 @@ def run_project(
                     if not unchanged(scratch, contract, updated, challenge):
                         raise Blocked("oracle mismatch")
                 argv = command(adapter, docker, scratch)
+                if external:
+                    argv[argv.index("akuma-runner:local")] = run.environment["image"]
                 if adapter == "pytest":
                     argv.extend(filters + selected)
                 timeout = min(
@@ -204,6 +245,7 @@ def run_project(
                 save(
                     stage,
                     adapter=adapter,
+                    attempt=attempt,
                     argv=[
                         "python",
                         "-B",
@@ -276,15 +318,17 @@ def run_project(
                 selection="full regression",
             )
             save("DIAGNOSE", **run.diagnosis)
-            if baseline(root) != (run.commit, False) or not pinned(
-                root, run.commit, index["files"]
-            ):
+            if not original():
                 raise Blocked("source changed during reproduction")
             if result != "REPRODUCED":
                 run.status = "INCONCLUSIVE"
                 run.reason = result
             elif mode == "repair":
-                contract = freeze(root, index["files"], run.diagnosis["locations"])
+                contract = (
+                    isolated.freeze_external(root, external, run.diagnosis["locations"])
+                    if external
+                    else freeze(root, index["files"], run.diagnosis["locations"])
+                )
                 if not contract:
                     run.verdict = "NEEDS_REVIEW"
                     raise Blocked("no unambiguous supported contract")
@@ -299,80 +343,111 @@ def run_project(
                         probe_hash=digest(contract.probes()),
                     ),
                 )
-                updated = None
-                if candidate:
-                    if (
-                        candidate.is_symlink()
-                        or not candidate.is_file()
-                        or candidate.stat().st_size > 8192
-                    ):
-                        raise Blocked("invalid patch input")
-                    patch = candidate.read_text(encoding="utf8")
-                    updated = approved(contract, patch)
-                    save(
-                        "PROPOSE",
-                        source="reviewed input",
-                        sha256=digest(patch.encode()),
-                        accepted=updated is not None,
-                    )
-                else:
+                if external:
                     if not budget.max_steps or clean(model) != model:
                         raise Blocked("invalid provider budget or model")
-                    chat = Chat(provider, model)
                     run.provider, run.model = provider, model
-                    for attempt in range(
-                        1, min(budget.max_steps, budget.max_attempts) + 1
-                    ):
-                        remaining = budget.run_timeout_seconds - (
-                            time.monotonic() - started
+
+                    def remaining():
+                        seconds = min(
+                            budget.command_timeout_seconds,
+                            budget.run_timeout_seconds - (time.monotonic() - started),
                         )
-                        if remaining <= 0:
+                        if seconds <= 0:
                             raise Blocked("run budget exhausted")
-                        patch = propose(
-                            chat,
-                            contract,
-                            min(budget.command_timeout_seconds, remaining),
-                        )
+                        return seconds
+
+                    run.verdict = isolated.attempt(
+                        contract, run, Chat(provider, model), check, save, remaining
+                    )
+                    if not original():
+                        raise Blocked("snapshot changed")
+                    store.get(run.run_id)
+                    if run.verdict == "VERIFIED":
+                        run.status = "PASSED"
+                        run.diagnosis["classification"] = "PRODUCT_DEFECT"
+                    elif run.verdict == "REJECTED":
+                        run.reason = "no candidate passed the frozen oracle"
+                    else:
+                        run.status = "INCONCLUSIVE"
+                        run.reason = "unsupported expression or uncertain test oracle"
+                else:
+                    updated = None
+                    if candidate:
+                        if (
+                            candidate.is_symlink()
+                            or not candidate.is_file()
+                            or candidate.stat().st_size > 8192
+                        ):
+                            raise Blocked("invalid patch input")
+                        patch = candidate.read_text(encoding="utf8")
                         updated = approved(contract, patch)
                         save(
                             "PROPOSE",
-                            attempt=attempt,
-                            source=provider,
-                            usage=chat.usage,
+                            source="reviewed input",
+                            sha256=digest(patch.encode()),
                             accepted=updated is not None,
                         )
-                        if updated:
-                            break
-                if not updated:
-                    run.verdict = "REJECTED"
-                    run.reason = "diff outside allowed single comparison edit"
-                else:
-                    run.candidate_diff = patch
-                    run.regression = check("pytest", "VERIFY", contract, updated)
-                    run.challenger = check(
-                        "pytest", "CHALLENGE", contract, updated, True
-                    )
-                    if (
-                        baseline(root) != (run.commit, False)
-                        or not pinned(root, run.commit, index["files"])
-                        or environment() != run.environment
-                    ):
-                        raise Blocked("baseline changed")
-                    store.get(run.run_id)
-                    run.verdict = evaluate(
-                        run.cases, run.reproduction, run.regression, run.challenger
-                    )
-                    if run.verdict == "VERIFIED":
-                        run.diagnosis["classification"] = "PRODUCT_DEFECT"
-                        run.status = "PASSED"
-                    elif run.verdict == "INCONCLUSIVE":
-                        run.status = "INCONCLUSIVE"
                     else:
-                        run.reason = "regression or challenger mismatch"
+                        if not budget.max_steps or clean(model) != model:
+                            raise Blocked("invalid provider budget or model")
+                        chat = Chat(provider, model)
+                        run.provider, run.model = provider, model
+                        for attempt in range(
+                            1, min(budget.max_steps, budget.max_attempts) + 1
+                        ):
+                            remaining = budget.run_timeout_seconds - (
+                                time.monotonic() - started
+                            )
+                            if remaining <= 0:
+                                raise Blocked("run budget exhausted")
+                            patch = propose(
+                                chat,
+                                contract,
+                                min(budget.command_timeout_seconds, remaining),
+                            )
+                            updated = approved(contract, patch)
+                            save(
+                                "PROPOSE",
+                                attempt=attempt,
+                                source=provider,
+                                usage=chat.usage,
+                                accepted=updated is not None,
+                            )
+                            if updated:
+                                break
+                    if not updated:
+                        run.verdict = "REJECTED"
+                        run.reason = "diff outside allowed single comparison edit"
+                    else:
+                        run.candidate_diff = patch
+                        run.regression = check("pytest", "VERIFY", contract, updated)
+                        run.challenger = check(
+                            "pytest", "CHALLENGE", contract, updated, True
+                        )
+                        if (
+                            baseline(root) != (run.commit, False)
+                            or not pinned(root, run.commit, index["files"])
+                            or environment() != run.environment
+                        ):
+                            raise Blocked("baseline changed")
+                        store.get(run.run_id)
+                        run.verdict = evaluate(
+                            run.cases, run.reproduction, run.regression, run.challenger
+                        )
+                        if run.verdict == "VERIFIED":
+                            run.diagnosis["classification"] = "PRODUCT_DEFECT"
+                            run.status = "PASSED"
+                        elif run.verdict == "INCONCLUSIVE":
+                            run.status = "INCONCLUSIVE"
+                        else:
+                            run.reason = "regression or challenger mismatch"
                 save(
                     "VERDICT",
                     verdict=run.verdict,
-                    provenance="function docstring, integer probes N-1, N, N+1",
+                    provenance="external frozen examples"
+                    if external
+                    else "function docstring, integer probes N-1, N, N+1",
                 )
     except KeyboardInterrupt:
         run.status = "CANCELLED"

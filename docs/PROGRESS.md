@@ -134,3 +134,10 @@ tokens. The separate Windows job had four inconclusive repair failures.
 Canonicalized temporary paths and added diagnostics and a relative-path test.
 The owner approved MIT for the original core. The built wheel contains the
 matching license text and MIT metadata.
+
+d8aabf8 passed the rerun on Windows (37 tests), Linux and live Docker/Ollama.
+The new isolated repair path validates an external hash manifest and source
+revision, localizes a reproduced assertion and limits the model to enumerated
+single comparison edits. The external oracle supplies three held-out examples.
+Hosted validation uses the pre-fix Boltons and Humanize revisions. No upstream
+test code runs on the host. Only the selected files are evaluated.
