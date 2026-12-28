@@ -50,3 +50,45 @@ def scan(
     except (OSError, ValueError):
         raise typer.BadParameter("Invalid or oversized project")
     typer.echo(json.dumps(result, indent=None if json_output else 2))
+
+
+def dispatch(repo, trusted_local, docker, suite, mode, goal):
+    from akuma.core.service import run_project
+
+    try:
+        run = run_project(repo, trusted_local, docker, suite, mode, goal)
+    except (OSError, ValueError):
+        raise typer.BadParameter("Check path, options and budget configuration")
+    typer.echo(run.model_dump_json())
+    raise typer.Exit({"PASSED": 0, "FAILED": 1, "CANCELLED": 130}.get(run.status, 3))
+
+
+@app.command()
+def test(
+    repo: Path = Path("."),
+    suite: str = "unit",
+    trusted_local: bool = False,
+    docker: bool = False,
+):
+    dispatch(repo, trusted_local, docker, suite, "analyze", "")
+
+
+@app.command()
+def run(
+    repo: Path = Path("."),
+    goal: str = "",
+    mode: str = "analyze",
+    trusted_local: bool = False,
+    docker: bool = False,
+):
+    dispatch(repo, trusted_local, docker, "all", mode, goal)
+
+
+@app.command()
+def report(run_id: str = typer.Option(...), format: str = "json"):
+    from akuma.evidence.store import Store, render
+
+    try:
+        typer.echo(render(Store().get(run_id), format))
+    except (ValueError, OSError):
+        raise typer.BadParameter("Unknown run, invalid format or damaged evidence")

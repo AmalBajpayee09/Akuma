@@ -1,0 +1,165 @@
+import json
+import platform
+import shutil
+import tempfile
+import time
+from collections import Counter
+from pathlib import Path
+
+from akuma.core.models import Budget, Run, digest, now
+from akuma.evidence.store import Store
+from akuma.intelligence.scan import baseline, inventory
+from akuma.runtime.runner import command, execute, read_result
+from akuma.testing.adapters import parse_pytest, parse_tap
+
+
+class Blocked(Exception):
+    pass
+
+
+def config(root):
+    path = root / "akuma.json"
+    if path.is_symlink():
+        raise ValueError("config symlink")
+    if not path.exists():
+        return Budget()
+    if not path.is_file() or path.stat().st_size > 4096:
+        raise ValueError("config size")
+    return Budget.model_validate_json(path.read_bytes())
+
+
+def snapshot(root, dest, files, docker):
+    for path, info in files.items():
+        src = root / path
+        if src.is_symlink() or not src.resolve().is_relative_to(root):
+            raise Blocked("unsafe input")
+        data = src.read_bytes()
+        if digest(data) != info["sha256"]:
+            raise Blocked("source changed")
+        target = dest / path
+        target.parent.mkdir(exist_ok=True, parents=True)
+        target.write_bytes(data)
+        target.chmod(0o644)
+    if docker:
+        dest.chmod(0o777)
+
+
+def run_project(
+    repo: Path, trusted_local=False, docker=False, suite="unit", mode="analyze", goal=""
+):
+    started = time.monotonic()
+    root = repo.resolve(strict=True)
+    if trusted_local and docker:
+        raise ValueError("conflicting runners")
+    if suite not in ("unit", "all") or mode not in ("analyze", "repair"):
+        raise ValueError("unsupported suite or mode")
+    budget = config(root)
+    runner = "trusted-local" if trusted_local else "docker" if docker else "none"
+    settings = [budget.model_dump(), runner, suite, mode, goal]
+    run = Run(
+        repo_id=digest(str(root).encode()),
+        budget=budget,
+        runner=runner,
+        mode=mode,
+        config_hash=digest(json.dumps(settings).encode()),
+    )
+    store = Store()
+    save = lambda stage, **kw: store.save(run, stage, **kw)
+    try:
+        save("DISCOVER")
+        index = inventory(root)
+        save(
+            "BASELINE",
+            platform=platform.system(),
+            python=platform.python_version(),
+            seed=0,
+        )
+        if trusted_local:
+            run.commit, run.dirty = baseline(root)
+        store.artifact(
+            run,
+            "inventory.json",
+            {digest(k.encode()): v["sha256"] for k, v in index["files"].items()},
+        )
+        save("PLAN", adapters=index["plan"], commit=run.commit, dirty=run.dirty)
+        if mode == "repair":
+            raise Blocked("repair unavailable")
+        if not index["plan"]:
+            raise Blocked("no supported test suite")
+        if not trusted_local and not docker:
+            raise Blocked("choose --docker or explicitly --trusted-local")
+        if docker and not shutil.which("docker"):
+            raise Blocked("Docker unavailable")
+        failed = False
+        for adapter in index["plan"]:
+            with tempfile.TemporaryDirectory() as tmp:
+                scratch = Path(tmp)
+                snapshot(root, scratch, index["files"], docker)
+                argv = command(adapter, docker, scratch)
+                timeout = min(
+                    budget.command_timeout_seconds,
+                    budget.run_timeout_seconds - (time.monotonic() - started),
+                )
+                if timeout <= 0:
+                    raise Blocked("run budget exhausted")
+                meta, out = execute(argv, scratch, timeout)
+                save(
+                    "EXECUTE",
+                    adapter=adapter,
+                    argv=["python", "-B", "-c", "<pytest recorder>"]
+                    if adapter == "pytest"
+                    else argv[-4:],
+                    **meta,
+                )
+                if meta["timeout"]:
+                    raise Blocked("timeout")
+                if meta["exit_code"] not in (0, 1):
+                    raise Blocked("environment or collection error")
+                cases = (
+                    parse_pytest(
+                        read_result(scratch, ".cases.json"),
+                        read_result(scratch, ".result.xml"),
+                    )
+                    if adapter == "pytest"
+                    else parse_tap(out)
+                )
+                if not cases or len(set(c.id for c in cases)) != len(cases):
+                    raise Blocked("missing or duplicate cases")
+                run.cases.extend(cases)
+                has_failure = any(c.status in ("fail", "error") for c in cases)
+                if bool(meta["exit_code"]) != has_failure:
+                    raise Blocked("inconsistent test evidence")
+                if not any(c.status in ("pass", "fail", "error") for c in cases):
+                    raise Blocked("no executed checks")
+                failed |= has_failure
+        save(
+            "TRIAGE",
+            counts=dict(Counter(c.status for c in run.cases)),
+            failures=[
+                dict(
+                    id=c.id,
+                    classification="ENVIRONMENT" if c.status == "error" else "UNKNOWN",
+                    location=c.location,
+                )
+                for c in run.cases
+                if c.status in ("fail", "error")
+            ],
+        )
+        run.status = "FAILED" if failed else "PASSED"
+    except KeyboardInterrupt:
+        run.status = "CANCELLED"
+    except Blocked as exc:
+        run.status = "BLOCKED"
+        run.reason = str(exc)
+    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+        run.status = "INCONCLUSIVE"
+        run.reason = "unavailable input, runtime or invalid reporter data"
+    store.artifact(run, "results.json", [c.model_dump() for c in run.cases])
+    save("EVIDENCE", artifacts=run.artifacts)
+    run.finished_at = now()
+    save(
+        "REPORT",
+        status=run.status,
+        duration_ms=int((time.monotonic() - started) * 1000),
+    )
+    return run
