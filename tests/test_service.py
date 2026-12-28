@@ -110,3 +110,35 @@ def test_git_baseline(tmp_path):
     assert baseline(tmp_path) == (git("rev-parse", "HEAD").decode().strip(), False)
     (tmp_path / "test_a.py").write_text("")
     assert baseline(tmp_path)[1] is True
+
+
+def test_nested_baseline(tmp_path):
+    import subprocess
+    from akuma.intelligence.scan import baseline
+
+    root = tmp_path / "repo"
+    nested = root / "sub"
+    nested.mkdir(parents=True)
+
+    def git(*args):
+        return subprocess.check_output(
+            [
+                "git",
+                "-c",
+                "user.email=test@example.invalid",
+                "-c",
+                "user.name=test",
+                *args,
+            ],
+            cwd=root,
+        )
+
+    git("init", "-q")
+    source = nested / "module.py"
+    source.write_text("x=1")
+    git("add", ".")
+    git("commit", "-qm", "nested fixture")
+    (root / "unrelated").write_text("unrelated change")
+    assert baseline(nested) == (git("rev-parse", "HEAD").decode().strip(), False)
+    source.write_text("x=2")
+    assert baseline(nested)[1]

@@ -23,3 +23,27 @@ and the core uses AST instead of adding parser bindings. Full license review pen
 - [schemathesis/schemathesis](https://github.com/schemathesis/schemathesis/tree/cd78fd2586511d88638afd4a77b0c8be09806d2d) MIT
 - [tarpas/pytest-testmon](https://github.com/tarpas/pytest-testmon/tree/415aa3dd74e3d1774fe0533922a62795d7e2342c) MIT
 - [tree-sitter/py-tree-sitter](https://github.com/tree-sitter/py-tree-sitter/tree/3d308931cb856fc0451b7aea984a2c5af7fc2438) MIT
+
+## Clean environment inventory
+Direct dependencies use public APIs with no modifications. Typer and Click provide CLI parsing,
+Pydantic validates schemas, pytest runs cases and coverage.py supplies JSON.
+Keep upstream license and copyright notices when redistributing. This source tree
+does not bundle these packages. License metadata below is provisional pending release review.
+
+- [annotated-types 0.9.0](https://pypi.org/project/annotated-types/0.9.0/) MIT
+- [click 8.2.1](https://pypi.org/project/click/8.2.1/) BSD-3-Clause
+- [coverage 7.10.7](https://pypi.org/project/coverage/7.10.7/) Apache-2.0
+- [iniconfig 2.3.1](https://pypi.org/project/iniconfig/2.3.1/) MIT
+- [markdown-it-py 4.4.0](https://pypi.org/project/markdown-it-py/4.4.0/) review license file
+- [mdurl 0.1.2](https://pypi.org/project/mdurl/0.1.2/) review license file
+- [packaging 26.4](https://pypi.org/project/packaging/26.4/) Apache-2.0 OR BSD-2-Clause
+- [pluggy 1.7.0](https://pypi.org/project/pluggy/1.7.0/) MIT
+- [pydantic 2.13.4](https://pypi.org/project/pydantic/2.13.4/) MIT
+- [pydantic_core 2.46.4](https://pypi.org/project/pydantic_core/2.46.4/) MIT
+- [Pygments 2.21.1](https://pypi.org/project/Pygments/2.21.1/) BSD-2-Clause
+- [pytest 8.4.2](https://pypi.org/project/pytest/8.4.2/) MIT
+- [rich 15.0.0](https://pypi.org/project/rich/15.0.0/) MIT
+- [shellingham 1.5.4](https://pypi.org/project/shellingham/1.5.4/) ISC License
+- [typer 0.16.0](https://pypi.org/project/typer/0.16.0/) review license file
+- [typing-inspection 0.4.5](https://pypi.org/project/typing-inspection/0.4.5/) MIT
+- [typing_extensions 4.16.0](https://pypi.org/project/typing_extensions/4.16.0/) PSF-2.0

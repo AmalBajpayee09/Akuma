@@ -1,8 +1,48 @@
-# Akuma
-Local reliability agent under development. Python 3.11+.
+# Akuma · Day 1 development preview
+
+Scan a project, run existing unit tests in a disposable source snapshot and keep a local audit trail. Python 3.11+ required. Tested on Linux with Python 3.12 and Node 24. No account or model required.
+
+## Start
+
+From the project root, create and activate a virtual environment.
+
+Linux
+
+    python3 -m venv .venv
+    source .venv/bin/activate
+
+Windows PowerShell (setup instructions, not tested)
+
+    py -3.12 -m venv .venv
+    .\.venv\Scripts\Activate.ps1
+
+Then run
 
     python -m pip install .
     akuma doctor
-    akuma scan --repo . --json
+    akuma scan --repo examples/python --json
+    akuma test --repo examples/python --trusted-local
+    akuma test --repo examples/node --trusted-local
+    akuma report --run-id RUN_ID --format html > report.html
+    python -m pytest -q
 
-See docs/FEATURE_MATRIX.md for scope.
+The Python example deliberately exits 1. A basket worth exactly 500 should get free shipping. The below-threshold case passes. Copy the desired run_id from the JSON into the report command. Node and npm are required for the TAP example and integration tests.
+
+## Trust and limitations
+
+Only use --trusted-local on code you trust completely. Tests, plugins, package scripts and Git filters can execute with your privileges. A scratch copy protects against accidental edits only. Without an execution flag the test command records a blocked run. Review [SECURITY.md](SECURITY.md) before enabling Docker.
+
+Run akuma init --repo PATH once to create akuma.json without overwriting existing files. Defaults are 12 model steps, 3 repair attempts, 120 seconds per command and 1800 seconds per run. Only unit tests are supported. The all suite selects all detected unit adapters. The run command uses the same service. Goals contribute to the configuration hash only. Repair is blocked.
+
+The scanner copies indexed Python, JS/TS and selected manifests only. No hidden files, dependencies, data fixtures or automatic installs. Use self-contained examples. Arbitrary projects may need assets missing from the snapshot. PASSED applies only to reported checks. Always inspect counts. Reports support json, html and markdown. Set AKUMA_HOME to an owner-only folder outside your project or use ~/.akuma. Delete that folder when idle to erase all local history. Keep reports private.
+
+Exit codes are 0 for command success, 1 for test failure, 2 for invalid input, 3 for blocked or inconclusive execution and 130 for interrupted execution. Querying a saved failed run returns 0 if retrieval succeeds.
+
+## Optional provider
+
+    akuma generate --provider ollama --model MODEL --requirement "Test that ships_free accepts 500"
+    akuma coverage coverage.json
+
+Supply an installed local model at loopback port 11434. For cloud use, explicitly choose --provider openai and configure AKUMA_CHAT_URL with your trusted full HTTPS chat completions endpoint and AKUMA_API_KEY through a secret manager. Only enter public requirements. The provider receives the supplied text. Drafts are untrusted JSON for review and are never executed. Coverage imports existing coverage.py JSON totals.
+
+See [feature status](docs/FEATURE_MATRIX.md), [progress](docs/PROGRESS.md) and [design](docs/DECISIONS.md).

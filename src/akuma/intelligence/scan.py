@@ -106,8 +106,12 @@ def baseline(root):
         ).strip()
 
     try:
-        if Path(os.fsdecode(git("rev-parse", "--show-toplevel"))).resolve() != root:
+        if not root.resolve().is_relative_to(
+            Path(os.fsdecode(git("rev-parse", "--show-toplevel"))).resolve()
+        ):
             return None, None
-        return git("rev-parse", "HEAD").decode(), bool(git("status", "--porcelain"))
+        return git("rev-parse", "HEAD").decode(), bool(
+            git("status", "--porcelain", "--", ".")
+        )
     except (OSError, subprocess.SubprocessError):
         return None, None
