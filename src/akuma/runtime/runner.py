@@ -55,7 +55,7 @@ def command(adapter, docker, root):
     ]
 
 
-def execute(argv, cwd, timeout):
+def execute(argv, cwd, timeout, cancel=None):
     env = {
         k: os.environ[k] for k in ("PATH", "SYSTEMROOT", "WINDIR") if k in os.environ
     }
@@ -90,7 +90,16 @@ def execute(argv, cwd, timeout):
     thread.start()
     timed_out = False
     try:
-        proc.wait(timeout=timeout)
+        while proc.poll() is None:
+            if cancel is not None and cancel.is_set():
+                raise KeyboardInterrupt
+            remaining = timeout - (time.monotonic() - start)
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired(argv, timeout)
+            try:
+                proc.wait(timeout=min(remaining, 0.1))
+            except subprocess.TimeoutExpired:
+                continue
     except subprocess.TimeoutExpired:
         timed_out = True
     finally:

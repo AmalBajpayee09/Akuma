@@ -88,3 +88,8 @@ a revision or recorder change. A05–A09 have local evidence for the narrow revi
 fixture. Keep live model and isolation checks experimental. Continue with the
 shared API, dashboard and MCP consistency gate A13, followed by A14 and the
 release checklist. Do not publish a tag without approval.
+## Day 3 · 28 December 2026 IST
+
+Resumed from 9cf13ed. Added single-repo services, token and origin checks,
+single active job per server, process cancellation, scoped history, CLI tools,
+an explicit v1 report extension registry and official MCP stdio server.

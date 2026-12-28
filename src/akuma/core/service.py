@@ -61,6 +61,8 @@ def run_project(
     provider=None,
     model=None,
     base=None,
+    _id=None,
+    _cancel=None,
 ):
     started = time.monotonic()
     root = repo.resolve(strict=True)
@@ -92,10 +94,18 @@ def run_project(
         mode=mode,
         config_hash=digest(json.dumps(settings).encode()),
     )
+    if _id is not None:
+        from uuid import UUID
+
+        if not isinstance(_id, UUID):
+            raise ValueError("invalid job")
+        run.run_id = _id.hex
     store = Store()
     save = lambda stage, **kw: store.save(run, stage, **kw)
     try:
         save("DISCOVER")
+        if _cancel and _cancel.is_set():
+            raise KeyboardInterrupt
         index = inventory(root)
         save(
             "BASELINE",
@@ -168,7 +178,13 @@ def run_project(
                 )
                 if timeout <= 0:
                     raise Blocked("run budget exhausted")
-                meta, out = execute(argv, scratch, timeout)
+                if _cancel and _cancel.is_set():
+                    raise KeyboardInterrupt
+                meta, out = execute(
+                    argv, scratch, timeout, *([_cancel] if _cancel else [])
+                )
+                if _cancel and _cancel.is_set():
+                    raise KeyboardInterrupt
                 save(
                     stage,
                     adapter=adapter,

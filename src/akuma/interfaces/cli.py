@@ -262,3 +262,51 @@ def replay_capsule(path: Path, repo: Path = Path("."), trusted_local: bool = Fal
             )
         )
     )
+
+
+def workspace_for(repo, trusted_local, candidate):
+    from akuma.core.workspace import Workspace
+
+    try:
+        return Workspace(repo, trusted_local, candidate)
+    except (OSError, ValueError):
+        raise typer.BadParameter("Check repository, candidate and explicit trust")
+
+
+@app.command()
+def serve(
+    repo: Path = Path("."),
+    port: int = typer.Option(8765, min=1024, max=65535),
+    trusted_local: bool = False,
+    candidate: Path | None = None,
+):
+    """Start the loopback API, read-only unless explicitly trusted."""
+    import os
+    import secrets
+
+    import uvicorn
+
+    from akuma.interfaces.api import create_app
+
+    token = os.getenv("AKUMA_SERVER_TOKEN")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        typer.echo("Temporary local access token  " + token, err=True)
+    elif len(token) < 24 or not token.isascii():
+        raise typer.BadParameter("Invalid server token")
+    api = create_app(workspace_for(repo, trusted_local, candidate), token, port)
+    uvicorn.run(api, host="127.0.0.1", port=port, access_log=False, proxy_headers=False)
+
+
+@app.command()
+def mcp(
+    repo: Path = Path("."), trusted_local: bool = False, candidate: Path | None = None
+):
+    """Serve scoped MCP tools over stdio."""
+    from akuma.interfaces.mcp_server import server
+
+    workspace = workspace_for(repo, trusted_local, candidate)
+    try:
+        server(workspace).run(transport="stdio")
+    finally:
+        workspace.close()

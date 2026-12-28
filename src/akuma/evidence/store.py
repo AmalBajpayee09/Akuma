@@ -45,6 +45,14 @@ class Store:
             dict(path=name, sha256=digest(raw), size=len(raw), mime="application/json")
         )
 
+    def recent(self, repo_id):
+        with closing(sqlite3.connect(self.db)) as db:
+            rows = db.execute(
+                "SELECT data FROM runs WHERE json_extract(data,'$.repo_id')=? ORDER BY json_extract(data,'$.created_at') DESC LIMIT 50",
+                (repo_id,),
+            ).fetchall()
+        return [Run.model_validate_json(row[0]) for row in rows]
+
     def get(self, run_id):
         if not re.fullmatch("[0-9a-f]{32}", run_id):
             raise ValueError("bad ID")
