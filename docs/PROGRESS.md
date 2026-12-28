@@ -141,3 +141,20 @@ revision, localizes a reproduced assertion and limits the model to enumerated
 single comparison edits. The external oracle supplies three held-out examples.
 Hosted validation uses the pre-fix Boltons and Humanize revisions. No upstream
 test code runs on the host. Only the selected files are evaluated.
+
+## Live historical repairs · 29 December 2026 IST
+
+fb12279 passed unit CI and Windows. A connection reset during Ollama startup
+stopped the Linux validation before the historical tests. f719dc8 added bounded
+startup retries and a required model digest. [Run 52359012679](https://github.com/AmalBajpayee09/Akuma/actions/runs/52359012679)
+passed isolation, timeout cleanup, live fixture repair and two pinned historical
+cases. Boltons passed 22 checks on attempt one. Humanize rejected one proposal
+then passed six checks on attempt two. Counts include three extra probes each.
+Local Python 3.12 and Windows each passed 39 tests with one test-client
+deprecation warning. Linux 3.11 and 3.12 passed CI. See [results](RUNTIME_VALIDATION.md).
+
+Resume from the latest feat/akuma-v0.1 head. Keep the scope to reviewed
+examples and disposable hosts. Pending work includes independent isolation
+review, broader repair coverage, Docker evidence replay, cloud provider
+validation if enabled and release artifact review. MIT is approved. No release
+tag or publication authorized.

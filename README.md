@@ -16,7 +16,7 @@ Linux
     python3 -m venv .venv
     source .venv/bin/activate
 
-Windows PowerShell (setup instructions, not tested)
+Windows PowerShell (Python 3.12 suite tested on a GitHub Windows runner)
 
     py -3.12 -m venv .venv
     .\.venv\Scripts\Activate.ps1
@@ -84,7 +84,7 @@ Verify checks stored evidence. Replay executes a new run and compares outcomes. 
 
 **Scope.** Reproduction requires an explicitly trusted clean Git directory fully represented by the scanner. Every indexed file must match a Git blob byte for byte. Use LF checkouts. Repair currently supports one directly imported Python function with a single integer comparison, a docstring ending in “from N inclusive.” and an unambiguous failing assertion. The only accepted patch is the exact zero-context unified diff replacing > with >= at the same threshold. Other shapes are rejected or require review. No patch is applied to the source checkout. The oracle blocks skips, missing test IDs, regressions and changed protected files.
 
-For experimental model proposals replace --candidate examples/inclusive.diff with --provider ollama --model MODEL or explicitly configure the cloud provider described above. Only the numeric bound and predicate are supplied. A model may propose a comparison operator within budget. Live inference has not been validated. No provider is required for the reviewed example.
+For experimental model proposals replace --candidate examples/inclusive.diff with --provider ollama --model MODEL or explicitly configure the cloud provider described above. Only the numeric bound and predicate are supplied. A model may propose a comparison operator within budget. The live Ollama check uses qwen2.5-coder:1.5b. Cloud inference remains unverified. No provider is required for the reviewed example.
 
 **Quick selection.** For flat Python projects, akuma test --repo PATH --trusted-local --base COMMIT_SHA uses direct imports to select affected tests. Unmapped changes fall back to the full suite. Dynamic imports may be missed. Repair always runs full regression.
 
@@ -110,6 +110,10 @@ To exercise the dashboard run python scripts/check_dashboard.py from the clone.
   libraries. The API-only fixture runs without the browser extra.
 - If the dashboard refuses the connection, use 127.0.0.1 with the exact port and
   the token from this server process. Reloading clears the in-memory token.
+
+## Isolated Python repairs
+
+See [runtime validation](docs/RUNTIME_VALIDATION.md) for Docker setup, two historical cases, evidence and limits. The model chooses one bounded comparison edit at a time. Review the resulting diff before applying it. Original files remain unchanged.
 
 ## License
 

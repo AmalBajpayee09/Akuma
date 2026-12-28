@@ -7,7 +7,7 @@ and filters common credential patterns. This cannot identify arbitrary personal 
 Artifact hashes detect accidental modification under a trusted local database.
 A malicious test can forge output. No result is certified as a verified repair.
 
-Docker is experimental pending a live isolation audit. Use only disposable test machines
+Linux Docker passed the controls in scripts/isolation.py. Independent audit is pending. Use only disposable test machines
 with Docker Engine or Docker Desktop in Linux containers mode. Prepare a trusted local
 image tagged akuma-runner:local containing Python 3.11+, pytest 8.4.2 and optional
 Node 24/npm with required dependencies preinstalled. No image build or pull is automatic.
@@ -16,7 +16,7 @@ non-root user, isolated tmpfs, disabled network, dropped capabilities and CPU, P
 memory limits. Never mount credentials or a Docker socket inside the runner.
 Do not rely on this preview for hostile workloads. Report issues privately to the owner.
 
-## Day 2 evidence
+## Trusted-local evidence
 
 Use trusted local code only for reproduction and verification. Each phase uses a
 fresh directory with indexed, Git-matched files. It still runs with host privileges.
@@ -37,3 +37,13 @@ throughout the session. A project modified after granting trust can execute new 
 MCP relies on local process access. Only enable execution for trusted MCP clients.
 The API limits workers per instance. Separate CLI or MCP processes are independent.
 Report vulnerabilities privately to the owner and omit personal data and secrets.
+
+## Isolated repair
+
+Keep the specification outside the input tree and derive it from reviewed sources.
+A matching digest establishes consistency with that manifest. The revision is
+an operator assertion. Keep the daemon, model service and workspace under your
+control. Ollama receives the function name, failing example and comparison lines.
+Use only inputs suitable for that service. Held-out probes run separately inside
+the same trust boundary as the tested Python code. It can falsify results.
+A VERIFIED verdict covers the selected checks only. Review the patch independently.

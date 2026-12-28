@@ -1,0 +1,202 @@
+{
+  "job": "https://github.com/AmalBajpayee09/Akuma/actions/runs/52359012679/job/161945820962",
+  "commit": "f719dc87e2beed35ae66a3a4fb7aa74cd88b76c0",
+  "records": [
+    {
+      "status": "PASSED",
+      "reason": "",
+      "checks": [
+        [
+          "test_controls.py::test_identity",
+          "pass"
+        ],
+        [
+          "test_controls.py::test_network",
+          "pass"
+        ],
+        [
+          "test_controls.py::test_mounts",
+          "pass"
+        ],
+        [
+          "test_controls.py::test_limits",
+          "pass"
+        ]
+      ]
+    },
+    {
+      "status": "PASSED",
+      "reason": "",
+      "model": "qwen2.5-coder:1.5b",
+      "events": [
+        {
+          "stage": "PROPOSE",
+          "time": "2026-12-28T18:33:58.520647+00:00",
+          "attempt": 1,
+          "source": "ollama",
+          "usage": {
+            "prompt_eval_count": 47,
+            "eval_count": 9,
+            "total_duration": 2812520020
+          },
+          "accepted": true
+        }
+      ],
+      "verdict": "VERIFIED",
+      "exits": [
+        1,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "repo": "mahmoud/boltons",
+      "revision": "8a2a93d8213e1fa4da30c8167ab1a18caad17a17",
+      "verdict": "VERIFIED",
+      "reason": "",
+      "status": "PASSED",
+      "diagnosis": {
+        "result": "REPRODUCED",
+        "locations": [
+          {
+            "path": "boltons/strutils.py",
+            "symbol": "bytes2human",
+            "start": 551,
+            "end": 570,
+            "assertion": "test_examples.py:3"
+          }
+        ],
+        "selection": "full regression",
+        "classification": "PRODUCT_DEFECT"
+      },
+      "image": "sha256:42cbbedf7051df53ba2c68c0a9d61406f22ef957d238d3a8760d02f27f2c5ff0",
+      "model": "qwen2.5-coder:1.5b",
+      "executions": [
+        [
+          "EXECUTE",
+          1
+        ],
+        [
+          "REPRODUCE",
+          1
+        ],
+        [
+          "VERIFY",
+          0
+        ],
+        [
+          "CHALLENGE",
+          0
+        ]
+      ],
+      "proposals": [
+        {
+          "stage": "PROPOSE",
+          "time": "2026-12-28T18:34:08.669288+00:00",
+          "attempt": 1,
+          "source": "ollama",
+          "choice": 1,
+          "usage": {
+            "prompt_eval_count": 179,
+            "eval_count": 7,
+            "total_duration": 4387143601
+          },
+          "options": 3
+        }
+      ],
+      "lines": [
+        565
+      ],
+      "baseline": 19,
+      "regression": 19,
+      "challenge": 22,
+      "failures": [
+        "test_examples.py::test_example_0"
+      ]
+    },
+    {
+      "repo": "python-humanize/humanize",
+      "revision": "b95a05e9dcc3e75213e00468aff47c7aa9a8a00a",
+      "verdict": "VERIFIED",
+      "reason": "",
+      "status": "PASSED",
+      "diagnosis": {
+        "result": "REPRODUCED",
+        "locations": [
+          {
+            "path": "humanize/time.py",
+            "symbol": "naturaltime",
+            "start": 42,
+            "end": 93,
+            "assertion": "test_examples.py:3"
+          }
+        ],
+        "selection": "full regression",
+        "classification": "PRODUCT_DEFECT"
+      },
+      "image": "sha256:42cbbedf7051df53ba2c68c0a9d61406f22ef957d238d3a8760d02f27f2c5ff0",
+      "model": "qwen2.5-coder:1.5b",
+      "executions": [
+        [
+          "EXECUTE",
+          1
+        ],
+        [
+          "REPRODUCE",
+          1
+        ],
+        [
+          "VERIFY",
+          1
+        ],
+        [
+          "VERIFY",
+          0
+        ],
+        [
+          "CHALLENGE",
+          0
+        ]
+      ],
+      "proposals": [
+        {
+          "stage": "PROPOSE",
+          "time": "2026-12-28T18:34:15.420708+00:00",
+          "attempt": 1,
+          "source": "ollama",
+          "choice": 1,
+          "usage": {
+            "prompt_eval_count": 234,
+            "eval_count": 7,
+            "total_duration": 4450319573
+          },
+          "options": 3
+        },
+        {
+          "stage": "PROPOSE",
+          "time": "2026-12-28T18:34:19.128039+00:00",
+          "attempt": 2,
+          "source": "ollama",
+          "choice": 1,
+          "usage": {
+            "prompt_eval_count": 203,
+            "eval_count": 7,
+            "total_duration": 3295001633
+          },
+          "options": 2
+        }
+      ],
+      "lines": [
+        88,
+        90
+      ],
+      "baseline": 3,
+      "regression": 3,
+      "challenge": 6,
+      "failures": [
+        "test_examples.py::test_example_0"
+      ]
+    }
+  ]
+}

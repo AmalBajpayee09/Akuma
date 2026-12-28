@@ -8,3 +8,6 @@
 - Added local REST, dashboard, MCP stdio and explicit report extensions.
 - Added marked API and browser fixtures, benchmark and install checks.
 - Preserved RUNNING until final evidence is written, even when the baseline fails.
+- Added Linux isolation checks, Ollama model selection, Windows CI and isolated
+  comparison repair for pinned Python snapshots with external test examples.
+- Included the MIT license and package license metadata.

@@ -9,3 +9,9 @@ Day 3 added the official MCP SDK, FastAPI and Playwright headless shell.
 Linux x86_64 local validation uses Python 3.12.16 and Node 24.24.0.
 The CLI environment still lacks Docker and a live model. Remote publication
 uses the GitHub connector and verified Git fetches.
+
+## Hosted checks after Day 3
+
+Actions supplies Windows Python 3.12 and Node 24, plus a separate disposable
+Linux Docker host with cgroup v2 and a loopback CPU Ollama server.
+See [runtime results](RUNTIME_VALIDATION.md). Docker Desktop is untested.

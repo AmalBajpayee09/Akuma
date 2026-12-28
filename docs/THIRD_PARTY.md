@@ -34,8 +34,8 @@ does not bundle these packages. License metadata below is provisional pending re
 - [click 8.2.1](https://pypi.org/project/click/8.2.1/) BSD-3-Clause
 - [coverage 7.10.7](https://pypi.org/project/coverage/7.10.7/) Apache-2.0
 - [iniconfig 2.3.1](https://pypi.org/project/iniconfig/2.3.1/) MIT
-- [markdown-it-py 4.4.0](https://pypi.org/project/markdown-it-py/4.4.0/) review license file
-- [mdurl 0.1.2](https://pypi.org/project/mdurl/0.1.2/) review license file
+- [markdown-it-py 4.4.0](https://pypi.org/project/markdown-it-py/4.4.0/) MIT
+- [mdurl 0.1.2](https://pypi.org/project/mdurl/0.1.2/) MIT
 - [packaging 26.4](https://pypi.org/project/packaging/26.4/) Apache-2.0 OR BSD-2-Clause
 - [pluggy 1.7.0](https://pypi.org/project/pluggy/1.7.0/) MIT
 - [pydantic 2.13.4](https://pypi.org/project/pydantic/2.13.4/) MIT
@@ -44,7 +44,7 @@ does not bundle these packages. License metadata below is provisional pending re
 - [pytest 8.4.2](https://pypi.org/project/pytest/8.4.2/) MIT
 - [rich 15.0.0](https://pypi.org/project/rich/15.0.0/) MIT
 - [shellingham 1.5.4](https://pypi.org/project/shellingham/1.5.4/) ISC License
-- [typer 0.16.0](https://pypi.org/project/typer/0.16.0/) review license file
+- [typer 0.16.0](https://pypi.org/project/typer/0.16.0/) MIT
 - [typing-inspection 0.4.5](https://pypi.org/project/typing-inspection/0.4.5/) MIT
 - [typing_extensions 4.16.0](https://pypi.org/project/typing_extensions/4.16.0/) PSF-2.0
 
@@ -64,3 +64,16 @@ or modifications distributed. Complete optional dependency notice review remains
 
 Unmodified dependencies installed via pip. Preserve applicable upstream notices
 if distributing them. Metadata is not a completed redistribution review.
+
+## Validation inputs
+
+The owner approved MIT for original Akuma code. The [resolved Python inventory](DEPENDENCIES.md)
+records installed notice digests. Dependencies are separately installed.
+Redistributing container layers, Chromium or model weights is outside this package.
+
+- [Boltons](https://github.com/mahmoud/boltons/tree/8a2a93d8213e1fa4da30c8167ab1a18caad17a17) is BSD-3-Clause. See its [license](https://github.com/mahmoud/boltons/blob/8a2a93d8213e1fa4da30c8167ab1a18caad17a17/LICENSE).
+- [Humanize](https://github.com/python-humanize/humanize/tree/b95a05e9dcc3e75213e00468aff47c7aa9a8a00a) uses MIT at this revision. See its [license](https://github.com/python-humanize/humanize/blob/b95a05e9dcc3e75213e00468aff47c7aa9a8a00a/LICENCE).
+
+The benchmark downloads selected original files into temporary directories and
+checks their SHA-256 values. Akuma modifies only disposable copies during checks.
+No upstream repository files, model weights or browser binaries are bundled.
