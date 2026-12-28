@@ -12,7 +12,7 @@ Current version 0.1.0.dev1. No release tag or package publication.
 
 ## Before release
 
-- Obtain owner approval for the core license. No license grant is implied by a public repository.
+- MIT approved for the core. Keep LICENSE in the distribution.
 - Complete transitive license and dependency review, verify distribution name availability and review the release artifacts.
 - Validate Docker resource limits and Windows behavior on real hosts, or exclude them from supported targets.
 - Verify a real configured provider before advertising model-driven repairs. Local fixture evidence uses a reviewed diff.

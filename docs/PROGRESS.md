@@ -126,3 +126,11 @@ Resumed at 6379840. The local environment has no Docker daemon, Windows host or
 configured LLM. Added a Linux container image recipe, runtime policy checks,
 Ollama JSON schema output with measured token counters and a Windows CI job.
 Live outcomes are pending the first hosted run.
+
+62d30f3 passed the live Linux run in Actions 52357400600. Four Docker checks
+and timeout cleanup passed. Ollama 0.11.10 with qwen2.5-coder:1.5b returned
+a first-attempt verified edit on the bundled fixture, 47 input / 9 output
+tokens. The separate Windows job had four inconclusive repair failures.
+Canonicalized temporary paths and added diagnostics and a relative-path test.
+The owner approved MIT for the original core. The built wheel contains the
+matching license text and MIT metadata.

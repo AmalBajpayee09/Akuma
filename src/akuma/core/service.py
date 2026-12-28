@@ -176,7 +176,7 @@ def run_project(
 
         def check(adapter, stage, contract=None, updated=None, challenge=False):
             with tempfile.TemporaryDirectory() as tmp:
-                scratch = Path(tmp) / "project"
+                scratch = Path(tmp).resolve(strict=True) / "project"
                 scratch.mkdir()
                 snapshot(root, scratch, index["files"])
                 if contract:

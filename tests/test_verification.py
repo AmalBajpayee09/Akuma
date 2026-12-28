@@ -15,7 +15,10 @@ PATCH = Path("examples/inclusive.diff")
 def test_real_proof(project):
     old = (project / "pricing.py").read_bytes()
     run = run_project(project, True, mode="repair", candidate=PATCH)
-    assert run.verdict == "VERIFIED" and run.status == "PASSED"
+    assert run.verdict == "VERIFIED" and run.status == "PASSED", (
+        run.reason,
+        run.events,
+    )
     assert len(run.challenger) == 5 and len(run.regression) == 2
     assert [e["exit_code"] for e in run.events if "exit_code" in e] == [1, 1, 0, 0]
     assert (project / "pricing.py").read_bytes() == old
@@ -77,3 +80,15 @@ def test_provider_budget(project, monkeypatch):
     run = run_project(project, True, mode="repair", provider="ollama", model="stub")
     assert run.verdict == "VERIFIED"
     assert [e["attempt"] for e in run.events if e["stage"] == "PROPOSE"] == [1, 2]
+
+
+def test_canonical_scratch_root(project, monkeypatch):
+    from akuma.verification.oracle import unchanged
+
+    monkeypatch.chdir(project.parent)
+    contract = freeze(
+        project,
+        inventory(project)["files"],
+        [dict(path="pricing.py", symbol="ships_free")],
+    )
+    assert unchanged(Path("project"), contract, contract.original, False)

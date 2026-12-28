@@ -91,7 +91,7 @@ def unchanged(root, contract, expected, challenge):
         if (
             p.is_symlink()
             or not p.is_file()
-            or not p.resolve().is_relative_to(root)
+            or not p.resolve().is_relative_to(root.resolve(strict=True))
             or digest(p.read_bytes())
             != (digest(expected) if name == contract.path else sha)
         ):

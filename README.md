@@ -110,3 +110,7 @@ To exercise the dashboard run python scripts/check_dashboard.py from the clone.
   libraries. The API-only fixture runs without the browser extra.
 - If the dashboard refuses the connection, use 127.0.0.1 with the exact port and
   the token from this server process. Reloading clears the in-memory token.
+
+## License
+
+Original Akuma code is distributed under the [MIT license](LICENSE). Third-party projects retain their own licenses.

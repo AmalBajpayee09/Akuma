@@ -9,6 +9,5 @@ for the offline benchmark.
 
 Describe the observable failure, expected behavior, regression test and platforms
 checked. Keep fixes scoped, avoid hidden network calls and preserve baseline tests.
-Use synthetic examples only. Exclude tokens, machine-specific logs and private
-repositories. Security concerns follow SECURITY.md. Await the owner's licensing
-decision before submitting third-party code or redistributing this preview.
+Use public or synthetic examples only. Exclude tokens, machine-specific logs and private projects.
+Preserve licenses and attribution for any third-party materials. Original Akuma code uses the MIT license.
