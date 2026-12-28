@@ -68,7 +68,7 @@ def dispatch(repo, trusted_local, docker, suite, mode, goal, reproduce=False, **
 @app.command()
 def test(
     repo: Path = Path("."),
-    suite: str = "unit",
+    suite: str = "all",
     base: str | None = None,
     trusted_local: bool = False,
     docker: bool = False,

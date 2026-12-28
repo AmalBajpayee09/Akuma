@@ -46,6 +46,7 @@ def port():
             thread.join(timeout=2)
 
 
+@pytest.mark.api
 @pytest.mark.parametrize(
     "total,status,body",
     [
@@ -65,6 +66,7 @@ def test_api(port, total, status, body):
         client.close()
 
 
+@pytest.mark.browser
 def test_browser(port):
     from playwright.sync_api import expect, sync_playwright
 

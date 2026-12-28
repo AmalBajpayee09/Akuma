@@ -142,3 +142,14 @@ def test_partial_result(project):
             and TOKEN not in html.text
         )
         assert "frame-ancestors 'none'" in html.headers["content-security-policy"]
+
+
+def test_filtered_api(project):
+    from akuma import run_project
+
+    assert run_project(project, True, suite="api").status == "BLOCKED"
+    api = run_project(Path("examples/web"), True, suite="api")
+    assert api.status == "PASSED" and len(api.cases) == 3
+    assert all("test_api" in case.id for case in api.cases)
+    with pytest.raises(ValueError):
+        run_project(project, True, mode="repair", suite="unit")

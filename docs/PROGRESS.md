@@ -100,3 +100,9 @@ check exposed a transient FAILED state during successful repair. Persisted
 in-flight runs now remain RUNNING until finished_at. Browser checks covered
 a live repair, JSON download equality, a fresh failing test run, switching
 history, and a 390px viewport.
+
+b338f59 matches the fetched dashboard milestone. The installed wheel passed
+pip check and 34 tests in a clean venv. Benchmark results in docs/BENCHMARK.md
+cover one reviewed Python edit and three rejected inputs. API and browser
+selection now uses fixed pytest markers. Full regression remains mandatory
+during reproduction and repair.

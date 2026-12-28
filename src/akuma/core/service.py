@@ -53,7 +53,7 @@ def run_project(
     repo: Path,
     trusted_local=False,
     docker=False,
-    suite="unit",
+    suite="all",
     mode="analyze",
     goal="",
     reproduce=False,
@@ -68,12 +68,17 @@ def run_project(
     root = repo.resolve(strict=True)
     if trusted_local and docker:
         raise ValueError("conflicting runners")
-    if suite not in ("unit", "all") or mode not in ("analyze", "repair"):
+    if suite not in ("unit", "api", "browser", "all") or mode not in (
+        "analyze",
+        "repair",
+    ):
         raise ValueError("unsupported suite or mode")
     if mode == "repair":
         reproduce = True
     elif candidate or provider or model:
         raise ValueError("repair only")
+    if reproduce and suite != "all":
+        raise ValueError("full suite required")
     budget = config(root)
     runner = "trusted-local" if trusted_local else "docker" if docker else "none"
     settings = [
@@ -122,8 +127,18 @@ def run_project(
             {digest(k.encode()): v["sha256"] for k, v in index["files"].items()},
         )
         selected = []
+        if suite in {"api", "browser"}:
+            if "pytest" not in index["plan"]:
+                raise Blocked("requires marked pytest suite")
+            index["plan"] = ["pytest"]
+        filters = {
+            "unit": ["-m", "not api and not browser"],
+            "api": ["-m", "api"],
+            "browser": ["-m", "browser"],
+            "all": [],
+        }[suite]
         if base:
-            if not trusted_local or reproduce:
+            if not trusted_local or reproduce or suite != "all":
                 raise Blocked("selection requires trusted analysis")
             if run.dirty is False:
                 selected = affected(root, base, index)
@@ -133,6 +148,7 @@ def run_project(
             commit=run.commit,
             dirty=run.dirty,
             selection=selected or "full",
+            suite=suite,
         )
         if mode == "repair" and (
             not budget.max_attempts
@@ -170,8 +186,8 @@ def run_project(
                     if not unchanged(scratch, contract, updated, challenge):
                         raise Blocked("oracle mismatch")
                 argv = command(adapter, docker, scratch)
-                if selected:
-                    argv.extend(selected)
+                if adapter == "pytest":
+                    argv.extend(filters + selected)
                 timeout = min(
                     budget.command_timeout_seconds,
                     budget.run_timeout_seconds - (time.monotonic() - started),
@@ -188,7 +204,14 @@ def run_project(
                 save(
                     stage,
                     adapter=adapter,
-                    argv=["python", "-B", "-c", "<pytest recorder>", *selected]
+                    argv=[
+                        "python",
+                        "-B",
+                        "-c",
+                        "<pytest recorder>",
+                        *filters,
+                        *selected,
+                    ]
                     if adapter == "pytest"
                     else argv[-4:],
                     **meta,
