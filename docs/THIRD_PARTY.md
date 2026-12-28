@@ -47,3 +47,8 @@ does not bundle these packages. License metadata below is provisional pending re
 - [typer 0.16.0](https://pypi.org/project/typer/0.16.0/) review license file
 - [typing-inspection 0.4.5](https://pypi.org/project/typing-inspection/0.4.5/) MIT
 - [typing_extensions 4.16.0](https://pypi.org/project/typing_extensions/4.16.0/) PSF-2.0
+
+The optional browser fixture uses [Playwright Python 1.56.0](https://pypi.org/project/playwright/1.56.0/)
+via its sync API. Tested with pyee 13.0.1, greenlet 3.5.6 and Chromium headless shell
+build 1194. Browser executables and libraries are installed separately. No copies
+or modifications distributed. Complete optional dependency notice review remains pending.

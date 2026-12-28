@@ -21,7 +21,7 @@ class Record:
             cases[report.nodeid]=dict(id=report.nodeid,status=status,duration_ms=int(report.duration*1000),
                 location=report.location[0]+':'+str((line or 0)+1))
 cases={}
-rc=pytest.main(['-q','-p','no:cacheprovider','--junitxml=.result.xml'],plugins=[Record()])
+rc=pytest.main(['-q','-p','no:cacheprovider','--junitxml=.result.xml',*sys.argv[1:]],plugins=[Record()])
 pathlib.Path('.cases.json').write_text(json.dumps(list(cases.values())))
 sys.exit(rc)
 """

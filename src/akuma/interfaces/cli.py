@@ -69,10 +69,11 @@ def dispatch(repo, trusted_local, docker, suite, mode, goal, reproduce=False, **
 def test(
     repo: Path = Path("."),
     suite: str = "unit",
+    base: str | None = None,
     trusted_local: bool = False,
     docker: bool = False,
 ):
-    dispatch(repo, trusted_local, docker, suite, "analyze", "")
+    dispatch(repo, trusted_local, docker, suite, "analyze", "", base=base)
 
 
 @app.command()

@@ -74,3 +74,17 @@ A09 added bounded export and replay. 28 tests passed locally. At e9bc485 the
 working CLI exported verified run c9dca61084d549869504c4dc317ff67a and replay
 b21225363c0d44e2b847f377b9824289 matched all four execution phases.
 Tests rejected modified files, unexpected paths and a different commit.
+
+359de4a was verified against the staged tree and passed hosted CI. Added opt-in
+direct-import selection and full-suite fallback. Local suite passed 29 tests.
+The initial browser run exposed an unavailable system Chromium binary. After
+installing Playwright's own headless shell the four web checks passed through
+akuma test --repo examples/web --trusted-local. The optional web example runs
+separately from the default test suite.
+
+### Next checkpoint
+Use the latest GitHub branch and README Day 2 commands. Re-export capsules after
+a revision or recorder change. A05–A09 have local evidence for the narrow reviewed
+fixture. Keep live model and isolation checks experimental. Continue with the
+shared API, dashboard and MCP consistency gate A13, followed by A14 and the
+release checklist. Do not publish a tag without approval.

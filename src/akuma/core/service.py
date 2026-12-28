@@ -12,6 +12,7 @@ from akuma.core.models import Budget, Run, digest, now
 from akuma.debugging.reproduce import classify, environment, localize, pinned
 from akuma.evidence.store import Store
 from akuma.intelligence.scan import baseline, inventory
+from akuma.intelligence.selection import affected
 from akuma.providers.http import Chat
 from akuma.repair.boundary import approved, propose
 from akuma.runtime.runner import command, execute, read_result
@@ -59,6 +60,7 @@ def run_project(
     candidate: Path | None = None,
     provider=None,
     model=None,
+    base=None,
 ):
     started = time.monotonic()
     root = repo.resolve(strict=True)
@@ -81,6 +83,7 @@ def run_project(
         reproduce,
         provider,
         model,
+        base,
     ]
     run = Run(
         repo_id=digest(str(root).encode()),
@@ -108,7 +111,19 @@ def run_project(
             "inventory.json",
             {digest(k.encode()): v["sha256"] for k, v in index["files"].items()},
         )
-        save("PLAN", adapters=index["plan"], commit=run.commit, dirty=run.dirty)
+        selected = []
+        if base:
+            if not trusted_local or reproduce:
+                raise Blocked("selection requires trusted analysis")
+            if run.dirty is False:
+                selected = affected(root, base, index)
+        save(
+            "PLAN",
+            adapters=index["plan"],
+            commit=run.commit,
+            dirty=run.dirty,
+            selection=selected or "full",
+        )
         if mode == "repair" and (
             not budget.max_attempts
             or not (candidate or (provider and model))
@@ -145,6 +160,8 @@ def run_project(
                     if not unchanged(scratch, contract, updated, challenge):
                         raise Blocked("oracle mismatch")
                 argv = command(adapter, docker, scratch)
+                if selected:
+                    argv.extend(selected)
                 timeout = min(
                     budget.command_timeout_seconds,
                     budget.run_timeout_seconds - (time.monotonic() - started),
@@ -155,7 +172,7 @@ def run_project(
                 save(
                     stage,
                     adapter=adapter,
-                    argv=["python", "-B", "-c", "<pytest recorder>"]
+                    argv=["python", "-B", "-c", "<pytest recorder>", *selected]
                     if adapter == "pytest"
                     else argv[-4:],
                     **meta,

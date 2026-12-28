@@ -1,4 +1,4 @@
-# Akuma · Day 1 development preview
+# Akuma · Day 2 development preview
 
 Scan a project, run existing unit tests in a disposable source snapshot and keep a local audit trail. Python 3.11+ required. Tested on Linux with Python 3.12 and Node 24. No account or model required.
 
@@ -32,7 +32,7 @@ The Python example deliberately exits 1. A basket worth exactly 500 should get f
 
 Only use --trusted-local on code you trust completely. Tests, plugins, package scripts and Git filters can execute with your privileges. A scratch copy protects against accidental edits only. Without an execution flag the test command records a blocked run. Review [SECURITY.md](SECURITY.md) before enabling Docker.
 
-Run akuma init --repo PATH once to create akuma.json without overwriting existing files. Defaults are 12 model steps, 3 repair attempts, 120 seconds per command and 1800 seconds per run. Only unit tests are supported. The all suite selects all detected unit adapters. The run command uses the same service. Goals contribute to the configuration hash only. Repair is blocked.
+Run akuma init --repo PATH once to create akuma.json without overwriting existing files. Defaults are 12 model steps, 3 repair attempts, 120 seconds per command and 1800 seconds per run. Only unit tests are supported. The all suite selects all detected unit adapters. The run command uses the same service. Goals contribute to the configuration hash only. Repair is limited to the contract below.
 
 The scanner copies indexed Python, JS/TS and selected manifests only. No hidden files, dependencies, data fixtures or automatic installs. Use self-contained examples. Arbitrary projects may need assets missing from the snapshot. PASSED applies only to reported checks. Always inspect counts. Reports support json, html and markdown. Set AKUMA_HOME to an owner-only folder outside your project or use ~/.akuma. Delete that folder when idle to erase all local history. Keep reports private.
 
@@ -46,3 +46,34 @@ Exit codes are 0 for command success, 1 for test failure, 2 for invalid input, 3
 Supply an installed local model at loopback port 11434. For cloud use, explicitly choose --provider openai and configure AKUMA_CHAT_URL with your trusted full HTTPS chat completions endpoint and AKUMA_API_KEY through a secret manager. Only enter public requirements. The provider receives the supplied text. Drafts are untrusted JSON for review and are never executed. Coverage imports existing coverage.py JSON totals.
 
 See [feature status](docs/FEATURE_MATRIX.md), [progress](docs/PROGRESS.md) and [design](docs/DECISIONS.md).
+
+## Day 2 · verify an inclusive boundary fix
+
+Run from the Git clone on Linux with the virtual environment active. Keep output files outside examples/python.
+
+    akuma run --repo examples/python --trusted-local --mode repair --candidate examples/inclusive.diff
+
+The supplied diff is a reviewed example. The first two executions should fail at 500. A scratch-only edit changes the comparator. Both original tests must then pass. A fresh copy runs both tests again alongside three independent probes derived from the function docstring. The original checkout keeps its defect. A VERIFIED verdict describes this observed evidence only. Use the printed run_id below.
+
+    akuma debug --run-id RUN_ID
+    akuma verify --run-id RUN_ID
+    akuma capsule export --run-id RUN_ID --out proof.zip
+    akuma capsule replay proof.zip --repo examples/python --trusted-local
+
+Verify checks stored evidence. Replay executes a new run and compares outcomes. Use a new archive name. A matching replay exits 0 even when replaying a reproduced failing baseline. Use --reproduce instead of --mode repair and --candidate to capture only a failure.
+
+**Scope.** Reproduction requires an explicitly trusted clean Git directory fully represented by the scanner. Every indexed file must match a Git blob byte for byte. Use LF checkouts. Repair currently supports one directly imported Python function with a single integer comparison, a docstring ending in “from N inclusive.” and an unambiguous failing assertion. The only accepted patch is the exact zero-context unified diff replacing > with >= at the same threshold. Other shapes are rejected or require review. No patch is applied to the source checkout. The oracle blocks skips, missing test IDs, regressions and changed protected files.
+
+For experimental model proposals replace --candidate examples/inclusive.diff with --provider ollama --model MODEL or explicitly configure the cloud provider described above. Only the numeric bound and predicate are supplied. A model may propose a comparison operator within budget. Live inference has not been validated. No provider is required for the reviewed example.
+
+**Quick selection.** For flat Python projects, akuma test --repo PATH --trusted-local --base COMMIT_SHA uses direct imports to select affected tests. Unmapped changes fall back to the full suite. Dynamic imports may be missed. Repair always runs full regression.
+
+## Optional web example
+
+On Linux in the activated environment, install the optional dependencies and browser explicitly.
+
+    python -m pip install ".[browser]"
+    PLAYWRIGHT_BROWSERS_PATH=0 python -m playwright install chromium --only-shell
+    akuma test --repo examples/web --trusted-local
+
+This pytest fixture starts a temporary loopback server. Three HTTP checks cover 499, 500 and invalid input. A headless Chromium click checks the displayed quote. This example requires browser system libraries. Generic API and browser suite commands remain unavailable.
