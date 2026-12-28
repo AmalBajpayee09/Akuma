@@ -1,8 +1,33 @@
-# Akuma · Local reliability agent · development preview
+# AKUMA Studio
 
-Scan a project, run existing unit tests in a disposable source snapshot and keep a local audit trail. Python 3.11+ required. Tested on Linux with Python 3.12 and Node 24. No account or model required.
+**Watch a test fail, review the fix and replay it without AI.**
 
-## Start
+[Try the sample](#first-run) · [Connect GitHub](docs/STUDIO.md) · [Benchmarks](docs/RUNTIME_VALIDATION.md) · [Security](SECURITY.md)
+
+![Akuma Studio showing the interactive shipping demo](docs/studio.webp)
+
+## First run
+
+Install Python 3.11+ and Git. The sample needs no GitHub account, Docker or model.
+
+**Windows** — [Download the source ZIP](https://github.com/AmalBajpayee09/Akuma/archive/refs/heads/feat/akuma-v0.1.zip), extract it and double-click **Start-Akuma.cmd**. The launcher installs the checkout in a dedicated environment and opens a private local browser tab. Keep its terminal open.
+
+**Linux and macOS** — use an activated virtual environment.
+
+    git clone -b feat/akuma-v0.1 https://github.com/AmalBajpayee09/Akuma.git
+    cd Akuma
+    python -m pip install .
+    akuma studio
+
+1. Click **Run sample fix**. A real pytest run catches the missing ₹500 boundary. The sample uses a bundled reviewed patch.
+2. Check the diff and click **Replay fix**. Akuma repeats the checks in a fresh copy.
+3. Download a **Proof card** for discussion or a **Capsule** for technical review. Review private artifacts before sharing.
+
+![Proof card from the bundled sample after replay](docs/proof.webp)
+
+For your own projects, choose **Connect GitHub**. Studio uses GitHub CLI sign-in, bounded Python snapshots, Docker and local Ollama. A verified patch must pass replay before you can approve a draft PR. [Setup and supported projects](docs/STUDIO.md).
+
+## CLI and developer setup
 
 Clone the development branch, then work in its root.
 
@@ -33,7 +58,7 @@ Then run
 
 The Python example deliberately exits 1. A basket worth exactly 500 should get free shipping. The below-threshold case passes. Copy the desired run_id from the JSON into the report command. Node and npm are required for the TAP example and integration tests.
 
-## Open the dashboard
+## Alternative single-project dashboard
 
     akuma serve --repo examples/python --trusted-local --candidate examples/inclusive.diff
 

@@ -16,3 +16,6 @@
 | Working locally | --suite api and --suite browser | Existing pytest markers, browser extra required for Chromium |
 | Working locally | Synthetic benchmark | One distinct inclusive-bound fixture, three rejection controls |
 | Planned | Generic OpenAPI and browser agents, distributed debugging, broad repair | No release claim |
+| Local Studio | GitHub CLI login, default branch selection and Docker runs | Python subset. GitHub archive read tested live. Interactive account consent requires the operator |
+| Local Studio | Live run log, download, model-free replay, shareable PNG | Browser tested on the sample. Session-specific approval |
+| Local Studio | Review and publish a new branch and draft PR | Simulated write tests. Requires a successful replay and explicit operator confirmation |

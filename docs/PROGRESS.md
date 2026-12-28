@@ -223,3 +223,12 @@ model-free replay, downloadable PNG proof cards and a draft review screen.
 Desktop and 390 px Chromium checks passed against the installed wheel. The
 API test with simulated GitHub, Docker and model transports refuses unverified,
 changed and duplicate draft requests. No remote user PR was created.
+
+### Onboarding · 29 December 2026 IST
+
+4251d30 passed 51 local tests, Linux CI, Windows and the hosted Studio Docker
+repair and replay step. Added real screenshots from the Chromium sample run,
+a Windows installer/launcher for a trusted checkout, a launcher CI job and
+a guide to authentication, optional sharing and publication safeguards.
+The GitHub archive smoke uses read-only permissions. Real account sign-in
+and draft submission were not performed. Resume from the remote branch tip.

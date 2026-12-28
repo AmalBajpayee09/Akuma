@@ -13,3 +13,6 @@
 - Included the MIT license and package license metadata.
 - Added coordinated edits, linked call repair, Docker replay, larger upstream
   validation, hash-locked Linux dependencies and source archive testing.
+- Added Studio with GitHub CLI sign-in, repository selection, one-click tests,
+  live progress, proof cards, replay approval and draft PR creation.
+- Added a Windows launcher and self-contained local sample.

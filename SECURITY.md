@@ -55,3 +55,19 @@ Hadolint checks the Dockerfile. Neither these checks nor pip-audit constitute
 independent certification of the runtime. Use a disposable isolated worker with
 no credentials. Review external specifications, paired changes and test coverage
 before applying any diff.
+
+## Studio
+
+Run Studio for a single local operator. The private launch URL contains a
+temporary access token in its fragment. The UI stores this token in the
+current tab and clears the fragment. Close the tab and terminate Studio when
+finished. The GitHub CLI can persist its own credentials separately. Review
+its credential storage and account scopes before connecting.
+
+The sample runs bundled code on the host. Remote archives use bounded input
+selection and the Docker runner. Repository expectations and model proposals
+are untrusted. Studio reconstructs the supported edit, verifies the base
+revision and checks the original file bytes before preparing a draft. Confirm
+the repository and proposed branch before publishing. GitHub may trigger
+workflows on branch creation even if the PR request fails. Never run Studio
+as a shared public service. Inspect GitHub for partial writes after a timeout.

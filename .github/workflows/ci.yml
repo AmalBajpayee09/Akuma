@@ -65,3 +65,16 @@ jobs:
       - run: python scripts/github_read.py
         env:
           GH_TOKEN: ${{ github.token }}
+  windows-launcher:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install through the Windows launcher without opening a browser
+        shell: cmd
+        run: call Start-Akuma.cmd --check
