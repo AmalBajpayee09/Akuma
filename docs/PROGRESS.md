@@ -68,3 +68,9 @@ inclusive-bound repair from a reviewed diff or an explicitly selected provider.
 The original and repeat returned 1, regression and challenger returned 0, with
 two original and three held-out checks. Original source remained unchanged.
 Provider retry test used a double. Live inference still untested.
+
+e9bc485 and ced69af both passed hosted CI and match the local branch history.
+A09 added bounded export and replay. 28 tests passed locally. At e9bc485 the
+working CLI exported verified run c9dca61084d549869504c4dc317ff67a and replay
+b21225363c0d44e2b847f377b9824289 matched all four execution phases.
+Tests rejected modified files, unexpected paths and a different commit.

@@ -213,3 +213,51 @@ def verify(run_id: str = typer.Option(...)):
         json.dumps(dict(run_id=run_id, verdict=result, source="stored evidence"))
     )
     raise typer.Exit({"VERIFIED": 0, "REJECTED": 1}.get(result, 3))
+
+
+capsule = typer.Typer(no_args_is_help=True)
+app.add_typer(capsule, name="capsule")
+
+
+@capsule.command("export")
+def export_capsule(run_id: str = typer.Option(...), out: Path = typer.Option(...)):
+    from akuma.evidence.capsule import export
+
+    try:
+        export(run_id, out)
+    except (ValueError, OSError, KeyError):
+        raise typer.BadParameter(
+            "Requires intact reproduced evidence and a new output path"
+        )
+    typer.echo(json.dumps(dict(run_id=run_id, exported=True)))
+
+
+@capsule.command("replay")
+def replay_capsule(path: Path, repo: Path = Path("."), trusted_local: bool = False):
+    from zipfile import BadZipFile
+
+    from akuma.evidence.capsule import ReplayBlocked, replay
+
+    try:
+        run = replay(path, repo, trusted_local)
+    except ReplayBlocked as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(3)
+    except (
+        ValueError,
+        OSError,
+        KeyError,
+        TypeError,
+        RecursionError,
+        BadZipFile,
+        RuntimeError,
+        IndexError,
+    ):
+        raise typer.BadParameter("Invalid or damaged capsule")
+    typer.echo(
+        json.dumps(
+            dict(
+                run_id=run.run_id, matched=True, status=run.status, verdict=run.verdict
+            )
+        )
+    )
