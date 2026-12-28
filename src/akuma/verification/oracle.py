@@ -86,6 +86,7 @@ def freeze(root, files, locations):
 
 
 def unchanged(root, contract, expected, challenge):
+    changes = expected if isinstance(expected, dict) else {contract.path: expected}
     for name, sha in contract.frozen:
         p = root / name
         if (
@@ -93,7 +94,7 @@ def unchanged(root, contract, expected, challenge):
             or not p.is_file()
             or not p.resolve().is_relative_to(root.resolve(strict=True))
             or digest(p.read_bytes())
-            != (digest(expected) if name == contract.path else sha)
+            != (digest(changes[name]) if name in changes else sha)
         ):
             return False
     if challenge:
@@ -103,7 +104,9 @@ def unchanged(root, contract, expected, challenge):
     return True
 
 
-def evaluate(before, repeated, after, challenge):
+def evaluate(before, repeated, after, challenge, probe_count=3):
+    if probe_count not in (3, 6, 9):
+        return "INCONCLUSIVE"
     if classify(before, repeated) != "REPRODUCED":
         return "INCONCLUSIVE"
     expected = {c.id for c in before}
@@ -117,9 +120,9 @@ def evaluate(before, repeated, after, challenge):
         return "INCONCLUSIVE"
     if any(c.status != "pass" for c in after):
         return "REJECTED"
-    probes = {f"{PROBE}::test_edge_{i}" for i in range(3)}
+    probes = {f"{PROBE}::test_edge_{i}" for i in range(probe_count)}
     if (
-        len(challenge) != len(expected) + 3
+        len(challenge) != len(expected) + probe_count
         or {c.id for c in challenge} != expected | probes
     ):
         return "REJECTED"

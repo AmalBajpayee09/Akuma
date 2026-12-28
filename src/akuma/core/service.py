@@ -82,9 +82,13 @@ def run_project(
     if reproduce and suite != "all":
         raise ValueError("full suite required")
     if spec and (
-        not docker or mode != "repair" or provider != "ollama" or not model or candidate
+        not docker
+        or mode != "repair"
+        or (not candidate and (provider not in ("ollama", "openai") or not model))
     ):
-        raise ValueError("isolated specification requires Docker and Ollama")
+        raise ValueError(
+            "isolated specification requires Docker and a provider or reviewed patch"
+        )
     budget = config(root)
     runner = "trusted-local" if trusted_local else "docker" if docker else "none"
     settings = [
@@ -136,6 +140,8 @@ def run_project(
                 "image": isolated.image_id(),
                 "seed": 0,
                 "source": "manifest",
+                "spec_sha256": digest(external.model_dump_json().encode()),
+                "probe_count": 3 * (1 + len(external.additional)),
             }
         if trusted_local:
             run.commit, run.dirty = baseline(root)
@@ -219,7 +225,9 @@ def run_project(
                 scratch.mkdir()
                 snapshot(root, scratch, index["files"])
                 if contract:
-                    (scratch / contract.path).write_bytes(updated)
+                    changes = updated if external else {contract.path: updated}
+                    for path, data in changes.items():
+                        (scratch / path).write_bytes(data)
                     if challenge:
                         (scratch / PROBE).write_bytes(contract.probes())
                     if not unchanged(scratch, contract, updated, challenge):
@@ -344,7 +352,17 @@ def run_project(
                     ),
                 )
                 if external:
-                    if not budget.max_steps or clean(model) != model:
+                    patch = None
+                    if candidate:
+                        if (
+                            candidate.is_symlink()
+                            or not candidate.is_file()
+                            or candidate.stat().st_size > 8192
+                        ):
+                            raise Blocked("invalid reviewed diff")
+                        patch = candidate.read_bytes().decode()
+                        provider = "reviewed"
+                    elif not budget.max_steps or clean(model) != model:
                         raise Blocked("invalid provider budget or model")
                     run.provider, run.model = provider, model
 
@@ -358,7 +376,13 @@ def run_project(
                         return seconds
 
                     run.verdict = isolated.attempt(
-                        contract, run, Chat(provider, model), check, save, remaining
+                        contract,
+                        run,
+                        None if candidate else Chat(provider, model),
+                        check,
+                        save,
+                        remaining,
+                        patch,
                     )
                     if not original():
                         raise Blocked("snapshot changed")

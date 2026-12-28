@@ -158,3 +158,11 @@ examples and disposable hosts. Pending work includes independent isolation
 review, broader repair coverage, Docker evidence replay, cloud provider
 validation if enabled and release artifact review. MIT is approved. No release
 tag or publication authorized.
+
+### Multi-file verification · 29 December 2026 IST
+
+Resumed at acb4aa6. Added coordinated Docker edits across up to three distinct
+modules, three held-out probes per target and model-free Docker capsule replay.
+The local suite passed 40 tests, including a rejected partial candidate, exact
+replay and changed-oracle refusal. Static Jinja and Django manifest checks
+passed. The larger hosted tests use deliberately seeded faults, pending CI.

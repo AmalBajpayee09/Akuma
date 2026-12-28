@@ -31,8 +31,16 @@ def validate(run):
         run.schema_version != 1
         or run.version != Run.model_fields["version"].default
         or not run.commit
-        or run.dirty is not False
-        or run.runner != "trusted-local"
+        or run.runner not in ("docker", "trusted-local")
+        or (run.runner == "trusted-local" and run.dirty is not False)
+        or (
+            run.runner == "docker"
+            and (
+                run.mode != "repair"
+                or run.environment.get("source") != "manifest"
+                or run.environment.get("probe_count") not in (3, 6, 9)
+            )
+        )
         or not run.finished_at
         or classify(run.cases, run.reproduction) != "REPRODUCED"
     ):
@@ -43,7 +51,13 @@ def validate(run):
             run.status != "PASSED"
             or run.verdict != "VERIFIED"
             or not run.candidate_diff
-            or evaluate(run.cases, run.reproduction, run.regression, run.challenger)
+            or evaluate(
+                run.cases,
+                run.reproduction,
+                run.regression,
+                run.challenger,
+                run.environment.get("probe_count", 3),
+            )
             != "VERIFIED"
         ):
             raise ValueError
@@ -53,9 +67,25 @@ def validate(run):
     expected = [("EXECUTE", 1), ("REPRODUCE", 1)] + (
         [("VERIFY", 0), ("CHALLENGE", 0)] if repair else []
     )
-    if [(e["stage"], e["exit_code"]) for e in records] != expected or any(
-        e["timeout"] or e["adapter"] != "pytest" for e in records
-    ):
+    observed = [(e["stage"], e["exit_code"]) for e in records]
+    if run.runner == "docker":
+        if observed[:2] != expected[:2] or observed[-2:] != expected[-2:]:
+            raise ValueError
+        middle = observed[2:-2]
+        attempts = 1
+        while middle:
+            attempts += 1
+            if middle[:1] == [("VERIFY", 1)]:
+                middle = middle[1:]
+            elif middle[:2] == [("VERIFY", 0), ("CHALLENGE", 1)]:
+                middle = middle[2:]
+            else:
+                raise ValueError
+        if attempts > run.budget.max_attempts:
+            raise ValueError
+    elif observed != expected:
+        raise ValueError
+    if any(e["timeout"] or e["adapter"] != "pytest" for e in records):
         raise ValueError
 
 
@@ -77,7 +107,9 @@ def export(run_id, out):
     }
     contents["run.json"] = run.model_dump_json().encode()
     contents["README.txt"] = (
-        b"Use akuma capsule replay ARCHIVE --repo PATH --trusted-local only on trusted code at the recorded revision."
+        b"Use akuma capsule replay ARCHIVE --repo PATH --docker --spec EXTERNAL.json"
+        if run.runner == "docker"
+        else b"Use akuma capsule replay ARCHIVE --repo PATH --trusted-local only on trusted code at the recorded revision."
     )
     if run.candidate_diff:
         contents["candidate.diff"] = run.candidate_diff.encode()
@@ -153,12 +185,24 @@ def load(path):
     return run, json.loads(contents["inventory.json"])
 
 
-def replay(path, repo, trusted_local=False):
+def replay(path, repo, trusted_local=False, docker=False, spec=None):
     expected, hashes = load(path)
-    if not trusted_local:
-        raise ReplayBlocked("explicit trust required")
     root = repo.resolve(strict=True)
-    if (
+    if docker and not trusted_local and spec and expected.runner == "docker":
+        from akuma.repair.isolated import read_spec, image_id
+
+        frozen = read_spec(spec, inventory(root)["files"])
+        if (
+            frozen.revision != expected.commit
+            or digest(frozen.model_dump_json().encode())
+            != expected.environment["spec_sha256"]
+            or image_id() != expected.environment["image"]
+            or config(root) != expected.budget
+        ):
+            raise ReplayBlocked("snapshot, oracle, budget or image mismatch")
+    elif not trusted_local or docker or spec or expected.runner != "trusted-local":
+        raise ReplayBlocked("explicit matching runner required")
+    elif (
         baseline(root) != (expected.commit, False)
         or environment() != expected.environment
         or config(root) != expected.budget
@@ -169,7 +213,7 @@ def replay(path, repo, trusted_local=False):
         index["plan"] != ["pytest"]
         or {digest(k.encode()): v["sha256"] for k, v in index["files"].items()}
         != hashes
-        or not pinned(root, expected.commit, index["files"])
+        or (not docker and not pinned(root, expected.commit, index["files"]))
     ):
         raise ReplayBlocked("source mismatch")
     with tempfile.TemporaryDirectory() as tmp:
@@ -178,10 +222,18 @@ def replay(path, repo, trusted_local=False):
             patch = Path(tmp) / "input.diff"
             patch.write_bytes(expected.candidate_diff.encode())
         fresh = run_project(
-            root, True, mode=expected.mode, reproduce=True, candidate=patch
+            root,
+            trusted_local,
+            docker=docker,
+            spec=spec,
+            mode=expected.mode,
+            reproduce=True,
+            candidate=patch,
         )
     if (
-        fresh.commit != expected.commit
+        fresh.environment != expected.environment
+        or fresh.candidate_diff != expected.candidate_diff
+        or fresh.commit != expected.commit
         or fresh.status != expected.status
         or fresh.verdict != expected.verdict
         or any(

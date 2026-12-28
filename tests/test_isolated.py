@@ -84,3 +84,65 @@ def test_retry_with_own_fixture(bundle, monkeypatch):
         "VERIFIED",
     ]
     assert "if x <= limit()" in (root / "formatting.py").read_text()
+
+
+def test_joint_repair_replay_and_drift(bundle, monkeypatch):
+    from akuma.evidence.capsule import replay, export, ReplayBlocked
+
+    root, spec = bundle
+    (root / "cache.py").write_bytes(
+        b'def kind(x):\n    if x < 0:\n        return None\n    return "ok"\n'
+    )
+    (root / "test_kind.py").write_bytes(
+        b'from cache import kind\ndef test_empty():\n    assert type(kind(0)).__name__ == "NoneType"\n'
+    )
+    manifest = json.loads(spec.read_text())
+    manifest["hashes"] = {p.name: digest(p.read_bytes()) for p in root.iterdir()}
+    manifest["additional"] = [
+        dict(
+            observe="type",
+            reproduction=dict(argument=0, expected="NoneType"),
+            held_out=[dict(argument=i, expected="str") for i in (-1, 1, 2)],
+        )
+    ]
+    spec.write_text(json.dumps(manifest))
+    monkeypatch.setattr(isolated, "image_id", lambda: "sha256:" + "b" * 64)
+    monkeypatch.setattr(service.shutil, "which", lambda *a: "docker")
+
+    def transport(argv, cwd, timeout):
+        meta, _ = execute(command("pytest", False, cwd), cwd, timeout)
+        return meta, "AKUMA_RESULT=" + json.dumps(
+            [
+                base64.b64encode((cwd / f).read_bytes()).decode()
+                for f in (".cases.json", ".result.xml")
+            ]
+        )
+
+    monkeypatch.setattr(service, "execute", transport)
+    choices = iter([2, 1])
+    monkeypatch.setattr(
+        Chat,
+        "complete",
+        lambda self, request, timeout, schema: schema(choice=next(choices)),
+    )
+    result = service.run_project(
+        root, docker=True, spec=spec, mode="repair", provider="ollama", model="example"
+    )
+    assert result.verdict == "VERIFIED", result
+    assert result.candidate_diff.count("--- a/") == 2 and len(result.challenger) == 9
+    assert [e["verdict"] for e in result.events if e["stage"] == "EVALUATE"] == [
+        "REJECTED",
+        "VERIFIED",
+    ]
+    archive = spec.with_suffix(".zip")
+    export(result.run_id, archive)
+    assert replay(archive, root, docker=True, spec=spec).verdict == "VERIFIED"
+    with pytest.raises(ReplayBlocked):
+        replay(archive, root, True)
+    manifest["additional"][0]["held_out"][0]["expected"] = "bad"
+    spec.write_text(json.dumps(manifest))
+    with pytest.raises(ReplayBlocked):
+        replay(archive, root, docker=True, spec=spec)
+    assert manifest["hashes"] == {
+        p.name: digest(p.read_bytes()) for p in root.iterdir()
+    }

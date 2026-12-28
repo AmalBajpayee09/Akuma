@@ -47,5 +47,7 @@ jobs:
         run: python scripts/live_model.py
       - name: Historical Python repairs inside Docker
         run: python scripts/upstream.py
+      - name: Controlled upstream faults and offline replay
+        run: python scripts/scale.py
       - if: always()
         run: docker rm -f inference || true

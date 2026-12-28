@@ -236,13 +236,19 @@ def export_capsule(run_id: str = typer.Option(...), out: Path = typer.Option(...
 
 
 @capsule.command("replay")
-def replay_capsule(path: Path, repo: Path = Path("."), trusted_local: bool = False):
+def replay_capsule(
+    path: Path,
+    repo: Path = Path("."),
+    trusted_local: bool = False,
+    docker: bool = False,
+    spec: Path | None = None,
+):
     from zipfile import BadZipFile
 
     from akuma.evidence.capsule import ReplayBlocked, replay
 
     try:
-        run = replay(path, repo, trusted_local)
+        run = replay(path, repo, trusted_local, docker, spec)
     except ReplayBlocked as e:
         typer.echo(str(e), err=True)
         raise typer.Exit(3)
