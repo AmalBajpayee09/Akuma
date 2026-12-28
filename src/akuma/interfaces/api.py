@@ -102,4 +102,14 @@ def create_app(workspace, token, port=8765):
         get(run_id)
         return {"requested": workspace.cancel(run_id)}
 
+    @app.get("/")
+    def dashboard():
+        from pathlib import Path
+
+        from fastapi.responses import HTMLResponse
+
+        return HTMLResponse(
+            Path(__file__).with_name("dashboard.html").read_text(encoding="utf8")
+        )
+
     return app

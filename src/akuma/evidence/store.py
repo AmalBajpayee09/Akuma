@@ -26,12 +26,18 @@ class Store:
             stage=stage, time=now(), attempt=fields.pop("attempt", 1), **fields
         )
         run.events.append(event)
+        # The baseline can fail while verification is still running.
+        public = (
+            run
+            if run.finished_at
+            else run.model_copy(update={"status": "RUNNING", "verdict": None})
+        )
         with (directory / "events.jsonl").open("a", encoding="utf8") as f:
             f.write(json.dumps(event) + "\n")
         with closing(sqlite3.connect(self.db)) as db:
             db.execute(
                 "INSERT OR REPLACE INTO runs VALUES(?,?)",
-                (run.run_id, run.model_dump_json()),
+                (run.run_id, public.model_dump_json()),
             )
             db.commit()
 

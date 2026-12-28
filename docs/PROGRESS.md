@@ -93,3 +93,10 @@ release checklist. Do not publish a tag without approval.
 Resumed from 9cf13ed. Added single-repo services, token and origin checks,
 single active job per server, process cancellation, scoped history, CLI tools,
 an explicit v1 report extension registry and official MCP stdio server.
+
+a48a36c passed hosted CI and 33 local tests. CLI JSON, authenticated REST and
+official MCP stdio returned identical evidence. The first Playwright dashboard
+check exposed a transient FAILED state during successful repair. Persisted
+in-flight runs now remain RUNNING until finished_at. Browser checks covered
+a live repair, JSON download equality, a fresh failing test run, switching
+history, and a 390px viewport.

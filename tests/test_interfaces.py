@@ -118,3 +118,27 @@ def test_registry():
     bad.api_version = 2
     with pytest.raises(ValueError):
         Registry().register(bad)
+
+
+def test_partial_result(project):
+    from akuma import Budget, Run
+
+    w = Workspace(project)
+    r = Run(
+        repo_id=w.repo_id,
+        runner="trusted-local",
+        budget=Budget(),
+        config_hash="fixture",
+        status="FAILED",
+    )
+    w.store.save(r, "DIAGNOSE")
+    assert w.get(r.run_id).status == "RUNNING"
+    assert r.status == "FAILED"
+    with client(w) as c:
+        html = c.get("/")
+        assert (
+            html.status_code == 200
+            and "Run explorer" in html.text
+            and TOKEN not in html.text
+        )
+        assert "frame-ancestors 'none'" in html.headers["content-security-policy"]

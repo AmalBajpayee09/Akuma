@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Akuma · Run explorer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6f3;color:#20232b;font:14px/1.55 system-ui,sans-serif}
+header,.row,.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{background:#171b24;color:white;padding:17px 4vw}
+svg{width:32px}strong.brand{font-size:18px;letter-spacing:3px}header span{color:#bcc3d1}
+.push{margin-left:auto}button,input{padding:10px 16px;border:1px solid #d6d8de;background:white;border-radius:8px;color:inherit;font:inherit}
+button{cursor:pointer;font-weight:600}button:hover{border-color:#6555c6}button:disabled{opacity:.5;cursor:wait}
+button.primary{background:#5c47c9;color:white;border-color:#5c47c9}
+main{max-width:1400px;margin:auto;padding:28px 4vw}
+h1,h2,h3,p{margin:0}h1{font-size:28px;letter-spacing:-1px}h2{font-size:19px}h3{font-size:14px;margin-bottom:10px}
+small,.muted{color:#626977}small{font-size:12px}
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:24px;margin-top:22px}
+.card,form{background:white;border:1px solid #e0e1e5;border-radius:14px;padding:21px;min-width:0}
+form{max-width:440px;margin:12vh auto;padding:32px}form input,form button{width:100%;margin-top:14px}
+form p{margin:10px 0;color:#626977}
+aside button{width:100%;text-align:left;margin:4px 0;border-color:transparent;background:none;padding:13px}
+aside button.active{border-color:#c4baf4;background:#eeebfd}
+aside small{display:block;margin-top:5px}
+code,pre,.mono{font:13px/1.6 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.tag{font-size:11px;font-weight:750;letter-spacing:.6px;border-radius:5px;padding:4px 8px;background:#eef0f6;color:#4b5367}
+.VERIFIED,.PASSED,.pass{background:#dcf6e9;color:#126440}
+.REJECTED,.fail,.error,.FAILED{background:#ffe9e6;color:#a53026}
+.RUNNING,.BLOCKED,.INCONCLUSIVE,.skip{background:#fff0ce;color:#815408}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);margin:18px 0;gap:10px}
+.metrics div{padding:14px;background:#f7f7fa;border-radius:8px}
+.metrics b{display:block;font-size:23px;letter-spacing:-.7px}
+.line{padding:10px 0;border-top:1px solid #ececf1;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.line code{flex:1;min-width:120px}section+section{margin-top:14px}
+pre{background:#191d28;color:#eeeff7;padding:18px;border-radius:8px;white-space:pre-wrap}
+.add{color:#83e6bc}.del{color:#ff9887}
+summary{cursor:pointer;font-weight:650}details{padding:10px 0}details>div:first-of-type{margin-top:12px}
+#notice{color:#a53026;text-align:center}#notice:not(:empty){padding:15px}
+#project{font-weight:500;overflow-wrap:anywhere}#history{max-height:75vh;overflow:auto}
+[hidden]{display:none!important}
+@media(max-width:760px){.layout{grid-template-columns:1fr;gap:12px}#history{max-height:180px}.metrics{grid-template-columns:1fr 1fr}header span{font-size:12px}.card{padding:15px}.toolbar{width:100%}h1{font-size:23px}}
+</style>
+<header><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#b8acff" d="M1 28 15 3h4l12 25h-7L17 12 8 28z"/><path fill="#83e6bc" d="m11 28 5-9 5 9z"/></svg><strong class="brand">AKUMA</strong><span> / Run explorer</span><span class="push" id="project">Local workspace</span></header>
+<div id="notice" role="alert"></div>
+<form id="login"><h1>Open your workspace</h1><p>Paste the local access token from your Akuma terminal. It stays in this tab until you reload.</p>
+<label for="token">Access token</label><input id="token" type="password" autocomplete="off" required>
+<button class="primary">Connect</button></form>
+<main hidden id="desk">
+<div class="row"><h1>Run history</h1><span class="muted" id="access"></span>
+<div class="push toolbar"><button id="refresh">Refresh</button><button id="cancel" hidden>Cancel run</button><button id="start" hidden>Run tests</button><button class="primary" hidden id="repair">Verify patch</button></div></div>
+<div class="layout"><aside id="history"></aside><article id="view"></article></div>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+let key='', current='', busy=false, timer
+function element(parent,tag,text,cls=''){
+ const x=document.createElement(tag);x.className=cls;x.textContent=text;parent.append(x);return x
+}
+function badge(parent,status){element(parent,'span',status,'tag '+status)}
+function section(label){
+ const box=element($('view'),'section','','card')
+ if(label)element(box,'h3',label)
+ return box
+}
+async function api(path='',data){
+ const opts={headers:{Authorization:'Bearer '+key}}
+ if(data){opts.method='POST';opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(data)}
+ const response=await fetch('/v1/runs'+path,opts)
+ if(!response.ok)throw Error(({401:'Check your access token.',404:'Report missing or evidence damaged.',409:'A run is already active.',403:'Action unavailable for this workspace.'})[response.status]||'Request failed. Check the server.')
+ return response.json()
+}
+function render(r){
+ const top=section(),head=element(top,'div','','row')
+ badge(head,r.verdict||r.status)
+ element(head,'h2',r.mode==='repair'?'Patch verification':'Test run')
+ const dl=element(head,'button','Save JSON','push')
+ dl.onclick=()=>{
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(r,null,2)],{type:'application/json'}))
+  link.download=r.run_id+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),500)
+ }
+ element(top,'code',r.run_id,'muted')
+ const metrics=element(top,'div','','metrics')
+ const duration=r.events.find(e=>e.stage==='REPORT')?.duration_ms
+ for(const [label,value] of [['Baseline tests',r.cases.length],['Baseline failures',r.cases.filter(c=>['fail','error'].includes(c.status)).length],['Regression passes',r.regression.length?r.regression.filter(c=>c.status==='pass').length+'/'+r.regression.length:'—'],['Duration',duration==null?'—':(duration/1000).toFixed(2)+' s']]){
+  const block=element(metrics,'div','');element(block,'small',label);element(block,'b',value)
+ }
+ element(top,'small',[r.commit?.slice(0,10)||'Unpinned',r.runner,new Date(r.created_at).toLocaleString()].join(' · '))
+ if(r.reason)element(top,'p',r.reason)
+ for(const hit of r.diagnosis.locations||[])element(top,'p',hit.symbol+' · '+hit.path+' lines '+hit.start+'–'+hit.end,'mono')
+ for(const [label,cases] of [['Original suite',r.cases],['Reproduction',r.reproduction],['Regression suite',r.regression],['Challenger and regression',r.challenger]]){
+  if(!cases.length)continue
+  const box=section(label)
+  for(const c of cases){
+   const line=element(box,'div','','line');badge(line,c.status);element(line,'code',c.id)
+   element(line,'small',c.location||'');element(line,'small',c.duration_ms+' ms')
+  }
+ }
+ if(r.candidate_diff){
+  const block=element(section('Candidate diff'),'pre','')
+  for(const l of r.candidate_diff.split('\n'))element(block,'div',l,l.startsWith('+')?'add':l.startsWith('-')?'del':'')
+ }
+ const audit=section('Execution timeline')
+ for(const e of r.events){
+  const line=element(audit,'div','','line');element(line,'small',new Date(e.time).toLocaleTimeString())
+  element(line,'code',e.stage);if(e.exit_code!=null)element(line,'small','Exit '+e.exit_code+' · '+e.duration_ms+' ms')
+ }
+ const artifacts=element(audit,'details','');element(artifacts,'summary','Artifacts ('+r.artifacts.length+')')
+ for(const a of r.artifacts){
+  const line=element(artifacts,'div','','line');element(line,'b',a.path);element(line,'code',a.sha256);element(line,'small',a.size+' bytes')
+ }
+}
+async function refresh(action){
+ if(busy)return
+ busy=true;clearTimeout(timer);$('notice').textContent=''
+ try{
+  if(action==='cancel')await api('/'+current+'/cancel',{})
+  else if(action)current=(await api('',{mode:action})).run_id
+  const data=await api()
+  $('login').hidden=true;$('desk').hidden=false;$('project').textContent=data.project
+  $('access').textContent=data.can_run?'Trusted local':'Read only'
+  $('start').hidden=!data.can_run;$('repair').hidden=!data.can_repair
+  const active=data.runs.some(r=>r.status==='RUNNING')
+  $('start').disabled=$('repair').disabled=active
+  $('history').replaceChildren();$('view').replaceChildren();$('cancel').hidden=true
+  if(!data.runs.length){element(section('No runs yet'),'p',data.can_run?'Run the test suite to see its results here.':'Run akuma test from the CLI for this project, then refresh.');return}
+  if(!data.runs.some(r=>r.run_id===current))current=data.runs[0].run_id
+  for(const r of data.runs){
+   const b=element($('history'),'button','',current===r.run_id?'active':'')
+   badge(b,r.verdict||r.status);element(b,'small',r.mode+' · '+r.run_id.slice(0,8),'mono')
+   element(b,'small',new Date(r.created_at).toLocaleString());b.onclick=()=>{if(!busy){current=r.run_id;refresh()}}
+  }
+  const run=await api('/'+current+'/report')
+  $('cancel').hidden=!data.can_run||run.status!=='RUNNING'
+  render(run)
+  if(active)timer=setTimeout(()=>refresh(),1000)
+ }catch(e){$('notice').textContent=e.message}
+ finally{busy=false}
+}
+$('login').onsubmit=e=>{e.preventDefault();key=$('token').value.trim();$('token').value='';refresh()}
+for(const [name,action] of Object.entries({refresh:'',cancel:'cancel',repair:'repair',start:'analyze'}))$(name).onclick=()=>refresh(action)
+</script></html>
