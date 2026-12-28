@@ -1,0 +1,8 @@
+include tests/conftest.py
+include examples/inclusive.diff
+include examples/node/check.test.js examples/node/package.json
+include examples/python/pricing.py examples/python/test_pricing.py
+include examples/web/pytest.ini examples/web/test_checkout.py
+include scripts/linked.py
+include containers/Dockerfile containers/requirements.txt
+include requirements-linux-py312.txt SECURITY.md

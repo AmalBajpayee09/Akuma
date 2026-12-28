@@ -47,3 +47,11 @@ control. Ollama receives the function name, failing example and comparison lines
 Use only inputs suitable for that service. Held-out probes run separately inside
 the same trust boundary as the tested Python code. It can falsify results.
 A VERIFIED verdict covers the selected checks only. Review the patch independently.
+
+The Linux validation image targets x86-64. Runtime checks also verify seccomp
+filtering, a 256 file descriptor limit and a noexec temporary mount. The runner
+disables IPC sharing and sets its combined memory and swap limit to 512 MiB.
+Hadolint checks the Dockerfile. Neither these checks nor pip-audit constitute
+independent certification of the runtime. Use a disposable isolated worker with
+no credentials. Review external specifications, paired changes and test coverage
+before applying any diff.

@@ -9,7 +9,10 @@ The host needs network access for downloads. Target containers run offline.
     python scripts/isolation.py
     ollama pull qwen2.5-coder:1.5b
     python scripts/live_model.py
+    python scripts/https_model.py
     python scripts/upstream.py
+    python scripts/linked.py
+    python scripts/scale.py
 
 The live model script executes the trusted bundled fixture locally. The upstream
 script downloads only the files listed in [the case definitions](../scripts/upstream.py)
@@ -37,10 +40,52 @@ For a different reviewed snapshot, follow the manifest format in prepare().
 Use a 40-character lowercase Git revision, hashes mapping every indexed path
 to SHA-256, a reproduction object with integer argument and string expected,
 and exactly three held_out objects of the same shape with distinct inputs.
-Use a direct import and a simple equality assertion. The permitted change is
-one comparison in a single-line Python condition. Review candidate_diff in
-the run record. No upstream write occurs. Capsule replay remains limited to
-the trusted local workflow. See [security notes](../SECURITY.md).
+Use a direct import and a simple equality assertion. By default one comparison
+is edited per target. For up to two further modules, add an additional array of
+objects with reproduction, held_out and optional observe ("value" or "type").
+Type observation compares the name of the return type. The total search is
+limited to 36 combinations. All files are checked in the same scratch run.
+
+Alternatively, set follow_call to true for one public function directly returning
+an imported helper call. The caller has one parameter. The call passes this
+parameter and an integer constant. The candidate swaps these two positional
+arguments and changes one comparison in the helper. scripts/linked.py is a
+synthetic integration test for this case. Dynamic dispatch, free-form rewrites
+and arbitrary call graphs are outside this contract.
+
+## Model-free Docker replay
+
+    akuma capsule export --run-id RUN_ID --out proof.zip
+    akuma capsule replay proof.zip --repo INPUT --docker --spec EXTERNAL.json
+
+Retain the exact snapshot, external specification and local Docker image.
+Replay checks revision, source hashes, specification digest, budget and image ID.
+It reconstructs allowed diffs, requires an exact match and reruns the baseline,
+reproduction, regression and challenge. Rejected proposals are evidence only.
+Inspect archives and diffs before sharing. See [security notes](../SECURITY.md).
+
+## Larger controlled cases
+
+[Runtime evidence](https://github.com/AmalBajpayee09/Akuma/actions/runs/52362034683)
+from 3154037 and [recorded JSON](scale-results.json) cover the following pinned projects. Each row includes a rejected
+first proposal, a successful second attempt and a second model-free Docker run.
+Challenge totals include the original regression tests.
+
+| Project | Controlled fault | Initial failures | Regression | With challenge |
+| --- | --- | --- | --- | --- |
+| [Jinja 3.1.6](https://github.com/pallets/jinja/tree/15206881c006c79667fe5154fe80c01c65410679) | File size unit and cache disabling in two modules | 3 | 453/453 | 459/459 |
+| [Django 5.2.1](https://github.com/django/django/tree/bc833e8883db4a333a6485d91637b78c85e2b13b) | Word count comparison in lorem ipsum | 6 | 47/47 | 50/50 |
+
+The benchmark clones the tagged repositories, verifies the Git tips, reads files
+from the pinned objects and seeds the documented faults in temporary copies.
+Jinja includes its Python package and four test modules. Django covers selected
+utility modules and three test modules. These are partial suites. The tests
+assess recovery from known faults and do not establish detection accuracy.
+
+The OpenAI-compatible adapter also ran over HTTPS against the hosted Ollama
+process. scripts/https_model.py creates a temporary TLS certificate and bearer
+token for a loopback gateway. This checks the live chat protocol without
+contacting an external vendor or keeping the service running.
 
 ## Observed results on f719dc8
 

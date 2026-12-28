@@ -188,3 +188,20 @@ model step. Added opt-in follow_call for a positional argument swap coupled
 to a comparison edit in the directly imported helper. The local suite passed
 43 tests, including refusal of a partial diff. Live replay of this synthetic
 integration scenario is part of the next runtime job.
+
+### Source package verification · 29 December 2026 IST
+
+08b0191 passed Linux CI, Windows, distribution checks and the linked Docker
+repair step in [runtime validation](https://github.com/AmalBajpayee09/Akuma/actions/runs/52362518525).
+A fresh GitHub clone at this revision built an installable wheel. All 43 tests
+passed against that wheel. Chromium verified dashboard actions, mobile layout
+and CLI evidence parity. Source distribution inspection found missing fixtures
+and conftest.py. Added a manifest and a dedicated CI job. Rebuilt and passed
+all 43 tests from the unpacked source archive, with one Starlette test-client
+deprecation warning. Documentation links and benchmark counts were checked.
+
+Resume from the latest remote feature branch. Keep public release on hold.
+Current support covers a bounded developer preview. Independent human review,
+broader generalization and any separately authorized external vendor validation
+remain outside these results. No vendor credential or payment is needed for the
+tested hosted Ollama path. No third-party edits or release tags were pushed.

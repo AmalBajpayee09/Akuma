@@ -11,3 +11,5 @@
 - Added Linux isolation checks, Ollama model selection, Windows CI and isolated
   comparison repair for pinned Python snapshots with external test examples.
 - Included the MIT license and package license metadata.
+- Added coordinated edits, linked call repair, Docker replay, larger upstream
+  validation, hash-locked Linux dependencies and source archive testing.

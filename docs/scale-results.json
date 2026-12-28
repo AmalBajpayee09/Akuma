@@ -1,0 +1,267 @@
+{
+  "job": "https://github.com/AmalBajpayee09/Akuma/actions/runs/52362034683/job/161956185226",
+  "commit": "31540370c7c8d0b641f1ceabba332de5abc31fc3",
+  "records": [
+    {
+      "status": "PASSED",
+      "reason": "",
+      "checks": [
+        [
+          "test_controls.py::test_identity",
+          "pass"
+        ],
+        [
+          "test_controls.py::test_network",
+          "pass"
+        ],
+        [
+          "test_controls.py::test_mounts",
+          "pass"
+        ],
+        [
+          "test_controls.py::test_limits",
+          "pass"
+        ]
+      ]
+    },
+    {
+      "status": "PASSED",
+      "reason": "",
+      "model": "qwen2.5-coder:1.5b",
+      "events": [
+        {
+          "stage": "PROPOSE",
+          "time": "2026-12-28T18:51:18.786226+00:00",
+          "attempt": 1,
+          "source": "ollama",
+          "usage": {
+            "prompt_eval_count": 47,
+            "eval_count": 9,
+            "total_duration": 2084433616
+          },
+          "accepted": true
+        }
+      ],
+      "verdict": "VERIFIED",
+      "exits": [
+        1,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "repo": "mahmoud/boltons",
+      "revision": "8a2a93d8213e1fa4da30c8167ab1a18caad17a17",
+      "verdict": "VERIFIED",
+      "reason": "",
+      "status": "PASSED",
+      "diagnosis": {
+        "result": "REPRODUCED",
+        "locations": [
+          {
+            "path": "boltons/strutils.py",
+            "symbol": "bytes2human",
+            "start": 551,
+            "end": 570,
+            "assertion": "test_examples.py:3"
+          }
+        ],
+        "selection": "full regression",
+        "classification": "PRODUCT_DEFECT"
+      },
+      "image": "sha256:4089257aeb36dbcc6a4ececff2bc0225aa01615fab9c94d35249a4e6f25fa8d6",
+      "model": "qwen2.5-coder:1.5b",
+      "executions": [
+        [
+          "EXECUTE",
+          1
+        ],
+        [
+          "REPRODUCE",
+          1
+        ],
+        [
+          "VERIFY",
+          0
+        ],
+        [
+          "CHALLENGE",
+          0
+        ]
+      ],
+      "proposals": [
+        {
+          "stage": "PROPOSE",
+          "time": "2026-12-28T18:51:29.419656+00:00",
+          "attempt": 1,
+          "source": "ollama",
+          "choice": 1,
+          "usage": {
+            "prompt_eval_count": 201,
+            "eval_count": 7,
+            "total_duration": 3135893793
+          },
+          "options": 3
+        }
+      ],
+      "lines": [
+        565
+      ],
+      "baseline": 19,
+      "regression": 19,
+      "challenge": 22,
+      "failures": [
+        "test_examples.py::test_example_0"
+      ]
+    },
+    {
+      "repo": "python-humanize/humanize",
+      "revision": "b95a05e9dcc3e75213e00468aff47c7aa9a8a00a",
+      "verdict": "VERIFIED",
+      "reason": "",
+      "status": "PASSED",
+      "diagnosis": {
+        "result": "REPRODUCED",
+        "locations": [
+          {
+            "path": "humanize/time.py",
+            "symbol": "naturaltime",
+            "start": 42,
+            "end": 93,
+            "assertion": "test_examples.py:3"
+          }
+        ],
+        "selection": "full regression",
+        "classification": "PRODUCT_DEFECT"
+      },
+      "image": "sha256:4089257aeb36dbcc6a4ececff2bc0225aa01615fab9c94d35249a4e6f25fa8d6",
+      "model": "qwen2.5-coder:1.5b",
+      "executions": [
+        [
+          "EXECUTE",
+          1
+        ],
+        [
+          "REPRODUCE",
+          1
+        ],
+        [
+          "VERIFY",
+          1
+        ],
+        [
+          "VERIFY",
+          0
+        ],
+        [
+          "CHALLENGE",
+          0
+        ]
+      ],
+      "proposals": [
+        {
+          "stage": "PROPOSE",
+          "time": "2026-12-28T18:51:35.383154+00:00",
+          "attempt": 1,
+          "source": "ollama",
+          "choice": 1,
+          "usage": {
+            "prompt_eval_count": 256,
+            "eval_count": 7,
+            "total_duration": 3114302084
+          },
+          "options": 3
+        },
+        {
+          "stage": "PROPOSE",
+          "time": "2026-12-28T18:51:37.938092+00:00",
+          "attempt": 2,
+          "source": "ollama",
+          "choice": 1,
+          "usage": {
+            "prompt_eval_count": 222,
+            "eval_count": 7,
+            "total_duration": 2144461619
+          },
+          "options": 2
+        }
+      ],
+      "lines": [
+        88,
+        90
+      ],
+      "baseline": 3,
+      "regression": 3,
+      "challenge": 6,
+      "failures": [
+        "test_examples.py::test_example_0"
+      ]
+    },
+    {
+      "repo": "pallets/jinja",
+      "revision": "15206881c006c79667fe5154fe80c01c65410679",
+      "mutated": true,
+      "baseline": 453,
+      "failed": [
+        "test_examples.py::test_unit",
+        "test_examples.py::test_disabled",
+        "tests/test_filters.py::TestFilter::test_filesizeformat"
+      ],
+      "attempts": [
+        [
+          731,
+          89
+        ],
+        [
+          725,
+          86
+        ]
+      ],
+      "regression": 453,
+      "challenge": 459,
+      "verdict": "VERIFIED",
+      "reason": "",
+      "exit_codes": [
+        1,
+        1,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "repo": "django/django",
+      "revision": "bc833e8883db4a333a6485d91637b78c85e2b13b",
+      "mutated": true,
+      "baseline": 47,
+      "failed": [
+        "test_examples.py::test_count",
+        "tests/test_lorem_ipsum.py::LoremIpsumTests::test_common_large_number_of_words",
+        "tests/test_lorem_ipsum.py::LoremIpsumTests::test_more_words_than_common",
+        "tests/test_lorem_ipsum.py::LoremIpsumTests::test_negative_words",
+        "tests/test_lorem_ipsum.py::LoremIpsumTests::test_not_common_words",
+        "tests/test_lorem_ipsum.py::LoremIpsumTests::test_same_or_less_common_words"
+      ],
+      "attempts": [
+        [
+          278
+        ],
+        [
+          278
+        ]
+      ],
+      "regression": 47,
+      "challenge": 50,
+      "verdict": "VERIFIED",
+      "reason": "",
+      "exit_codes": [
+        1,
+        1,
+        1,
+        0,
+        0
+      ]
+    }
+  ]
+}

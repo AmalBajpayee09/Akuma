@@ -77,3 +77,13 @@ Redistributing container layers, Chromium or model weights is outside this packa
 The benchmark downloads selected original files into temporary directories and
 checks their SHA-256 values. Akuma modifies only disposable copies during checks.
 No upstream repository files, model weights or browser binaries are bundled.
+
+## Larger validation inputs
+
+[Jinja 3.1.6](https://github.com/pallets/jinja/tree/15206881c006c79667fe5154fe80c01c65410679)
+and [Django 5.2.1](https://github.com/django/django/tree/bc833e8883db4a333a6485d91637b78c85e2b13b)
+are BSD-licensed projects. Temporary test copies contain deliberate changes
+described in [the validation report](RUNTIME_VALIDATION.md). Their files
+are excluded from the Akuma distributions. MarkupSafe 3.0.2 is installed
+separately inside the validation image. Keep applicable notices if redistributing
+dependencies, container layers or third-party code.

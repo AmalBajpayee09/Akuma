@@ -113,7 +113,16 @@ To exercise the dashboard run python scripts/check_dashboard.py from the clone.
 
 ## Isolated Python repairs
 
-See [runtime validation](docs/RUNTIME_VALIDATION.md) for Docker setup, two historical cases, evidence and limits. The model chooses one bounded comparison edit at a time. Review the resulting diff before applying it. Original files remain unchanged.
+See [runtime validation](docs/RUNTIME_VALIDATION.md) for Docker setup, two historical cases, evidence and limits. The model selects a bounded patch across up to three modules. Docker replay uses the saved patch without inference. Review the resulting diff before applying it. Original files remain unchanged.
+
+For the local AI route, install Ollama, start its loopback service and run the following on a disposable Linux Docker host. No vendor key is needed.
+
+    ollama pull qwen2.5-coder:1.5b
+    docker build -t akuma-runner:local containers
+    python scripts/isolation.py
+    python scripts/linked.py
+
+GitHub Actions starts its own temporary service. It shuts down when the job ends. For optional vendor hosting, AKUMA_CHAT_URL means the vendor's HTTPS chat completions URL and AKUMA_API_KEY means a key issued by that vendor. Pass the vendor's model ID with --model. Keep credentials out of code and logs.
 
 ## License
 
