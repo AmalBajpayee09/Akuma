@@ -318,3 +318,35 @@ def mcp(
         server(workspace).run(transport="stdio")
     finally:
         workspace.close()
+
+
+@app.command()
+def studio(
+    port: int = typer.Option(8765, min=1024, max=65535),
+    model: str = "qwen2.5-coder:1.5b",
+    open_browser: bool = True,
+):
+    """Open the local GitHub studio. Remote snapshots always run in Docker."""
+    import secrets
+    import webbrowser
+    import uvicorn
+    from akuma.interfaces.api import create_app
+    from akuma.interfaces.studio import Studio
+
+    token = secrets.token_urlsafe(32)
+    server = create_app(Studio(model), token, port, studio=True)
+    link = f"http://127.0.0.1:{port}/#{token}"
+
+    class BrowserServer(uvicorn.Server):
+        async def startup(self, sockets=None):
+            await super().startup(sockets)
+            if self.started:
+                typer.echo("Private Studio link  " + link, err=True)
+                if open_browser:
+                    webbrowser.open(link)
+
+    BrowserServer(
+        uvicorn.Config(
+            server, host="127.0.0.1", port=port, access_log=False, proxy_headers=False
+        )
+    ).run()

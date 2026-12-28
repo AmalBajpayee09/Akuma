@@ -1,0 +1,1455 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>AKUMA — Repair Studio</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #101012;
+        --panel: #19191e;
+        --border: #303036;
+        --text: #f7f5f2;
+        --muted: #aaaab6;
+        --accent: #ff5945;
+        --green: #68dfac;
+        --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.55 Inter,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Arial,
+          sans-serif;
+      }
+      button,
+      input,
+      .btn {
+        font: inherit;
+        color: inherit;
+        border: 1px solid #3c3c44;
+        border-radius: 9px;
+        background: #232328;
+        padding: 10px 16px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        transition: 0.18s;
+        min-height: 42px;
+        font-weight: 600;
+      }
+      button,
+      .btn {
+        cursor: pointer;
+      }
+      button:hover,
+      .btn:hover {
+        background: #313137;
+        border-color: #62626c;
+        transform: translateY(-1px);
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        transform: none;
+      }
+      .primary {
+        color: #180e0d;
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+      .primary:hover {
+        background: #ff7968;
+        border-color: #ff7968;
+      }
+      .ghost {
+        background: none;
+        border-color: transparent;
+        color: var(--muted);
+      }
+      button:focus-visible,
+      input:focus-visible,
+      .btn:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 3px;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      svg.icon {
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        stroke-width: 1.75;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(27px, 3vw, 37px);
+        letter-spacing: -1.5px;
+        line-height: 1.12;
+      }
+      h2 {
+        font-size: 18px;
+        letter-spacing: -0.5px;
+      }
+      h3 {
+        font-size: 15px;
+      }
+      p,
+      .muted,
+      small {
+        color: var(--muted);
+      }
+      small {
+        font-size: 12px;
+      }
+      .row,
+      header,
+      nav,
+      .actions,
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .actions,
+      .wrap {
+        flex-wrap: wrap;
+      }
+      .push {
+        margin-left: auto;
+      }
+      .space {
+        justify-content: space-between;
+      }
+      header {
+        height: 74px;
+        border-bottom: 1px solid var(--border);
+        padding: 0 4.4vw;
+        background: #121215;
+        position: relative;
+        z-index: 2;
+      }
+      .brand {
+        font-size: 22px;
+        font-weight: 900;
+        letter-spacing: 3px;
+        gap: 9px;
+      }
+      .brand > svg {
+        width: 39px;
+        height: 43px;
+      }
+      nav {
+        margin-left: 40px;
+        height: 100%;
+        gap: 22px;
+      }
+      nav button {
+        border-radius: 0;
+        height: 100%;
+        border: 0;
+        background: none;
+        color: var(--muted);
+        position: relative;
+        padding: 0 6px;
+        font-size: 13px;
+      }
+      nav button:hover {
+        background: none;
+        transform: none;
+        color: white;
+      }
+      nav button.on {
+        color: white;
+      }
+      nav button.on:after {
+        content: "";
+        height: 2px;
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: var(--accent);
+      }
+      #github {
+        font-size: 13px;
+        padding: 8px 14px;
+        min-height: 37px;
+      }
+      main,
+      footer {
+        width: min(1280px, 91.2%);
+        margin: 0 auto;
+      }
+      main {
+        min-height: calc(100vh - 161px);
+        padding: 32px 0;
+      }
+      footer {
+        border-top: 1px solid var(--border);
+        padding: 20px 0 24px;
+        color: #93939c;
+        font-size: 12px;
+      }
+      #scope {
+        min-width: 0;
+        max-width: 100%;
+        font-size: 15px;
+        padding-left: 0;
+        background: none;
+        border-color: transparent;
+      }
+      #scope:hover {
+        color: #fff1ec;
+      }
+      #scope span {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .pill,
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 9px;
+        line-height: 1.5;
+        border-radius: 6px;
+        background: #29292e;
+        font: 12px/1.45 var(--mono);
+        color: #cccbd3;
+      }
+      .mini {
+        font: 11px/1.6 var(--mono);
+        letter-spacing: 1.4px;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .good {
+        color: var(--green);
+      }
+      .bad {
+        color: #ff897a;
+      }
+      .hot {
+        color: var(--accent);
+      }
+      .waiting {
+        color: #e7c076;
+      }
+      .tag.good {
+        background: #15362e;
+      }
+      .tag.bad {
+        background: #402324;
+      }
+      .tag.waiting {
+        background: #392f24;
+      }
+      .dot {
+        width: 7px;
+        height: 7px;
+        display: inline-block;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .loading .dot {
+        animation: pulse 1.2s infinite;
+      }
+      @keyframes pulse {
+        50% {
+          box-shadow: 0 0 0 6px #fd73501c;
+          opacity: 0.5;
+        }
+      }
+      .card,
+      .hero {
+        border: 1px solid var(--border);
+        background: var(--panel);
+        border-radius: 16px;
+        min-width: 0;
+        overflow: hidden;
+      }
+      .hero {
+        margin: 20px 0;
+        position: relative;
+        background: #1a191d;
+        isolation: isolate;
+        min-height: 342px;
+        display: flex;
+        align-items: center;
+      }
+      .hero .copy {
+        padding: 42px 4%;
+        width: 56%;
+        z-index: 1;
+      }
+      .copy h1 {
+        font-size: clamp(36px, 4vw, 56px);
+        letter-spacing: -2.1px;
+        line-height: 1.05;
+        margin: 18px 0;
+      }
+      .copy p {
+        font-size: 16px;
+        max-width: 430px;
+        color: #c3bfc4;
+        line-height: 1.6;
+        margin-bottom: 25px;
+      }
+      #landscape {
+        position: absolute;
+        height: 100%;
+        width: 66%;
+        right: 0;
+        bottom: 0;
+        z-index: -2;
+      }
+      .hero:before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: linear-gradient(
+          90deg,
+          #1a191d 30%,
+          #1a191df0 39%,
+          transparent 69%
+        );
+      }
+      .hero .mini {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: #ff8d7d;
+      }
+      .hero .mini:before {
+        content: "";
+        width: 25px;
+        background: var(--accent);
+        height: 2px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.9fr) minmax(260px, 1fr);
+        gap: 19px;
+        align-items: start;
+      }
+      .pad {
+        padding: 23px 25px;
+      }
+      .stack {
+        display: grid;
+        gap: 18px;
+        min-width: 0;
+      }
+      .top {
+        margin: 22px 0;
+      }
+      .top p {
+        margin-top: 7px;
+      }
+      .line {
+        border-top: 1px solid #303036;
+        padding: 16px 22px;
+      }
+      .badge {
+        border-radius: 10px;
+        background: #302424;
+        border: 1px solid #55302d;
+        color: #ff7967;
+        width: 39px;
+        height: 39px;
+        display: grid;
+        place-items: center;
+        flex: none;
+      }
+      .code,
+      pre,
+      code {
+        font: 13px/1.85 var(--mono);
+        overflow-wrap: anywhere;
+      }
+      pre {
+        background: #111115;
+        padding: 18px 0;
+        margin: 0;
+        overflow: auto;
+        tab-size: 4;
+      }
+      pre span {
+        display: block;
+        padding: 0 22px;
+        min-height: 23px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .plus {
+        color: #8ae5b7;
+        background: #17312a;
+      }
+      .minus {
+        background: #392324;
+        color: #ff9788;
+      }
+      .kw {
+        color: #f99888;
+      }
+      .num {
+        color: #abd4ff;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        margin-bottom: 20px;
+      }
+      .stat {
+        padding: 20px 24px;
+        border-right: 1px solid var(--border);
+      }
+      .stat:last-child {
+        border: none;
+      }
+      .stat b {
+        display: block;
+        font-size: 29px;
+        letter-spacing: -1px;
+        line-height: 1.4;
+        font-weight: 650;
+      }
+      .step {
+        position: relative;
+        display: flex;
+        gap: 14px;
+        align-items: flex-start;
+        padding: 15px 0 0;
+        z-index: 0;
+      }
+      .step:not(:last-child):after {
+        content: "";
+        position: absolute;
+        left: 13px;
+        top: 43px;
+        height: calc(100% - 28px);
+        border-left: 1px dashed #484851;
+        z-index: -1;
+      }
+      .step i {
+        font: 12px var(--mono);
+        border-radius: 50%;
+        height: 27px;
+        width: 27px;
+        display: grid;
+        place-items: center;
+        background: #29292f;
+        border: 1px solid #414147;
+        flex: none;
+      }
+      .step b {
+        font-size: 14px;
+        line-height: 25px;
+      }
+      .step p {
+        font-size: 13px;
+      }
+      .step .good {
+        background: #17362e;
+        border-color: #235645;
+      }
+      .step .bad {
+        background: #462928;
+        border-color: #693f3d;
+      }
+      .entry {
+        width: 100%;
+        text-align: left;
+        justify-content: flex-start;
+        padding: 17px 20px;
+        background: none;
+        border: none;
+        border-bottom: 1px solid var(--border);
+        border-radius: 0;
+        overflow-wrap: anywhere;
+      }
+      .entry:last-child {
+        border-bottom: none;
+      }
+      .entry small {
+        font-weight: 400;
+      }
+      details {
+        padding: 14px 22px;
+        border-top: 1px solid var(--border);
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      details code {
+        display: block;
+        max-height: 310px;
+        overflow: auto;
+      }
+      dialog {
+        background: var(--panel);
+        color: inherit;
+        border: 1px solid #404046;
+        border-radius: 18px;
+        padding: 24px;
+        width: min(540px, 94%);
+        max-height: 88dvh;
+        overflow: auto;
+        box-shadow: 0 24px 80px #0008;
+      }
+      dialog::backdrop {
+        background: #000b;
+        backdrop-filter: blur(6px);
+      }
+      dialog p {
+        margin: 12px 0 17px;
+      }
+      dialog input {
+        width: 100%;
+        background: #111115;
+        margin: 10px 0;
+      }
+      dialog pre {
+        max-height: 270px;
+        margin: 12px 0;
+        border-radius: 8px;
+      }
+      #alert {
+        margin: 16px 0;
+        padding: 14px 16px;
+        border-radius: 11px;
+        background: #352426;
+        border: 1px solid #612f31;
+        color: #ffb3a4;
+        overflow-wrap: anywhere;
+      }
+      #toast {
+        position: fixed;
+        bottom: 22px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 5;
+        background: #f8f6f5;
+        color: #141417;
+        padding: 12px 18px;
+        border-radius: 10px;
+        box-shadow: 0 4px 32px #0007;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .flow {
+        display: grid;
+        gap: 11px;
+      }
+      .wide {
+        width: 100%;
+      }
+      .miniBtn {
+        font-size: 12px;
+        padding: 7px 10px;
+        min-height: 32px;
+      }
+      .clip {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      @media (max-width: 900px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        nav {
+          margin-left: 14px;
+          gap: 12px;
+        }
+        .hero .copy {
+          width: 65%;
+        }
+        .hero:before {
+          background: linear-gradient(
+            90deg,
+            #1a191d 5%,
+            #1a191dda 45%,
+            transparent
+          );
+        }
+        .hero {
+          min-height: 308px;
+        }
+        .stat {
+          padding: 16px;
+        }
+      }
+      @media (max-width: 670px) {
+        header {
+          height: 110px;
+          align-items: flex-start;
+          padding-top: 12px;
+        }
+        .brand {
+          font-size: 18px;
+        }
+        .brand > svg {
+          width: 31px;
+          height: 37px;
+        }
+        nav {
+          position: absolute;
+          bottom: 0;
+          left: 4%;
+          height: 50px;
+          margin: 0;
+          gap: 20px;
+        }
+        nav button {
+          padding: 0;
+          font-size: 13px;
+        }
+        #github {
+          font-size: 12px;
+          padding: 8px 10px;
+        }
+        .hero {
+          align-items: end;
+          padding-top: 155px;
+        }
+        .hero .copy {
+          width: 100%;
+          padding: 23px;
+        }
+        .hero .copy h1 {
+          font-size: 36px;
+        }
+        .hero .copy p {
+          font-size: 14px;
+        }
+        #landscape {
+          top: 0;
+          width: 100%;
+          height: 220px;
+        }
+        .hero:before {
+          background: linear-gradient(
+            0deg,
+            #1a191d calc(100% - 220px),
+            transparent calc(100% - 108px)
+          );
+        }
+        .actions {
+          gap: 8px;
+        }
+        .actions button {
+          font-size: 13px;
+          padding: 9px 12px;
+        }
+        .pad {
+          padding: 18px;
+        }
+        .stats {
+          grid-template-columns: 1fr 1fr;
+        }
+        .stat:nth-child(2) {
+          border-right: none;
+        }
+        .stat:nth-child(-n + 2) {
+          border-bottom: 1px solid var(--border);
+        }
+        .stat b {
+          font-size: 23px;
+        }
+        main {
+          padding: 15px 0;
+        }
+        .desktop {
+          display: none;
+        }
+        .top {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+        .top .push {
+          margin: 6px 0 0;
+        }
+        .hero {
+          margin: 10px 0 16px;
+        }
+        .code,
+        pre,
+        code {
+          font-size: 12px;
+        }
+        footer {
+          font-size: 11px;
+        }
+        .entry {
+          padding: 14px;
+        }
+        dialog {
+          padding: 18px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path
+            fill="#ff5945"
+            d="M2 2 16 14 24 10 32 14 46 2 41 22 44 28 36 40 24 47 12 40 4 28 7 22ZM10 20 15 27 22 28 20 24ZM38 20 28 24 26 28 33 27ZM15 32 19 40 21 36 24 38 27 36 29 40 33 32 26 34 24 30 22 34Z"
+            fill-rule="evenodd"
+          /></svg
+        >AKUMA
+      </div>
+      <nav>
+        <button data-a="home" class="on">Overview</button
+        ><button data-a="history">Run history</button
+        ><button data-a="guide">Setup</button>
+      </nav>
+      <button id="github" class="push" data-a="repos">Connect GitHub</button>
+    </header>
+    <main>
+      <section id="title"></section>
+      <div id="alert" role="alert" hidden></div>
+      <div id="content" aria-live="polite"></div>
+    </main>
+    <footer class="row space">
+      <span class="row" id="live"
+        ><span class="dot good"></span>Local workspace</span
+      ><span>AKUMA Studio &nbsp; / &nbsp; 0.1 dev</span>
+    </footer>
+    <dialog id="modal"></dialog>
+    <div id="toast" role="status" hidden></div>
+    <template id="art">
+      <svg
+        id="landscape"
+        viewBox="0 0 760 380"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="sky" x2="0" y2="1">
+            <stop stop-color="#241d22" />
+            <stop offset=".67" stop-color="#753732" />
+            <stop offset="1" stop-color="#eb6748" />
+          </linearGradient>
+          <linearGradient id="sun" x2="0" y2="1">
+            <stop stop-color="#ff4837" />
+            <stop offset="1" stop-color="#ff9065" />
+          </linearGradient>
+          <pattern
+            id="lines"
+            width="6"
+            height="5"
+            patternUnits="userSpaceOnUse"
+          >
+            <path d="M0 0H6" stroke="#181416" stroke-opacity=".19" />
+          </pattern>
+          <filter id="noise">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency=".6"
+              numOctaves="3"
+              stitchTiles="stitch"
+            />
+          </filter>
+          <path
+            id="pine"
+            d="M0 0 -8 23 -4 21 -14 38 -7 34 -18 53 -9 49 -23 68 -3 64 -2 76 2 76 3 64 23 68 9 49 18 53 7 34 14 38 4 21 8 23Z"
+          />
+        </defs>
+        <rect width="760" height="380" fill="url(#sky)" />
+        <g fill="none" stroke="#ff9467" opacity=".28">
+          <circle cx="464" cy="184" r="160" />
+          <circle cx="464" cy="184" r="173" stroke-dasharray="2 7" />
+          <path d="M464 0V380M230 184H712" />
+        </g>
+        <circle cx="464" cy="184" r="138" fill="url(#sun)" />
+        <circle cx="464" cy="184" r="138" fill="url(#lines)" />
+        <path
+          d="M80 240 186 186 215 194 284 155 321 176 346 172 386 198 443 217 526 182 549 187 612 143 633 136 682 105 700 116 731 107 760 86V380H0Z"
+          fill="#9c4840"
+        />
+        <path
+          d="M760 111 708 155 661 167 621 192 590 195 520 253 433 247 389 216 340 203 321 214 243 192 200 227 161 206 72 263V380H760Z"
+          fill="#663337"
+        />
+        <path
+          d="M0 280 221 220 289 228 325 251 411 269 514 275 602 242 649 208 675 209 760 148V380H0Z"
+          fill="#39242a"
+        />
+        <path
+          d="M231 143h97l-26 5h-95zm53-13h75l18 3h-72zm233 34h137l-61 5h-99zm-213 43h99l-25 3h-109zm282-116h94l-33 5h-75z"
+          fill="#e5795d"
+          opacity=".72"
+        />
+        <g fill="none" stroke="#1a171b" stroke-width="3">
+          <path
+            d="M326 98q8-1 15 7 4-10 13-10M356 78q6 0 12 5 3-7 11-8M321 68q5-1 9 5 3-6 9-7M572 65q8 1 11 7 4-10 12-10"
+          />
+        </g>
+        <g fill="#141419">
+          <path
+            d="M327 112Q456 139 597 112L582 130Q463 154 343 130ZM354 135Q461 153 570 135L568 145Q465 161 356 145ZM389 137H409L403 305H379ZM516 137H536L548 305H524ZM357 166H569V177H357ZM454 145H474V170H454Z"
+          />
+          <path d="M374 295h179v11H374zm-14 15h202v9H360zm-15 13h235v9H345z" />
+          <path
+            fill="none"
+            stroke="#17141a"
+            stroke-width="3"
+            d="M401 176q60 45 124 0"
+          />
+          <path
+            d="m425 190 5 2-1 14-5-2zm20 6 5 1-1 14-5-1zm35 0 5-1 1 15-5 1zm19-4 5-2 2 14-5 2z"
+          />
+          <path
+            d="M0 232 140 240 216 248 272 267 334 278 373 299 409 306 383 324 350 338H579L517 310 565 292 619 282 694 222 760 210V380H0Z"
+          />
+          <use href="#pine" transform="translate(715 92)scale(2.4)" />
+          <use href="#pine" transform="translate(675 157)scale(1.55)" />
+          <use href="#pine" transform="translate(641 204)scale(1.1)" />
+          <use href="#pine" transform="translate(602 218)scale(1.2)" />
+          <use href="#pine" transform="translate(298 191)scale(1.4)" />
+          <use href="#pine" transform="translate(271 168)scale(1.8)" />
+          <use href="#pine" transform="translate(339 231)scale(.92)" />
+          <path
+            d="M460 239q-7-4-4-11l-9 1 14-10 20 7-11 2q3 6-1 10l10 8 6 24-6 2-2 22-7 3-5-22-3 22-12-1 1-24-8-1 8-26z"
+          />
+          <path stroke="#111115" stroke-width="3" d="m432 283 62-31" />
+        </g>
+        <rect width="760" height="380" filter="url(#noise)" opacity=".082" />
+      </svg>
+    </template>
+    <script>
+      const $ = (id) => document.getElementById(id),
+        esc = (x) =>
+          String(x ?? "").replace(
+            /[&<>"']/g,
+            (c) =>
+              ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;",
+              })[c],
+          );
+      const paths = {
+        play: "M6 4L20 12 6 20Z",
+        repair: "M15 3l-3 3 5 5 4-4c2 5-2 10-7 8l-7 7-4-4 7-7C9 6 11 3 15 3Z",
+        book: "M5 5a2 2 0 012-2h12v18H7a2 2 0 01-2-2ZM5 19a2 2 0 012-2h12M9 7h6",
+        branch:
+          "M6 3v12M6 21a3 3 0 100-6 3 3 0 100 6Zm0-6q12 0 12-6M18 3a3 3 0 100 6 3 3 0 100-6Z",
+        down: "M6 9l6 6 6-6",
+        x: "M6 6l12 12M6 18 18 6",
+        replay: "M3 11a9 9 0 1 1 3 8M3 4v7h7",
+        check: "M4 13l5 5L20 6",
+        download: "M12 3v12M7 10l5 5 5-5M4 15v5h16v-5",
+        clock: "M21 12a9 9 0 11-18 0 9 9 0 1118 0M12 7v5l4 2",
+        share: "M15 4h6v6m0-6L10 15M11 5H4v15h15v-7",
+        git: "M9 22v-4c-4 1-5-1-6-3m12 7v-4c0-1-.5-2-1-2 4-.5 7-2 7-7 0-1.5-.6-3-2-4 .3-1 .3-2 0-3-1 0-3 .6-4 1.5a13 13 0 00-6 0C8 2.6 6 2 5 2c-.3 1-.3 2 0 3-1.4 1-2 2.5-2 4 0 5 3 6.5 7 7-.5 0-1 1-1 2",
+        shield: "M12 2l9 4v5q0 7-9 11-9-4-9-11V6ZM8 12l3 3 5-6",
+        pr: "M6 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 0v8m0 6a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm12 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0-6V9q0-4-6-4m3-3-3 3 3 3",
+      };
+      const icon = (k) =>
+        `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[k]}"/></svg>`;
+      const btn = (a, t, k = "", cl = "", off = false) =>
+        `<button data-a="${a}" class="${cl}" ${off ? "disabled" : ""}>${k ? icon(k) : ""}${esc(t)}</button>`;
+      const act = (t, i, c = "") =>
+        `<div class="step"><i class="${c}">${i}</i><div>${t}</div></div>`;
+      let token =
+        location.hash.slice(1) || sessionStorage.getItem("studio") || "";
+      history.replaceState(null, "", "/");
+      let state = {},
+        p = null,
+        rid = null,
+        report = null,
+        tab = "home",
+        page = 1,
+        list = [],
+        stamp = "",
+        timer,
+        posting = false,
+        nonce,
+        loginView = false;
+      const modal = $("modal");
+      const show = (title, body) => {
+        modal.innerHTML = `<div class="row space"><h2>${esc(title)}</h2><button aria-label="Close" data-a="close" class="ghost">${icon("x")}</button></div>${body}`;
+        if (!modal.open) modal.showModal();
+      };
+      const toast = (t) => {
+        $("toast").textContent = t;
+        $("toast").hidden = false;
+        clearTimeout(timer);
+        timer = setTimeout(() => ($("toast").hidden = true), 4400);
+      };
+      const error = (t) => {
+        $("alert").textContent = t;
+        $("alert").hidden = !t;
+      };
+      async function api(path, body, blob = false) {
+        const response = await fetch(path, {
+          method: body ? "POST" : "GET",
+          headers: {
+            Authorization: "Bearer " + token,
+            ...(body ? { "Content-Type": "application/json" } : {}),
+          },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        if (response.status === 401) {
+          sessionStorage.removeItem("studio");
+          token = "";
+          throw Error("Open the private link printed by akuma studio.");
+        }
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          throw Error(
+            typeof data.detail === "string"
+              ? data.detail
+              : "Request failed. Try again.",
+          );
+        }
+        return blob ? response.blob() : response.json();
+      }
+      const mode = (r) => (r.mode === "repair" ? "Repair" : "Test");
+      const tone = (v) =>
+        ["VERIFIED", "PASSED"].includes(v)
+          ? "good"
+          : ["REJECTED", "FAILED"].includes(v)
+            ? "bad"
+            : "waiting";
+      const status = (r) => r.verdict || r.status;
+      const badge = (v) =>
+        `<span class="tag ${tone(v)}"><span class="dot"></span>${esc(v.replaceAll("_", " "))}</span>`;
+      const stampTime = (r) =>
+        new Date(r.created_at).toLocaleString(undefined, {
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      const file = (r) => r.run_id.slice(0, 8);
+      const runButtons = () =>
+        `<div class="actions">${btn("analyze", "Run tests", "play", "", !!state.busy)}${btn("repair", p?.demo ? "Run sample fix" : "Find & fix", "repair", "primary", !!state.busy || !p?.repair)}</div>`;
+      const intro =
+        () => `<section class="hero">${$("art").innerHTML}<div class="copy"><div class="mini">Interactive sample</div><h1>Break it. Fix it.<br>Prove it.</h1><p>Free shipping fails at exactly ₹500. Watch Akuma reproduce the bug, test a patch and replay the result.</p>${runButtons()}</div></section>
+<div class="grid"><div class="card"><div class="row pad"><span class="badge">${icon("book")}</span><div><h3>pricing.py</h3><small>Shipping rule · Python</small></div><span class="push pill">Read only</span></div><pre><span><small>1    </small><b class="kw">def</b> ships_free(total):</span><span><small>2    </small>    <span style="display:inline;padding:0;color:#b8cda6">"""Shipping is free from 500 inclusive."""</span></span><span class="minus"><small>3    </small>    <b class="kw">return</b> total &gt; <b class="num">500</b></span></pre><div class="pad"><b>Try it without a GitHub account</b><p>This sample runs real tests against bundled code with a reviewed patch. Your files stay untouched.</p></div></div>
+<div class="card pad"><h2>How verification works</h2>${act("<b>Reproduce</b><p>Confirm the same failure twice.</p>", "1")}${act("<b>Repair</b><p>Test the change on a fresh copy.</p>", "2")}${act("<b>Replay</b><p>Verify the patch again without AI.</p>", "3")}</div></div>`;
+      function historyView() {
+        return `<div class="row space top"><h1>Run history</h1>${runButtons()}</div><div class="card">${state.runs.map((r) => `<button class="entry row" data-a="view" data-id="${esc(r.run_id)}">${icon("clock")}<div>${mode(r)} · <code>${file(r)}</code><br><small>${stampTime(r)}</small></div><div class="push">${badge(status(r))}</div></button>`).join("") || '<div class="pad">No runs yet for this snapshot.</div>'}</div>`;
+      }
+      const diff = (r) =>
+        `<pre>${r.candidate_diff
+          .split("\n")
+          .map(
+            (l) =>
+              `<span class="${l.startsWith("---") || l.startsWith("+++") ? "muted" : l.startsWith("+") ? "plus" : l.startsWith("-") ? "minus" : ""}">${esc(l)}</span>`,
+          )
+          .join("")}</pre>`;
+      const count = (c) => c.filter((x) => x.status === "pass").length;
+      const passed = (c) => (c.length ? count(c) + " / " + c.length : "—");
+      function details() {
+        const { run: r, replay, pr } = report,
+          v = status(r),
+          verified = v === "VERIFIED",
+          busy = !!state.busy,
+          failed = r.cases.filter((c) => ["fail", "error"].includes(c.status)),
+          extra = r.challenger.filter(
+            (c) => !r.cases.some((b) => b.id === c.id),
+          );
+        const steps = r.events.filter(
+          (e) =>
+            e.exit_code != null || ["PROPOSE", "EVALUATE"].includes(e.stage),
+        );
+        const names = {
+          EXECUTE: "Baseline tests",
+          REPRODUCE: "Reproduce failure",
+          PROPOSE: "Propose patch",
+          VERIFY: "Regression suite",
+          CHALLENGE: "Additional checks",
+          EVALUATE: "Evaluate candidate",
+        };
+        let headline = verified
+          ? "Fix verified"
+          : v === "PASSED"
+            ? "Tests passed"
+            : v === "FAILED"
+              ? "Tests failed"
+              : v === "RUNNING"
+                ? "Running " + mode(r).toLowerCase() + "…"
+                : v.replaceAll("_", " ").toLowerCase();
+        let progress = r.events.at(-1)?.stage || "Queued";
+        let hint =
+          r.reason ||
+          (!r.finished_at
+            ? progress
+            : verified
+              ? replay
+                ? "Replayed independently of the model."
+                : "All observed checks passed. Replay to confirm."
+              : failed.length
+                ? failed.length + " failing tests in the baseline."
+                : "Review the test results below.");
+        const metrics = [
+          [
+            "Baseline failures",
+            r.cases.length ? failed.length : "—",
+            failed.length ? "bad" : "",
+          ],
+          ["Regression", passed(r.regression), ""],
+          ["Extra checks", passed(extra), ""],
+          [
+            "Attempts",
+            r.events.filter((e) => e.stage === "PROPOSE").length || "—",
+            "",
+          ],
+        ];
+        if (r.mode === "analyze")
+          metrics.splice(
+            1,
+            3,
+            ["Tests passed", passed(r.cases), ""],
+            [
+              "Skipped",
+              r.cases.filter((c) => ["skip", "xfail"].includes(c.status))
+                .length,
+              "",
+            ],
+            [
+              "Duration",
+              r.finished_at
+                ? (
+                    (Date.parse(r.finished_at) - Date.parse(r.created_at)) /
+                    1000
+                  ).toFixed(1) + "s"
+                : "…",
+              "",
+            ],
+          );
+        return `<div class="row space top"><div class="stack" style="gap:9px"><div class="row wrap"><h1>${esc(headline)}</h1>${badge(v)}</div><p>${esc(hint)}</p></div>${state.busy?.action === "replay" ? badge("REPLAYING") : busy ? btn("cancel", "Stop run", "x") : runButtons()}</div>
+<section class="stats card">${metrics.map(([k, n, c]) => `<div class="stat"><small>${k}</small><b class="${c}">${esc(n)}</b></div>`).join("")}</section>
+<div class="grid"><div class="stack">
+${
+  r.candidate_diff
+    ? `<div class="card"><div class="row pad space"><h2>Proposed changes</h2><span class="pill">${esc(r.provider || "Reviewed patch")}</span></div>${diff(r)}<div class="row pad wrap">${verified ? btn("replay", replay ? "Replay again" : "Replay fix", "replay", replay ? "" : "primary", busy) : ""}
+${pr ? `<a class="btn primary" href="${esc(pr)}" target="_blank" rel="noreferrer">View draft PR</a>` : !p.demo && verified ? btn("review", "Review draft PR", "pr", replay ? "primary" : "", !replay || !p.push || busy) : ""}
+${replay ? '<span class="row good">' + icon("check") + " Replay passed</span>" : ""}</div>
+${!p.demo && verified && !pr ? '<p class="pad" style="padding-top:0">' + (p.push ? "Review the exact diff after replay. Creates a separate branch and draft PR." : "No push access. Download the patch for manual review.") + "</p>" : ""}</div>`
+    : ""
+}
+<div class="card"><div class="pad"><h2>Baseline tests</h2><small>${r.cases.length} collected · Original snapshot</small></div>
+${failed
+  .slice(0, 8)
+  .map(
+    (c) =>
+      `<div class="row pad line"><span class="bad">×</span><code>${esc(c.id)}</code></div>`,
+  )
+  .join("")}
+${[
+  ["All baseline tests", r.cases],
+  ["Regression tests", r.regression],
+  ["Additional checks", extra],
+]
+  .filter((x) => x[1].length)
+  .map(
+    ([label, cases]) =>
+      `<details><summary>${label} · ${passed(cases)} passed</summary><code>${cases.map((c) => esc(c.status) + " · " + esc(c.id)).join("<br>")}</code></details>`,
+  )
+  .join("")}</div>
+<div class="card pad flow"><div class="row space"><h2>Evidence</h2><code class="muted">${file(r)}</code></div><div class="actions">${btn("json", "Report", "download", "miniBtn", !r.finished_at)}${r.candidate_diff ? btn("patch", "Patch", "download", "miniBtn") : ""}${verified ? btn("capsule", "Capsule", "download", "miniBtn") + btn("card", "Proof card", "share", "miniBtn") : ""}</div><small>Reports, patches and capsules may contain private details. Proof cards omit source code, project and test names.</small></div>
+</div><div class="stack"><div class="card pad"><div class="row space"><h2>Execution log</h2>${icon("clock")}</div>
+${steps
+  .map((e) => {
+    let fail =
+      e.exit_code > 0 || e.verdict === "REJECTED" || e.accepted === false;
+    return act(
+      `<b>${names[e.stage]}</b><p>${esc(e.verdict || (e.exit_code != null ? "Exit " + e.exit_code + " · " + e.duration_ms + " ms" : "Attempt " + e.attempt))}</p>`,
+      fail ? "×" : "✓",
+      fail ? "bad" : "good",
+    );
+  })
+  .join("")}
+${!r.finished_at ? act("<b>" + esc(progress) + "</b>", "…", "waiting") : ""}
+${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8)) + "</p>", "✓", "good") : ""}
+</div><div class="card pad flow"><h3>Run context</h3><p>${esc(r.runner)} · ${esc(r.model || mode(r))}</p><code>${esc((r.commit || p.sha || "").slice(0, 12))}</code><small>${stampTime(r)}</small></div></div></div>`;
+      }
+      function guide() {
+        return `<div class="top"><h1>Workspace setup</h1></div><div class="grid"><div class="card pad flow"><h2>GitHub &amp; Docker</h2><p>Install GitHub CLI and Docker on a disposable Linux x86-64 host. Run these commands from the Akuma checkout.</p><pre><span>docker build -t akuma-runner:local containers</span><span>python scripts/isolation.py</span><span>ollama pull qwen2.5-coder:1.5b</span></pre><p>Start Ollama on 127.0.0.1:11434 for repairs. Studio uses <code>${esc(state.model)}</code>. No vendor key required.</p><p>GitHub projects run offline in Docker. The default image supports self-contained Python tests. Select a repository again to fetch its latest default branch.</p>${btn("repos", "Choose repository", "git")}</div>
+<div class="card pad flow"><h2>Enable repairs</h2><p>Use one documented inclusive threshold or commit explicit examples to <code>.akuma/repair.json</code>. The failing assertion must call the imported function directly.</p><p>Review all proposals. A verified result covers the observed tests only.</p><a class="btn" target="_blank" rel="noreferrer" href="https://github.com/AmalBajpayee09/Akuma/blob/feat/akuma-v0.1/docs/STUDIO.md">Read Studio guide ↗</a>${btn("sample", "Open sample", "play")}</div></div>`;
+      }
+      function render() {
+        document
+          .querySelectorAll("nav button")
+          .forEach((b) => b.classList.toggle("on", b.dataset.a === tab));
+        $("github").innerHTML =
+          icon("git") + esc(state.login || "Connect GitHub");
+        $("title").innerHTML =
+          `<div class="row"><button id="scope" data-a="repos">${icon("book")}<span>${esc(p?.name || "Workspace")}</span>${icon("down")}</button>${p ? `<span class="pill desktop">${icon("branch")}${esc(p.branch)}</span><small class="desktop">${esc(p.sha?.slice(0, 8))}</small>` : ""}<div class="push pill ${state.busy ? "waiting loading" : "good"}"><i class="dot"></i>${state.busy ? esc(state.busy.action) : p?.demo ? "Sample" : "GitHub"}</div></div>`;
+        $("content").innerHTML =
+          tab === "guide"
+            ? guide()
+            : state.busy?.action === "select"
+              ? '<div class="card pad">Preparing a pinned snapshot…</div>'
+              : tab === "history"
+                ? historyView()
+                : report
+                  ? details()
+                  : p?.demo
+                    ? intro()
+                    : p
+                      ? `<div class="card pad stack"><h1>Ready to test</h1><p>Run Python tests on this pinned snapshot in Docker. No changes are pushed automatically.</p>${runButtons()}<p>${p.repair ? "Repair examples available." : "For repairs, add an explicit .akuma/repair.json contract. See Setup."}</p></div>`
+                      : '<div class="card pad">' +
+                        btn("sample", "Try the sample") +
+                        "</div>";
+      }
+
+      let polling = false,
+        seq = 0,
+        lastAuth = "",
+        prevIssue = "",
+        ready = false;
+      async function refresh(force = false) {
+        if (!token) {
+          error(
+            "Use the private link printed by akuma studio in your terminal.",
+          );
+          return;
+        }
+        if (polling && !force) return;
+        let version = ++seq;
+        polling = true;
+        try {
+          let s = await api("/session");
+          if (version !== seq) return;
+          sessionStorage.setItem("studio", token);
+          if (!ready) {
+            ready = true;
+            if (!s.project && !s.busy && !s.issue) {
+              await api("/action", { action: "select", project: "sample" });
+              return refresh(true);
+            }
+          }
+          if (s.issue !== prevIssue || force) {
+            error(s.issue);
+            prevIssue = s.issue;
+          }
+          if (s.project?.id !== p?.id) {
+            rid = null;
+            report = null;
+            tab = "home";
+          }
+          state = s;
+          p = s.project;
+          if (s.busy && ["analyze", "repair"].includes(s.busy.action))
+            rid = s.busy.id;
+          if (!rid && s.runs.length) rid = s.runs[0].run_id;
+          if (rid && p && s.runs.some((r) => r.run_id === rid)) {
+            let summary = s.runs.find((r) => r.run_id === rid);
+            if (
+              force ||
+              !report ||
+              !report.run.finished_at ||
+              report.run.run_id !== rid ||
+              !summary.finished_at ||
+              (stamp.includes('"replay"') && !s.busy)
+            ) {
+              let d = await api("/report/" + p.id + "/" + rid);
+              if (version !== seq) return;
+              report = d;
+            }
+          } else report = null;
+          const key = JSON.stringify([
+            p,
+            tab,
+            rid,
+            s.busy,
+            s.login,
+            s.runs.length,
+            report?.run.events.length,
+            report?.run.status,
+            report?.replay?.id,
+            report?.pr,
+          ]);
+          if (force || key !== stamp) {
+            stamp = key;
+            render();
+          }
+          if (loginView && modal.open) {
+            const auth = JSON.stringify([
+              s.login,
+              s.connecting,
+              s.code,
+              s.issue,
+            ]);
+            if (auth !== lastAuth) {
+              lastAuth = auth;
+              await repos();
+            }
+          }
+        } catch (e) {
+          error(e.message);
+        } finally {
+          if (version === seq) polling = false;
+        }
+      }
+      function listRepos() {
+        const needle = $("filter").value.toLowerCase();
+        $("options").innerHTML =
+          list
+            .filter((r) => r.name.toLowerCase().includes(needle))
+            .map(
+              (r) =>
+                `<button class="entry" data-a="select" data-id="${esc(r.name)}">${icon("book")}<span class="clip">${esc(r.name)}</span><small class="push">${r.private ? "Private" : "Public"}</small></button>`,
+            )
+            .join("") || "<p>No matches on this page.</p>";
+      }
+      async function repos() {
+        loginView = !state.login;
+        if (!state.login) {
+          show(
+            "Connect GitHub",
+            state.connecting
+              ? `<p>Finish sign-in on GitHub. Only enter this code in your own GitHub browser session.</p><pre><span>${esc(state.code || "Waiting for GitHub CLI…")}</span></pre><a href="https://github.com/login/device" class="btn primary wide" target="_blank" rel="noreferrer">Open GitHub ↗</a>`
+              : `<p>Use GitHub CLI to sign in through your browser. An existing CLI session connects automatically. GitHub credentials stay out of the dashboard.</p>${state.issue ? '<p class="bad">' + esc(state.issue) + "</p>" : ""}${btn("connect", "Continue with GitHub", "git", "primary wide")}<p>Prefer to explore locally?</p>${btn("sample", "Open sample", "play", "wide")}`,
+          );
+          return;
+        }
+        show("Choose a repository", "<p>Loading your GitHub projects…</p>");
+        try {
+          list = await api("/repos?page=" + page);
+          if (!modal.open) return;
+          show(
+            "Choose a repository",
+            `<p>Default branch · Python snapshots · Docker only</p><input id="filter" type="search" placeholder="Filter this page" aria-label="Filter repositories"><div id="options" style="max-height:43vh;overflow:auto"></div><div class="row space">${btn("prev", "Previous", "", "miniBtn", page === 1)}<small>${page}</small>${btn("next", "Next", "", "miniBtn", list.length !== 50 || page >= 100)}</div><hr style="border:0;border-bottom:1px solid #36363c;margin:20px 0">${btn("sample", "Open sample", "play", "wide")}`,
+          );
+          $("filter").oninput = listRepos;
+          listRepos();
+        } catch (e) {
+          show(
+            "Repository access",
+            "<p>" + esc(e.message) + "</p>" + btn("sample", "Open sample"),
+          );
+        }
+      }
+      function download(blob, name) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "akuma-" + file(report.run) + "." + name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      }
+      async function proofCard() {
+        const { run: r, replay } = report;
+        const sha = Array.from(
+          new Uint8Array(
+            await crypto.subtle.digest(
+              "SHA-256",
+              new TextEncoder().encode(r.candidate_diff),
+            ),
+          ),
+        )
+          .map((n) => n.toString(16).padStart(2, "0"))
+          .join("");
+        const canvas = document.createElement("canvas");
+        canvas.width = 1200;
+        canvas.height = 630;
+        const ctx = canvas.getContext("2d");
+        const text = (s, x, y, size, color = "#f7f5f2", font = "Arial") => {
+          ctx.fillStyle = color;
+          ctx.font = "bold " + size + "px " + font;
+          ctx.fillText(s, x, y);
+        };
+        ctx.fillStyle = "#151519";
+        ctx.fillRect(0, 0, 1200, 630);
+        for (let i = 0; i < 11; i++) {
+          ctx.strokeStyle = "#713531";
+          ctx.beginPath();
+          ctx.arc(1025, 132, 125 + i * 15, 0, 2 * Math.PI);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.fillStyle = "#ff5945";
+        ctx.arc(1025, 132, 119, 0, Math.PI * 2);
+        ctx.fill();
+        text(
+          "A K U M A    /    " + (p.demo ? "SAMPLE REPAIR" : "REPAIR EVIDENCE"),
+          64,
+          90,
+          25,
+          "#ff7968",
+          "monospace",
+        );
+        text("Fix verified", 60, 211, 88);
+        text(
+          replay
+            ? "Replayed without AI"
+            : "Observed checks passed · Replay pending",
+          65,
+          270,
+          30,
+          "#68dfac",
+        );
+        const n = r.cases.filter((c) => c.status === "fail").length;
+        [
+          [n, "Reproduced failures"],
+          [r.regression.length, "Regression checks"],
+          [r.challenger.length - r.regression.length, "Extra checks"],
+        ].forEach(([num, label], i) => {
+          text(num, 66 + i * 370, 410, 66);
+          text(label, 66 + i * 370, 454, 26, "#bebec7");
+        });
+        ctx.fillStyle = "#45454c";
+        ctx.fillRect(64, 500, 1070, 2);
+        text(
+          "PATCH   " + sha.slice(0, 20),
+          64,
+          563,
+          21,
+          "#d6d3d1",
+          "monospace",
+        );
+        text(
+          "github.com/AmalBajpayee09/Akuma",
+          720,
+          563,
+          20,
+          "#d6d3d1",
+          "monospace",
+        );
+        canvas.toBlob((b) => download(b, "png"));
+      }
+      modal.onclose = () => {
+        loginView = false;
+      };
+      document.addEventListener("click", async (e) => {
+        const b = e.target.closest("button[data-a]");
+        if (!b || posting) return;
+        const a = b.dataset.a;
+        try {
+          if (a === "close") return modal.close();
+          if (a === "repos") {
+            page = 1;
+            return await repos();
+          }
+          if (a === "next" || a === "prev") {
+            page += a === "next" ? 1 : -1;
+            return await repos();
+          }
+          if (a === "connect") {
+            await api("/connect", {});
+            lastAuth = "";
+            return await refresh(true);
+          }
+          if (["home", "history", "guide", "view"].includes(a)) {
+            tab = a === "view" ? "home" : a;
+            if (a === "view") rid = b.dataset.id;
+            return await refresh(true);
+          }
+          if (
+            [
+              "select",
+              "sample",
+              "analyze",
+              "repair",
+              "replay",
+              "cancel",
+            ].includes(a)
+          ) {
+            posting = true;
+            const select = a === "select" || a === "sample";
+            const out = await api("/action", {
+              action: select ? "select" : a,
+              project: select ? b.dataset.id || "sample" : p.id,
+              run: rid,
+            });
+            modal.close();
+            tab = "home";
+            if (["analyze", "repair"].includes(a)) {
+              rid = out.id;
+              report = null;
+            }
+            return await refresh(true);
+          }
+          if (a === "json")
+            return download(
+              new Blob([JSON.stringify(report.run, null, 2)]),
+              "json",
+            );
+          if (a === "patch")
+            return download(new Blob([report.run.candidate_diff]), "diff");
+          if (a === "card") return await proofCard();
+          if (a === "capsule")
+            return download(
+              await api("/capsule/" + p.id + "/" + rid, null, true),
+              "zip",
+            );
+          if (a === "review") {
+            nonce = {
+              project: p.id,
+              run: rid,
+              patch_hash: report.replay.hash,
+              confirm: "CREATE_DRAFT",
+            };
+            return show(
+              "Review draft pull request",
+              `<p>${esc(p.name)} · ${esc(p.branch)} @ ${esc(p.sha.slice(0, 8))}</p>${diff(report.run)}<p>Publish this change on <code>akuma/repair-${esc(rid.slice(0, 12))}</code> and open a draft PR with test counts. This may trigger repository CI.</p>${btn("publish", "Create branch & draft PR", "pr", "primary wide")}`,
+            );
+          }
+          if (a === "publish") {
+            posting = true;
+            b.disabled = true;
+            const result = await api("/draft", nonce);
+            modal.close();
+            toast("Draft created");
+            await refresh(true);
+          }
+        } catch (e) {
+          modal.close();
+          error(e.message);
+          toast(e.message);
+        } finally {
+          posting = false;
+        }
+      });
+      refresh(true);
+      setInterval(() => {
+        if (state.busy || state.connecting || (!p && token) || loginView)
+          refresh();
+      }, 700);
+    </script>
+  </body>
+</html>

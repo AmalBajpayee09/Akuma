@@ -12,7 +12,7 @@ class Job(BaseModel):
     mode: Literal["analyze", "repair"] = "analyze"
 
 
-def create_app(workspace, token, port=8765):
+def create_app(workspace, token, port=8765, *, studio=False):
     if len(token) < 24 or not token.isascii():
         raise ValueError("invalid token")
 
@@ -54,6 +54,12 @@ def create_app(workspace, token, port=8765):
             "default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"
         )
         return response
+
+    if studio:
+        from akuma.interfaces.studio import routes
+
+        routes(app, workspace)
+        return app
 
     def get(run_id):
         try:

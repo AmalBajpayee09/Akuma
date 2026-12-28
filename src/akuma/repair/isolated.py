@@ -27,10 +27,16 @@ class Target(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     reproduction: Example
     held_out: list[Example] = Field(min_length=3, max_length=3)
-    observe: Literal["value", "type"] = "value"
+    observe: Literal["value", "type", "boolean"] = "value"
 
     def expression(self, name, example):
         call = f"{name}({example.argument})"
+        if self.observe == "boolean":
+            if example.expected not in ("True", "False"):
+                raise ValueError
+            return (
+                f"assert {call}" if example.expected == "True" else f"assert not {call}"
+            )
         if self.observe == "type":
             call = f"type({call}).__name__"
         return f"assert {call} == {example.expected!r}"
@@ -274,9 +280,14 @@ def edits(contract):
     choices = []
     exact = []
     for node in ast.walk(funcs[0]):
-        if not isinstance(node, ast.If) or not isinstance(node.test, ast.Compare):
+        if isinstance(node, ast.Return) and contract.spec.observe == "boolean":
+            expr = node.value
+        elif isinstance(node, ast.If):
+            expr = node.test
+        else:
             continue
-        expr = node.test
+        if not isinstance(expr, ast.Compare):
+            continue
         if expr.lineno != expr.end_lineno:
             continue
         i = expr.lineno - 1
@@ -284,7 +295,9 @@ def edits(contract):
         if (
             not line.isascii()
             or clean(line) != line
-            or not re.fullmatch(r" +(if|elif) [A-Za-z0-9_. ()*<>=+-]{1,140}:", line)
+            or not re.fullmatch(
+                r" +(if|elif|return) [A-Za-z0-9_. ()*<>=+-]{1,140}:?", line
+            )
         ):
             continue
         for a, b in zip([expr.left, *expr.comparators], expr.comparators):

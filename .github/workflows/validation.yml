@@ -45,6 +45,8 @@ jobs:
           jq -e '.models[] | select(.name == "qwen2.5-coder:1.5b" and .digest == "d7372fd828518a4d38b1eb196c673c31a85f2ed302b3d1e406c4c2d1b64a0668")' /tmp/models.json
       - name: Verify live model
         run: python scripts/live_model.py
+      - name: Studio Docker repair and replay
+        run: python scripts/studio_live.py
       - name: Test live OpenAI-compatible chat over HTTPS
         run: python scripts/https_model.py
       - name: Cross-module argument and predicate repair

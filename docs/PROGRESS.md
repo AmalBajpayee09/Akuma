@@ -213,3 +213,13 @@ commit snapshots and draft-only Git data writes. The connector checks base
 revision, tree, file bytes and modes before publication. Tests cover unsafe
 paths and simulated publication, including stale head refusal. A read-only
 Actions job compares GitHub archive bytes against the workflow checkout.
+
+### Studio dashboard and proof cards · 29 December 2026 IST
+
+2f21567 passed Actions, including a live read-only GitHub archive comparison.
+Added akuma studio with a private loopback link, a bundled shipping demo, a
+GitHub repository picker, real progress polling, test and repair actions,
+model-free replay, downloadable PNG proof cards and a draft review screen.
+Desktop and 390 px Chromium checks passed against the installed wheel. The
+API test with simulated GitHub, Docker and model transports refuses unverified,
+changed and duplicate draft requests. No remote user PR was created.
