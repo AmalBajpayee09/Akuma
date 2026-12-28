@@ -106,3 +106,16 @@ pip check and 34 tests in a clean venv. Benchmark results in docs/BENCHMARK.md
 cover one reviewed Python edit and three rejected inputs. API and browser
 selection now uses fixed pytest markers. Full regression remains mandatory
 during reproduction and repair.
+
+c6ef983, b338f59 and a48a36c passed GitHub Actions. 35 local tests passed
+with one Starlette test-client deprecation warning. A fresh GitHub clone of
+c6ef983 built a wheel and sdist. The installed wheel passed pip check, verified
+84eb30a74a9244f2b44743f3d653c350 and replayed 03baa5d85efd478bbe2792b30f1a93ec.
+The clone remained clean. The optional Chromium run passed one browser check.
+The API marker selected three contract checks. CI now retains JUnit for seven days.
+
+### Handoff
+Resume from the remote feature branch. Review docs/RELEASE.md before any release
+work. A13 and A14 have fixture evidence. Pending checks are Windows, live Docker
+isolation, real model inference and licensing. Do not overwrite newer GitHub
+history with an older ZIP. No public release, tag or license has been issued.

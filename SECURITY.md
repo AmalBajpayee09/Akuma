@@ -26,3 +26,14 @@ Capsules contain test identities, timestamps, file digests and potentially a sou
 line. Inspect before sharing. Hashes detect corruption but do not authenticate
 the author. Replay reads a fixed list of bounded members without extraction and
 never launches commands from the archive. Use trusted archives only.
+
+## Local interfaces
+
+Bind only to 127.0.0.1. Never tunnel or publicly expose the preview. Protect the
+terminal and generated token as a password. Anyone with the token can read that
+workspace's run details and trigger any enabled actions. The server defaults to
+read-only. Keep the project, candidate and evidence directory under your control
+throughout the session. A project modified after granting trust can execute new code.
+MCP relies on local process access. Only enable execution for trusted MCP clients.
+The API limits workers per instance. Separate CLI or MCP processes are independent.
+Report vulnerabilities privately to the owner and omit personal data and secrets.

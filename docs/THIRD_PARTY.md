@@ -52,3 +52,15 @@ The optional browser fixture uses [Playwright Python 1.56.0](https://pypi.org/pr
 via its sync API. Tested with pyee 13.0.1, greenlet 3.5.6 and Chromium headless shell
 build 1194. Browser executables and libraries are installed separately. No copies
 or modifications distributed. Complete optional dependency notice review remains pending.
+
+## Local interface dependencies
+
+| Package | Version | License metadata | Public API used |
+| --- | --- | --- | --- |
+| [FastAPI](https://pypi.org/project/fastapi/0.141.1/) | 0.141.1 | MIT | HTTP routes and request schemas |
+| [Uvicorn](https://pypi.org/project/uvicorn/0.38.0/) | 0.38.0 | BSD-3-Clause | Loopback ASGI server |
+| [MCP](https://pypi.org/project/mcp/1.29.0/) | 1.29.0 | MIT | FastMCP and stdio client |
+| [HTTPX](https://pypi.org/project/httpx/0.28.1/) | 0.28.1 | BSD-3-Clause | Transport and tests |
+
+Unmodified dependencies installed via pip. Preserve applicable upstream notices
+if distributing them. Metadata is not a completed redistribution review.

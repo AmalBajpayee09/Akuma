@@ -1,10 +1,15 @@
-# Akuma · Day 2 development preview
+# Akuma · Local reliability agent · development preview
 
 Scan a project, run existing unit tests in a disposable source snapshot and keep a local audit trail. Python 3.11+ required. Tested on Linux with Python 3.12 and Node 24. No account or model required.
 
 ## Start
 
-From the project root, create and activate a virtual environment.
+Clone the development branch, then work in its root.
+
+    git clone -b feat/akuma-v0.1 https://github.com/AmalBajpayee09/Akuma.git
+    cd Akuma
+
+Create and activate a virtual environment.
 
 Linux
 
@@ -28,11 +33,26 @@ Then run
 
 The Python example deliberately exits 1. A basket worth exactly 500 should get free shipping. The below-threshold case passes. Copy the desired run_id from the JSON into the report command. Node and npm are required for the TAP example and integration tests.
 
+## Open the dashboard
+
+    akuma serve --repo examples/python --trusted-local --candidate examples/inclusive.diff
+
+Visit [the local dashboard](http://127.0.0.1:8765), paste the temporary token
+shown by the server and click **Verify patch**. The original boundary test
+fails, then the candidate passes two regression checks and three extra probes.
+Open the diff, inspect the timeline and save the JSON. **Run tests** runs
+the untouched source, which should still fail. Stop the server with Ctrl+C.
+Omit both flags after the repository path for read-only access.
+
+For an MCP client use `akuma mcp --repo examples/python` over stdio.
+See [HTTP, MCP and SDK contracts](docs/INTERFACES.md), [benchmark](docs/BENCHMARK.md),
+[feature status](docs/FEATURE_MATRIX.md) and [release checklist](docs/RELEASE.md).
+
 ## Trust and limitations
 
 Only use --trusted-local on code you trust completely. Tests, plugins, package scripts and Git filters can execute with your privileges. A scratch copy protects against accidental edits only. Without an execution flag the test command records a blocked run. Review [SECURITY.md](SECURITY.md) before enabling Docker.
 
-Run akuma init --repo PATH once to create akuma.json without overwriting existing files. Defaults are 12 model steps, 3 repair attempts, 120 seconds per command and 1800 seconds per run. Only unit tests are supported. The all suite selects all detected unit adapters. The run command uses the same service. Goals contribute to the configuration hash only. Repair is limited to the contract below.
+Run akuma init --repo PATH once to create akuma.json without overwriting existing files. Defaults are 12 model steps, 3 repair attempts, 120 seconds per command and 1800 seconds per run. The default all suite selects all detected adapters. The unit suite excludes pytest API and browser markers. The run command uses the same service. Goals contribute to the configuration hash only. Repair is limited to the contract below.
 
 The scanner copies indexed Python, JS/TS and selected manifests only. No hidden files, dependencies, data fixtures or automatic installs. Use self-contained examples. Arbitrary projects may need assets missing from the snapshot. PASSED applies only to reported checks. Always inspect counts. Reports support json, html and markdown. Set AKUMA_HOME to an owner-only folder outside your project or use ~/.akuma. Delete that folder when idle to erase all local history. Keep reports private.
 
@@ -76,4 +96,17 @@ On Linux in the activated environment, install the optional dependencies and bro
     PLAYWRIGHT_BROWSERS_PATH=0 python -m playwright install chromium --only-shell
     akuma test --repo examples/web --trusted-local
 
-This pytest fixture starts a temporary loopback server. Three HTTP checks cover 499, 500 and invalid input. A headless Chromium click checks the displayed quote. This example requires browser system libraries. Generic API and browser suite commands remain unavailable.
+This pytest fixture starts a temporary loopback server. Three HTTP checks cover 499, 500 and invalid input. A headless Chromium click checks the displayed quote. This example requires browser system libraries. Use --suite api or --suite browser to select the corresponding pytest marker.
+These selectors run existing marked tests. There is no general-purpose URL driver.
+To exercise the dashboard run python scripts/check_dashboard.py from the clone.
+
+## Troubleshooting
+
+- If repair is blocked, check git status, the selected root and the candidate path.
+  Generated files inside the fixture can make it dirty. Keep AKUMA_HOME outside it.
+- A missing run usually means a different absolute project path or evidence directory.
+  A modified artifact is also rejected. Create new evidence instead of editing it.
+- If Chromium cannot launch, install the pinned headless shell and its required OS
+  libraries. The API-only fixture runs without the browser extra.
+- If the dashboard refuses the connection, use 127.0.0.1 with the exact port and
+  the token from this server process. Reloading clears the in-memory token.

@@ -1,0 +1,10 @@
+# Changelog
+
+## 0.1.0.dev1 · unreleased
+
+- Added inventory, bounded local pytest and Node workflows, JSON records and reports.
+- Added pinned failure reproduction, narrowly scoped scratch edits, challenger
+  checks, exact regression comparison and capsule replay.
+- Added local REST, dashboard, MCP stdio and explicit report extensions.
+- Added marked API and browser fixtures, benchmark and install checks.
+- Preserved RUNNING until final evidence is written, even when the baseline fails.

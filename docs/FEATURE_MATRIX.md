@@ -10,4 +10,8 @@
 | Working locally | Loopback HTTP and Playwright demo | Pytest example only, installed Chromium headless shell |
 | Experimental | Diff selection and model-proposed operators | Flat direct imports, simulated model transport |
 | Pending | Windows, live Docker and live provider checks | Requires external validation |
-| Planned | Generic API/browser adapters, dashboard, MCP, registry, benchmark and release | Day 3 |
+| Working locally | Authenticated loopback API, run explorer, cancellation, MCP stdio | One selected project, execution opt-in, no arbitrary commands |
+| Working locally | v1 report plugins and Python SDK | Explicit trusted registration, no dynamic discovery |
+| Working locally | --suite api and --suite browser | Existing pytest markers, browser extra required for Chromium |
+| Working locally | Synthetic benchmark | One distinct inclusive-bound fixture, three rejection controls |
+| Planned | Generic OpenAPI and browser agents, distributed debugging, broad repair | No release claim |
