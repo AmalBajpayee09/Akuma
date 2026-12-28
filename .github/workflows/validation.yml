@@ -47,6 +47,8 @@ jobs:
         run: python scripts/live_model.py
       - name: Test live OpenAI-compatible chat over HTTPS
         run: python scripts/https_model.py
+      - name: Cross-module argument and predicate repair
+        run: python scripts/linked.py
       - name: Historical Python repairs inside Docker
         run: python scripts/upstream.py
       - name: Controlled upstream faults and offline replay

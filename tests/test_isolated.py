@@ -196,3 +196,50 @@ def test_incomplete_cloud_response(monkeypatch):
     monkeypatch.setattr("http.client.HTTPSConnection", Transport)
     with pytest.raises(ValueError, match="incomplete chat"):
         Chat("openai", "test").complete({}, 10, Choice)
+
+
+def test_linked_repair_and_partial_refusal(tmp_path, monkeypatch):
+    import runpy
+    from pathlib import Path
+    from akuma.intelligence.scan import inventory
+
+    fixture = runpy.run_path(
+        str(Path(__file__).resolve().parents[1] / "scripts/linked.py")
+    )
+    root, spec = fixture["prepare"](tmp_path, "d" * 40)
+    monkeypatch.setenv("AKUMA_HOME", str(tmp_path / "evidence"))
+    monkeypatch.setattr(isolated, "image_id", lambda: "sha256:" + "b" * 64)
+    monkeypatch.setattr(service.shutil, "which", lambda *a: "docker")
+
+    def transport(argv, cwd, timeout):
+        meta, _ = execute(command("pytest", False, cwd), cwd, timeout)
+        return meta, "AKUMA_RESULT=" + json.dumps(
+            [
+                base64.b64encode((cwd / f).read_bytes()).decode()
+                for f in (".cases.json", ".result.xml")
+            ]
+        )
+
+    monkeypatch.setattr(service, "execute", transport)
+    monkeypatch.setattr(
+        Chat, "complete", lambda self, request, timeout, schema: schema(choice=1)
+    )
+    r = service.run_project(
+        root, docker=True, spec=spec, mode="repair", provider="ollama", model="example"
+    )
+    assert r.verdict == "VERIFIED" and len(r.challenger) == 6, r
+    assert "+    return classify(quantity, 10)" in r.candidate_diff
+    assert "+    if quantity < minimum:" in r.candidate_diff
+    bundle = isolated.freeze_external(
+        root,
+        isolated.read_spec(spec, inventory(root)["files"]),
+        r.diagnosis["locations"],
+    )
+    patch = tmp_path / "partial.diff"
+    patch.write_bytes(bundle.swap.diff.encode())
+    rejected = service.run_project(
+        root, docker=True, spec=spec, mode="repair", candidate=patch
+    )
+    assert rejected.verdict == "REJECTED"
+    assert not rejected.regression
+    assert isolated.linked(root, bundle.parts[1]) is None

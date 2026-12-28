@@ -180,3 +180,11 @@ wheels and six Docker Python packages reported no known vulnerabilities.
 Wheel and sdist passed strict Twine checks and the clean offline wheel install
 passed pip check and doctor. CI now also checks HTTPS chat compatibility with
 the hosted Qwen instance, hardened Docker flags and the Dockerfile.
+
+### Linked repair · 29 December 2026 IST
+
+3154037 passed strict distribution checks, Hadolint, Windows and the HTTPS
+model step. Added opt-in follow_call for a positional argument swap coupled
+to a comparison edit in the directly imported helper. The local suite passed
+43 tests, including refusal of a partial diff. Live replay of this synthetic
+integration scenario is part of the next runtime job.

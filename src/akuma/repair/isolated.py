@@ -40,6 +40,7 @@ class Specification(Target):
     model_config = ConfigDict(extra="forbid", strict=True)
     revision: str = Field(pattern="^[a-f0-9]{40}$")
     hashes: dict[str, str] = Field(min_length=2, max_length=500)
+    follow_call: bool = False
     additional: list[Target] = Field(default_factory=list, max_length=2)
 
     def matches(self, files):
@@ -53,9 +54,13 @@ def read_spec(path: Path, files):
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 100000:
         raise ValueError("spec size")
     spec = Specification.model_validate_json(path.read_bytes())
-    if not spec.matches(files) or any(
-        len({v.argument for v in [*t.held_out, t.reproduction]}) != 4
-        for t in [spec, *spec.additional]
+    if (
+        (spec.follow_call and spec.additional)
+        or not spec.matches(files)
+        or any(
+            len({v.argument for v in [*t.held_out, t.reproduction]}) != 4
+            for t in [spec, *spec.additional]
+        )
     ):
         raise ValueError("invalid snapshot")
     return spec
@@ -98,6 +103,11 @@ class Frozen:
 @dataclass(frozen=True)
 class Bundle:
     parts: tuple[Frozen, ...]
+    swap: "Edit | None" = None
+
+    @property
+    def targets(self):
+        return self.parts[:1] if self.swap else self.parts
 
     @property
     def frozen(self):
@@ -105,7 +115,7 @@ class Bundle:
 
     def probes(self):
         lines = []
-        for i, part in enumerate(self.parts):
+        for i, part in enumerate(self.targets):
             module = part.path[:-3].replace("/", ".")
             name = f"target_{i}"
             lines.append(f"from {module} import {part.symbol} as {name}")
@@ -122,6 +132,8 @@ def freeze_external(root, spec, hits):
         if len(matches) != 1 or any(p.path == matches[0].path for p in parts):
             return None
         parts.append(matches[0])
+    if spec.follow_call:
+        return linked(root, parts[0])
     return Bundle(tuple(parts))
 
 
@@ -156,6 +168,96 @@ class Edit:
     after: str
     diff: str
     data: bytes
+
+
+def linked(root, caller):
+    """Follow a single imported return call with two simple positional arguments."""
+    tree = ast.parse(caller.original)
+    funcs = [
+        n
+        for n in tree.body
+        if isinstance(n, ast.FunctionDef) and n.name == caller.symbol
+    ]
+    if len(funcs) != 1 or funcs[0].decorator_list or len(funcs[0].args.args) != 1:
+        return None
+    parameter = funcs[0].args.args[0].arg
+    returns = [
+        n
+        for n in funcs[0].body
+        if isinstance(n, ast.Return) and isinstance(n.value, ast.Call)
+    ]
+    if len(returns) != 1:
+        return None
+    stmt = returns[0]
+    call = stmt.value
+    if (
+        not isinstance(call.func, ast.Name)
+        or call.keywords
+        or len(call.args) != 2
+        or stmt.end_lineno != stmt.lineno
+    ):
+        return None
+    symbol = call.func.id
+    args = call.args
+    if not (
+        sum(isinstance(a, ast.Name) and a.id == parameter for a in args) == 1
+        and sum(
+            isinstance(a, ast.Constant)
+            and type(a.value) is int
+            and 0 <= a.value <= 10**9
+            for a in args
+        )
+        == 1
+    ):
+        return None
+    modules = [
+        n.module
+        for n in tree.body
+        if isinstance(n, ast.ImportFrom) and not n.level and n.module
+        for a in n.names
+        if a.name == symbol and not a.asname
+    ]
+    if len(modules) != 1:
+        return None
+    path = modules[0].replace(".", "/") + ".py"
+    if (
+        path == caller.path
+        or path not in dict(caller.frozen)
+        or re.search("test|config|setup|__init__|fixture", path, re.I)
+    ):
+        return None
+    data = (root / path).read_bytes()
+    if digest(data) != dict(caller.frozen)[path]:
+        return None
+    helpers = [
+        n
+        for n in ast.parse(data).body
+        if isinstance(n, ast.FunctionDef) and n.name == symbol
+    ]
+    if len(helpers) != 1 or len(helpers[0].args.args) != 2 or helpers[0].decorator_list:
+        return None
+    lines = caller.original.decode().splitlines(keepends=True)
+    i = stmt.lineno - 1
+    before = lines[i].rstrip("\r\n")
+    if (
+        not before.isascii()
+        or clean(before) != before
+        or before.strip() != ast.unparse(stmt)
+    ):
+        return None
+    call.args.reverse()
+    after = before[: stmt.col_offset] + ast.unparse(stmt)
+    changed = lines.copy()
+    changed[i] = after + lines[i][len(before) :]
+    diff = "".join(
+        difflib.unified_diff(
+            lines, changed, "a/" + caller.path, "b/" + caller.path, n=0
+        )
+    )
+    swap = Edit(i + 1, before.strip(), after.strip(), diff, "".join(changed).encode())
+    return Bundle(
+        (caller, Frozen(path, symbol, data, caller.frozen, caller.spec)), swap
+    )
 
 
 def edits(contract):
@@ -229,7 +331,11 @@ class Selection(BaseModel):
 
 
 def combinations(bundle):
-    groups = [edits(part) for part in bundle.parts]
+    groups = (
+        [[bundle.swap], edits(bundle.parts[1])]
+        if bundle.swap
+        else [edits(part) for part in bundle.parts]
+    )
     count = 1
     for group in groups:
         count *= len(group)
@@ -263,7 +369,7 @@ def attempt(contract, run, chat, check, save, remaining, patch=None):
                         observe=p.spec.observe,
                         example=p.spec.reproduction.model_dump(),
                     )
-                    for p in contract.parts
+                    for p in contract.targets
                 ],
                 failed=failed,
                 edits=[
@@ -318,7 +424,7 @@ def attempt(contract, run, chat, check, save, remaining, patch=None):
                 run.reproduction,
                 run.regression,
                 run.challenger,
-                3 * len(group),
+                3 * len(contract.targets),
             )
         else:
             result = "REJECTED"
