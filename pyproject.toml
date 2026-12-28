@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "akuma"
+version = "0.1.0.dev1"
+requires-python = ">=3.11"
+dependencies = ["typer==0.16.0", "click==8.2.1", "pydantic==2.13.4", "pytest==8.4.2", "coverage==7.10.7"]
+
+[project.scripts]
+akuma = "akuma.interfaces.cli:app"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

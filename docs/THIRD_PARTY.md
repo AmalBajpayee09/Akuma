@@ -1,0 +1,25 @@
+# Design references
+Fetched README and license metadata at these revisions. Labels reflect GitHub detection only.
+No source copied. Agentless informs regression separation, testmon selection stays deferred,
+and the core uses AST instead of adding parser bindings. Full license review pending.
+- [HypothesisWorks/hypothesis](https://github.com/HypothesisWorks/hypothesis/tree/9e779bb67ffb27380b603308a40ef623015f1956) NOASSERTION
+- [OpenAutoCoder/Agentless](https://github.com/OpenAutoCoder/Agentless/tree/5ce5888b9f149beaace393957a55ea8ee46c9f71) MIT
+- [OpenHands/OpenHands](https://github.com/OpenHands/OpenHands/tree/0451ea0a9d616bdd23297fc439e4b4eed999dc8a) MIT
+- [SWE-agent/mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent/tree/eea7bc9f9c5eed05a176203c4eb8734c95d26e1e) MIT
+- [SWE-bench/SWE-bench](https://github.com/SWE-bench/SWE-bench/tree/02e7a74ffd0b707aab73d203fe87bdc7c76afc8e) MIT
+- [boxed/mutmut](https://github.com/boxed/mutmut/tree/cf92979094918cac88202565eeaad80998c3bfeb) BSD-3-Clause
+- [browser-use/browser-use](https://github.com/browser-use/browser-use/tree/fb2d8d0d31b2ad1203c291c9f304a53e833d360f) MIT
+- [browserbase/stagehand](https://github.com/browserbase/stagehand/tree/5ef2e6f9e0c6c75802906b54dc4941282f53a3ef) MIT
+- [fastapi/fastapi](https://github.com/fastapi/fastapi/tree/044cfc3faf3971801c58307293f4481c146ac3de) MIT
+- [fastapi/typer](https://github.com/fastapi/typer/tree/555dd7d11dc4c200f1572481d8199f1315092edc) MIT
+- [keploy/keploy](https://github.com/keploy/keploy/tree/973689ec357402a8873e8c4517986294d9e933a7) Apache-2.0
+- [microsoft/debug-gym](https://github.com/microsoft/debug-gym/tree/1475ccb3d295e3923fe8a729771e02abb1a5eb15) MIT
+- [microsoft/debugpy](https://github.com/microsoft/debugpy/tree/b09d0bd40cc36ec9f84267cca91da17605aeb69c) NOASSERTION
+- [microsoft/playwright](https://github.com/microsoft/playwright/tree/854ed017757ddb4c8f064fbc8360e1f6e2c8921e) Apache-2.0
+- [modelcontextprotocol/python-sdk](https://github.com/modelcontextprotocol/python-sdk/tree/528341bdd3b0a60b68823050865b18243e6c49ac) MIT
+- [ollama/ollama](https://github.com/ollama/ollama/tree/6f1fe30200629b1fe58bd3307e698ba2cfef65da) MIT
+- [oursky/skytest-agent](https://github.com/oursky/skytest-agent/tree/8a57f3b14297a781f561a225abc5f37a8f1d60b1) MIT
+- [qodo-ai/qodo-cover](https://github.com/qodo-ai/qodo-cover/tree/adcf55baba40e8fbf8a84e68b70d08bef1e2b9c9) AGPL-3.0
+- [schemathesis/schemathesis](https://github.com/schemathesis/schemathesis/tree/cd78fd2586511d88638afd4a77b0c8be09806d2d) MIT
+- [tarpas/pytest-testmon](https://github.com/tarpas/pytest-testmon/tree/415aa3dd74e3d1774fe0533922a62795d7e2342c) MIT
+- [tree-sitter/py-tree-sitter](https://github.com/tree-sitter/py-tree-sitter/tree/3d308931cb856fc0451b7aea984a2c5af7fc2438) MIT
