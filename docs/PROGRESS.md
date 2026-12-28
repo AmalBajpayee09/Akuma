@@ -9,3 +9,7 @@ redaction and Docker argv policy. Docker runtime remains untested. Next wire per
 7888958 push failed with the same authentication error. Integrated shared analysis,
 SQLite, JSONL, hash-checked results and reports. Nine tests passed, including cancellation,
 log suppression, invalid config and rejection of tampered results.
+
+c852531 push failed with missing HTTPS authentication. Added explicit review-only
+test generation, coverage import, read-only container inputs, reporter cross-checks
+and Git baseline tests. Transport tests use doubles. No real inference or Docker daemon.

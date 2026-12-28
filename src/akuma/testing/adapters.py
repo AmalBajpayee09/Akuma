@@ -48,9 +48,19 @@ def parse_pytest(raw, xml):
     if len(items) != len(cases):
         raise ValueError("collection or teardown error")
     for case, item in zip(cases, items, strict=True):
+        case.signature = None
+        if "[" in case.id:
+            base, param = case.id.split("[", 1)
+            case.id = base + "[" + digest(param.encode())[:12] + "]"
         case.id = clean(case.id)
         case.location = clean(case.location or "")
         failure = item.find("failure")
+        if (
+            (failure is not None) != (case.status == "fail")
+            or (item.find("error") is not None) != (case.status == "error")
+            or (item.find("skipped") is not None) != (case.status in ("skip", "xfail"))
+        ):
+            raise ValueError("report mismatch")
         if failure is not None:
             kind = (
                 "assertion"

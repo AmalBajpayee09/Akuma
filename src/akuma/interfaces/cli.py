@@ -92,3 +92,54 @@ def report(run_id: str = typer.Option(...), format: str = "json"):
         typer.echo(render(Store().get(run_id), format))
     except (ValueError, OSError):
         raise typer.BadParameter("Unknown run, invalid format or damaged evidence")
+
+
+@app.command()
+def generate(
+    requirement: str = typer.Option(...),
+    provider: str = typer.Option(...),
+    model: str = typer.Option(...),
+    repo: Path = Path("."),
+):
+    """Request a review-only test draft. Never runs the returned code."""
+    import http.client
+
+    from akuma.core.service import config
+    from akuma.providers.http import Chat
+    from akuma.providers.http import generate as draft
+
+    try:
+        limits = config(repo)
+        if not limits.max_steps:
+            raise ValueError
+        result = draft(
+            Chat(provider, model),
+            requirement,
+            min(30, limits.command_timeout_seconds, limits.run_timeout_seconds),
+        )
+    except (
+        ValueError,
+        KeyError,
+        IndexError,
+        TypeError,
+        SyntaxError,
+        RecursionError,
+        OSError,
+        http.client.HTTPException,
+    ):
+        typer.echo("Proposal unavailable or rejected", err=True)
+        raise typer.Exit(3)
+    typer.echo(result.model_dump_json())
+
+
+@app.command()
+def coverage(path: Path):
+    """Import totals from an existing coverage.py JSON file."""
+    from akuma.testing.adapters import coverage_summary
+
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 2000000:
+            raise ValueError
+        typer.echo(json.dumps(coverage_summary(path.read_bytes())))
+    except (ValueError, TypeError, OSError, KeyError, RecursionError):
+        raise typer.BadParameter("Invalid coverage file")

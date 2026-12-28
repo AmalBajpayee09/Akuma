@@ -44,9 +44,13 @@ def command(adapter, docker, root):
         "--env=HOME=/tmp",
         "--env=PYTEST_DISABLE_PLUGIN_AUTOLOAD=1",
         "--mount",
-        f"type=bind,src={root},dst=/work",
-        "--workdir=/work",
+        f"type=bind,src={root},dst=/input,readonly",
+        "--workdir=/tmp",
+        "--entrypoint=python",
         "akuma-runner:local",
+        "-I",
+        "-c",
+        WRAPPER,
         *argv,
     ]
 
@@ -66,7 +70,11 @@ def execute(argv, cwd, timeout):
 
     def drain(pipe):
         while block := pipe.read(8192):
-            data.extend(block[: max(0, 262144 - len(data))])
+            data.extend(
+                block[
+                    : max(0, (6000000 if argv[0] == "docker" else 262144) - len(data))
+                ]
+            )
 
     start = time.monotonic()
     proc = subprocess.Popen(
@@ -117,3 +125,20 @@ def read_result(root: Path, name):
     if p.is_symlink() or not p.is_file() or p.stat().st_size > 2000000:
         raise ValueError("missing or oversized result")
     return p.read_bytes()
+
+
+# Fixed container entrypoint runs in a size-limited tmpfs. Only the input is mounted.
+WRAPPER = """
+import base64,json,pathlib,shutil,subprocess,sys
+shutil.copytree('/input','/tmp/project')
+root=pathlib.Path('/tmp/project')
+rc=subprocess.call(sys.argv[1:],cwd=root)
+if sys.argv[1]=='python':
+    payload=[]
+    for name in ('.cases.json','.result.xml'):
+        p=root/name
+        if p.is_symlink() or not p.is_file() or p.stat().st_size>2000000:sys.exit(3)
+        payload.append(base64.b64encode(p.read_bytes()).decode())
+    print('AKUMA_RESULT='+json.dumps(payload))
+sys.exit(rc)
+"""

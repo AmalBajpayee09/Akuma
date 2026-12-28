@@ -1,3 +1,4 @@
+import base64
 import json
 import platform
 import shutil
@@ -28,7 +29,7 @@ def config(root):
     return Budget.model_validate_json(path.read_bytes())
 
 
-def snapshot(root, dest, files, docker):
+def snapshot(root, dest, files):
     for path, info in files.items():
         src = root / path
         if src.is_symlink() or not src.resolve().is_relative_to(root):
@@ -40,8 +41,6 @@ def snapshot(root, dest, files, docker):
         target.parent.mkdir(exist_ok=True, parents=True)
         target.write_bytes(data)
         target.chmod(0o644)
-    if docker:
-        dest.chmod(0o777)
 
 
 def run_project(
@@ -93,8 +92,9 @@ def run_project(
         failed = False
         for adapter in index["plan"]:
             with tempfile.TemporaryDirectory() as tmp:
-                scratch = Path(tmp)
-                snapshot(root, scratch, index["files"], docker)
+                scratch = Path(tmp) / "project"
+                scratch.mkdir()
+                snapshot(root, scratch, index["files"])
                 argv = command(adapter, docker, scratch)
                 timeout = min(
                     budget.command_timeout_seconds,
@@ -115,6 +115,16 @@ def run_project(
                     raise Blocked("timeout")
                 if meta["exit_code"] not in (0, 1):
                     raise Blocked("environment or collection error")
+                if docker and adapter == "pytest":
+                    payload = json.loads(out.rsplit("AKUMA_RESULT=", 1)[-1])
+                    if not isinstance(payload, list) or len(payload) != 2:
+                        raise Blocked("invalid container output")
+                    for name, item in zip(
+                        (".cases.json", ".result.xml"), payload, strict=True
+                    ):
+                        (scratch / name).write_bytes(
+                            base64.b64decode(item, validate=True)
+                        )
                 cases = (
                     parse_pytest(
                         read_result(scratch, ".cases.json"),

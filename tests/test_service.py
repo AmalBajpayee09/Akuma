@@ -62,3 +62,51 @@ def test_bad_config(tmp_path):
     (tmp_path / "akuma.json").write_text('{"trusted_local":true}')
     with pytest.raises(ValueError):
         run_project(tmp_path)
+
+
+def test_docker_output(monkeypatch, tmp_path):
+    import base64
+
+    from akuma.core import service
+    from akuma.runtime.runner import command, execute
+
+    def transport(argv, cwd, timeout):
+        assert any(s.endswith("dst=/input,readonly") for s in argv)
+        meta, _ = execute(command("pytest", False, cwd), cwd, timeout)
+        return meta, "AKUMA_RESULT=" + json.dumps(
+            [
+                base64.b64encode((cwd / name).read_bytes()).decode()
+                for name in (".cases.json", ".result.xml")
+            ]
+        )
+
+    monkeypatch.setattr(service.shutil, "which", lambda name: "docker")
+    monkeypatch.setattr(service, "execute", transport)
+    assert run_project(Path("examples/python"), docker=True).status == "FAILED"
+
+
+def test_git_baseline(tmp_path):
+    import subprocess
+
+    from akuma.intelligence.scan import baseline
+
+    def git(*args):
+        return subprocess.check_output(
+            [
+                "git",
+                "-c",
+                "user.email=test@example.invalid",
+                "-c",
+                "user.name=test",
+                *args,
+            ],
+            cwd=tmp_path,
+        )
+
+    git("init", "-q")
+    (tmp_path / "test_a.py").write_text("def test_ok(): assert True")
+    git("add", "test_a.py")
+    git("commit", "-qm", "fixture")
+    assert baseline(tmp_path) == (git("rev-parse", "HEAD").decode().strip(), False)
+    (tmp_path / "test_a.py").write_text("")
+    assert baseline(tmp_path)[1] is True
