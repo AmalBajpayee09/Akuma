@@ -205,3 +205,11 @@ Current support covers a bounded developer preview. Independent human review,
 broader generalization and any separately authorized external vendor validation
 remain outside these results. No vendor credential or payment is needed for the
 tested hosted Ollama path. No third-party edits or release tags were pushed.
+
+### Studio GitHub connector · 29 December 2026 IST
+
+Resumed at 2dc1b0d. Added GitHub CLI sign-in, repository pagination, bounded
+commit snapshots and draft-only Git data writes. The connector checks base
+revision, tree, file bytes and modes before publication. Tests cover unsafe
+paths and simulated publication, including stale head refusal. A read-only
+Actions job compares GitHub archive bytes against the workflow checkout.

@@ -48,3 +48,20 @@ jobs:
           tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP"
           cd "$RUNNER_TEMP"/akuma-*/
           python -m pytest -q
+  github-read:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - run: python scripts/github_read.py
+        env:
+          GH_TOKEN: ${{ github.token }}
