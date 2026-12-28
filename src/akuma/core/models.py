@@ -59,5 +59,8 @@ class Run(BaseModel):
     ] = "RUNNING"
     reason: str = ""
     events: list[dict] = []
+    reproduction: list[Case] = []
+    diagnosis: dict = {}
+    environment: dict = {}
     cases: list[Case] = []
     artifacts: list[dict] = []

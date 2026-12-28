@@ -54,3 +54,11 @@ Do not push the old bundle history over the GitHub branch.
 Start A05 by reproducing the same assertion twice on a pinned clean revision.
 Then implement scratch patch policy and independent verification. No repair
 or release claim yet.
+
+## Day 2 work started early · 28 December 2026 IST
+
+A05 on 9fdb033 reproduced test_boundary twice with the same assertion signature
+and a passing test_below. Added tracked-byte checks, repeat execution, environment
+fingerprints, classification and import-based localization. 17 tests passed.
+Run akuma run --repo examples/python --trusted-local --reproduce, then
+akuma debug --run-id ID. A reproduced original still exits 1.

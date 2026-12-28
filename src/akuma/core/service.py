@@ -8,6 +8,7 @@ from collections import Counter
 from pathlib import Path
 
 from akuma.core.models import Budget, Run, digest, now
+from akuma.debugging.reproduce import classify, environment, localize, pinned
 from akuma.evidence.store import Store
 from akuma.intelligence.scan import baseline, inventory
 from akuma.runtime.runner import command, execute, read_result
@@ -44,7 +45,13 @@ def snapshot(root, dest, files):
 
 
 def run_project(
-    repo: Path, trusted_local=False, docker=False, suite="unit", mode="analyze", goal=""
+    repo: Path,
+    trusted_local=False,
+    docker=False,
+    suite="unit",
+    mode="analyze",
+    goal="",
+    reproduce=False,
 ):
     started = time.monotonic()
     root = repo.resolve(strict=True)
@@ -54,7 +61,7 @@ def run_project(
         raise ValueError("unsupported suite or mode")
     budget = config(root)
     runner = "trusted-local" if trusted_local else "docker" if docker else "none"
-    settings = [budget.model_dump(), runner, suite, mode, goal]
+    settings = [budget.model_dump(), runner, suite, mode, goal, reproduce]
     run = Run(
         repo_id=digest(str(root).encode()),
         budget=budget,
@@ -73,6 +80,7 @@ def run_project(
             python=platform.python_version(),
             seed=0,
         )
+        run.environment = environment() if trusted_local else {}
         if trusted_local:
             run.commit, run.dirty = baseline(root)
         store.artifact(
@@ -89,8 +97,17 @@ def run_project(
             raise Blocked("choose --docker or explicitly --trusted-local")
         if docker and not shutil.which("docker"):
             raise Blocked("Docker unavailable")
-        failed = False
-        for adapter in index["plan"]:
+        if reproduce and (
+            not trusted_local
+            or index["plan"] != ["pytest"]
+            or run.dirty is not False
+            or not pinned(root, run.commit, index["files"])
+        ):
+            raise Blocked(
+                "requires a clean, fully indexed and tracked trusted pytest fixture"
+            )
+
+        def check(adapter, stage):
             with tempfile.TemporaryDirectory() as tmp:
                 scratch = Path(tmp) / "project"
                 scratch.mkdir()
@@ -104,7 +121,7 @@ def run_project(
                     raise Blocked("run budget exhausted")
                 meta, out = execute(argv, scratch, timeout)
                 save(
-                    "EXECUTE",
+                    stage,
                     adapter=adapter,
                     argv=["python", "-B", "-c", "<pytest recorder>"]
                     if adapter == "pytest"
@@ -135,13 +152,17 @@ def run_project(
                 )
                 if not cases or len(set(c.id for c in cases)) != len(cases):
                     raise Blocked("missing or duplicate cases")
-                run.cases.extend(cases)
+
                 has_failure = any(c.status in ("fail", "error") for c in cases)
                 if bool(meta["exit_code"]) != has_failure:
                     raise Blocked("inconsistent test evidence")
                 if not any(c.status in ("pass", "fail", "error") for c in cases):
                     raise Blocked("no executed checks")
-                failed |= has_failure
+                return cases
+
+        for adapter in index["plan"]:
+            run.cases.extend(check(adapter, "EXECUTE"))
+        failed = any(c.status in ("fail", "error") for c in run.cases)
         save(
             "TRIAGE",
             counts=dict(Counter(c.status for c in run.cases)),
@@ -156,12 +177,28 @@ def run_project(
             ],
         )
         run.status = "FAILED" if failed else "PASSED"
+        if reproduce:
+            run.reproduction = check("pytest", "REPRODUCE")
+            result = classify(run.cases, run.reproduction)
+            run.diagnosis = dict(
+                result=result,
+                locations=localize(root, index["files"], run.cases),
+                selection="full regression",
+            )
+            save("DIAGNOSE", **run.diagnosis)
+            if baseline(root) != (run.commit, False) or not pinned(
+                root, run.commit, index["files"]
+            ):
+                raise Blocked("source changed during reproduction")
+            if result != "REPRODUCED":
+                run.status = "INCONCLUSIVE"
+                run.reason = result
     except KeyboardInterrupt:
         run.status = "CANCELLED"
     except Blocked as exc:
         run.status = "BLOCKED"
         run.reason = str(exc)
-    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+    except (OSError, ValueError, TypeError, KeyError, RecursionError, SyntaxError):
         run.status = "INCONCLUSIVE"
         run.reason = "unavailable input, runtime or invalid reporter data"
     store.artifact(run, "results.json", [c.model_dump() for c in run.cases])

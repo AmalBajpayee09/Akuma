@@ -114,6 +114,7 @@ def test_git_baseline(tmp_path):
 
 def test_nested_baseline(tmp_path):
     import subprocess
+
     from akuma.intelligence.scan import baseline
 
     root = tmp_path / "repo"
