@@ -20,7 +20,7 @@ class Chat:
         self.local = provider == "ollama"
         self.model = model
 
-    def complete(self, request, timeout):
+    def complete(self, request, timeout, schema=Proposal):
         headers = {"Content-Type": "application/json"}
         if self.local:
             conn = http.client.HTTPConnection("127.0.0.1", 11434, timeout=timeout)
@@ -51,7 +51,7 @@ class Chat:
                 raise ValueError
             body = json.loads(raw)
             msg = body["message"] if self.local else body["choices"][0]["message"]
-            return Proposal.model_validate_json(msg["content"])
+            return schema.model_validate_json(msg["content"])
         finally:
             conn.close()
 

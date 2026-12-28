@@ -52,11 +52,13 @@ def scan(
     typer.echo(json.dumps(result, indent=None if json_output else 2))
 
 
-def dispatch(repo, trusted_local, docker, suite, mode, goal, reproduce=False):
+def dispatch(repo, trusted_local, docker, suite, mode, goal, reproduce=False, **kwargs):
     from akuma.core.service import run_project
 
     try:
-        run = run_project(repo, trusted_local, docker, suite, mode, goal, reproduce)
+        run = run_project(
+            repo, trusted_local, docker, suite, mode, goal, reproduce, **kwargs
+        )
     except (OSError, ValueError):
         raise typer.BadParameter("Check path, options and budget configuration")
     typer.echo(run.model_dump_json())
@@ -78,11 +80,25 @@ def run(
     repo: Path = Path("."),
     goal: str = "",
     reproduce: bool = False,
+    candidate: Path | None = None,
+    provider: str | None = None,
+    model: str | None = None,
     mode: str = "analyze",
     trusted_local: bool = False,
     docker: bool = False,
 ):
-    dispatch(repo, trusted_local, docker, "all", mode, goal, reproduce)
+    dispatch(
+        repo,
+        trusted_local,
+        docker,
+        "all",
+        mode,
+        goal,
+        reproduce,
+        candidate=candidate,
+        provider=provider,
+        model=model,
+    )
 
 
 @app.command()
@@ -167,3 +183,33 @@ def debug(run_id: str = typer.Option(...)):
             )
         )
     )
+
+
+@app.command()
+def verify(run_id: str = typer.Option(...)):
+    """Re-evaluate saved evidence offline. Use capsule replay for fresh execution."""
+    from akuma.evidence.store import Store
+    from akuma.verification.oracle import evaluate
+
+    try:
+        run = Store().get(run_id)
+        result = evaluate(run.cases, run.reproduction, run.regression, run.challenger)
+        if run.verdict != "VERIFIED" or run.status != "PASSED":
+            result = (
+                run.verdict
+                if run.verdict and run.verdict != "VERIFIED"
+                else "INCONCLUSIVE"
+            )
+        elif not run.candidate_diff or {x["path"] for x in run.artifacts} != {
+            "inventory.json",
+            "oracle.json",
+            "results.json",
+            "verification.json",
+        }:
+            result = "INCONCLUSIVE"
+    except (ValueError, OSError):
+        raise typer.BadParameter("Invalid or damaged run")
+    typer.echo(
+        json.dumps(dict(run_id=run_id, verdict=result, source="stored evidence"))
+    )
+    raise typer.Exit({"VERIFIED": 0, "REJECTED": 1}.get(result, 3))

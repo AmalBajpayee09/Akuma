@@ -59,6 +59,13 @@ class Run(BaseModel):
     ] = "RUNNING"
     reason: str = ""
     events: list[dict] = []
+    verdict: (
+        Literal["VERIFIED", "REJECTED", "INCONCLUSIVE", "NEEDS_REVIEW", "CANCELLED"]
+        | None
+    ) = None
+    candidate_diff: str | None = None
+    regression: list[Case] = []
+    challenger: list[Case] = []
     reproduction: list[Case] = []
     diagnosis: dict = {}
     environment: dict = {}

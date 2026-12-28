@@ -22,7 +22,9 @@ class Store:
     def save(self, run, stage, **fields):
         directory = self.home / run.run_id
         directory.mkdir(mode=0o700, exist_ok=True)
-        event = dict(stage=stage, time=now(), attempt=1, **fields)
+        event = dict(
+            stage=stage, time=now(), attempt=fields.pop("attempt", 1), **fields
+        )
         run.events.append(event)
         with (directory / "events.jsonl").open("a", encoding="utf8") as f:
             f.write(json.dumps(event) + "\n")

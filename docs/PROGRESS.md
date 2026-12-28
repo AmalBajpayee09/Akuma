@@ -62,3 +62,9 @@ and a passing test_below. Added tracked-byte checks, repeat execution, environme
 fingerprints, classification and import-based localization. 17 tests passed.
 Run akuma run --repo examples/python --trusted-local --reproduce, then
 akuma debug --run-id ID. A reproduced original still exits 1.
+
+ced69af published and fetched with identical tree. A06–A08 add narrow Python
+inclusive-bound repair from a reviewed diff or an explicitly selected provider.
+The original and repeat returned 1, regression and challenger returned 0, with
+two original and three held-out checks. Original source remained unchanged.
+Provider retry test used a double. Live inference still untested.

@@ -1,0 +1,5 @@
+--- a/pricing.py
++++ b/pricing.py
+@@ -3 +3 @@
+-    return total > 500
++    return total >= 500
