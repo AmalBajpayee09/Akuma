@@ -252,7 +252,7 @@ class GitHub:
         entries = []
         for path, (old, new) in changes.items():
             if not re.fullmatch(
-                r"(?:[A-Za-z_]\w*/)*[A-Za-z_]\w*\.py", path
+                r"(?:[A-Za-z_]\w*/)*[A-Za-z_][\w.-]*\.(?:py|js|mjs|cjs|ts|mts|cts|go|java)", path
             ) or re.search("test|fixture|setup|config|__init__", path, re.I):
                 raise Problem("Change outside the repair scope.")
             original = self.api(
@@ -284,7 +284,7 @@ class GitHub:
         updated = post("/git/trees", base_tree=tree, tree=entries)["sha"]
         commit = post(
             "/git/commits",
-            message="fix: apply reviewed Akuma repair",
+            message="fix: propose tested Akuma repair",
             tree=updated,
             parents=[sha],
         )["sha"]
@@ -294,7 +294,7 @@ class GitHub:
         try:
             pr = post(
                 "/pulls",
-                title="Fix reproduced Python regression",
+                title="Fix reproduced regression",
                 body=proof,
                 head=ref,
                 base=branch,

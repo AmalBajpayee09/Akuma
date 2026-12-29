@@ -8,9 +8,11 @@ import typer
 from akuma.core.models import Budget
 from akuma.intelligence.scan import baseline, inventory
 from akuma.lab.cli import register
+from akuma.interfaces.bot import github_app
 
 app = typer.Typer(pretty_exceptions_enable=False, no_args_is_help=True)
 register(app)
+app.command()(github_app)
 
 
 @app.command()

@@ -36,6 +36,8 @@ jobs:
       - run: docker build -t akuma-runner:local containers
       - name: Verify container isolation and timeout cleanup
         run: python scripts/isolation.py
+      - name: Exercise GitHub App with local Docker and simulated writes
+        run: python scripts/app_live.py
       - name: Start ephemeral CPU model server
         run: |
           docker run -d --name inference -p 127.0.0.1:11434:11434 ollama/ollama:0.11.10

@@ -390,3 +390,7 @@ The Kubernetes attempt belongs to a separate run.
 | [Kubernetes Go workspace](https://github.com/AmalBajpayee09/Akuma/actions/runs/52529140347/job/162517777186) | FAIL at 70d3cc9. Verified 26,242 Git blobs including 2,529 test paths. The root and staging command finished in 1,436 seconds without an outer timeout. It reported 1,109 passing package lines and 130 FAIL markers including the final summary. |
 
 The Kubernetes retry no longer reported storage exhaustion. Output indicated missing files, timed-out operations and refused connections. These aggregate markers cannot identify a root cause for each package. No live cluster was provided. The next checkpoint is to collect per-package evidence and separate service-dependent checks from hermetic failures. Keep the failure visible. No release tag or external changes were made to the upstream repositories.
+
+### GitHub App worker · 29 December 2026 IST
+
+Added signed deliveries and local polling, revision checks, inline review suggestions and separately enabled draft proposals. Eight focused tests passed with a temporary signing key and simulated GitHub API. The Docker rehearsal captures review and draft payloads locally. No production installation credentials or external PR writes were used.

@@ -8,6 +8,8 @@
 
 ## Automatic checks
 
+[Set up the local GitHub App](docs/GITHUB_APP.md) for automatic PR reviews, inline suggestions and opt-in draft fixes.
+
 [Watch local edits or enable push and pull request checks](docs/AUTOMATION.md). Use **Watch pushes** in Studio for the selected GitHub branch. See [dependency-aware workspaces](docs/WORKSPACE.md) for offline builds with prepared images.
 
 ## Local code review

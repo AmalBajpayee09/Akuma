@@ -153,7 +153,7 @@ def candidates(files, source):
             yield name, new
 
 
-def repair(files, language, limit=8, source=None, model=None):
+def repair(files, language, limit=8, source=None, model=None, *, verified=None):
     if (
         language not in LANGS
         or not 1 <= limit <= 20
@@ -227,6 +227,8 @@ def repair(files, language, limit=8, source=None, model=None):
             result.update(
                 verdict="PASS", patch="".join(parts), after=after, changed=sorted(edits)
             )
+            if verified is not None:
+                verified.update({k: (files[k], v.encode()) for k, v in edits.items()})
             return result
         if len(tried) >= limit:
             break
