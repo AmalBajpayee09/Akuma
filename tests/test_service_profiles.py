@@ -31,3 +31,35 @@ def test_desktop():
     profile["configure"](cmd, "vscode")
     assert "test/unit/electron/index.js" in cmd[-1] and "test-node" not in cmd[-1]
     assert "--network=none" in cmd and "--read-only" in cmd and "--shm-size=256m" in cmd
+
+
+def test_large_go_log_preserves_status_and_tail():
+    import os
+    import subprocess
+    import tempfile
+
+    if os.name == "nt":
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        script = (
+            profile["compact"]("go test ./...")
+            .replace("/work/exit", tmp + "/status")
+            .replace("/opt/public-fixtures", tmp + "/absent")
+        )
+        mock = """go() {
+        awk 'BEGIN { for(i=0;i<100000;i++) print "ordinary noisy output is ignored including large diffs between Kubernetes objects" }'
+        echo '--- FAIL: TestRead (0.4s)'
+        echo 'FAIL k8s.io/broken 2s'
+        echo 'ok k8s.io/good 1s'
+        return 1
+        }
+        """
+        run = subprocess.run(
+            ["sh", "-ec", mock + script], capture_output=True, text=True, timeout=10
+        )
+        assert run.returncode == 1 and len(run.stdout) < 500
+        assert "TestRead" in run.stdout and "AKUMA_PACKAGE_STREAM_END" in run.stdout
+        assert profile["packages"](run.stdout) == {
+            "k8s.io/good": "pass",
+            "k8s.io/broken": "failed",
+        }

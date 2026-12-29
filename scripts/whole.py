@@ -48,6 +48,7 @@ def main(profile, folder, services=False):
     git("checkout", "--detach", "-q", sha)
     rows = git("ls-tree", "-rz", sha).rstrip(b"\0").split(b"\0")
     count = tests = submodules = restored = 0
+    public_fixtures = {}
     for row in rows:
         meta, name = row.split(b"\t", 1)
         mode, kind, oid = meta.split()
@@ -73,6 +74,16 @@ def main(profile, folder, services=False):
             ).hexdigest()
             == oid.decode()
         )
+        # Only regular files from this verified, hard-coded public tree.
+        # Private CLI snapshots keep the normal credential filters.
+        if (
+            services
+            and profile == "kubernetes"
+            and mode == b"100644"
+            and name.endswith((b".pem", b".key"))
+            and any(part in name.split(b"/") for part in (b"testdata", b"fixtures"))
+        ):
+            public_fixtures[name.decode()] = data
         count += 1
         tests += name.endswith((b"_test.go", b".test.ts", b".test.js"))
     report = {
@@ -102,18 +113,20 @@ def main(profile, folder, services=False):
     if services:
         import enterprise
 
-        image = enterprise.prepare(profile, folder)
+        image = enterprise.prepare(profile, folder, public_fixtures)
+        report["public_test_fixtures"] = len(public_fixtures)
         report["services"] = "etcd" if profile == "kubernetes" else "electron"
         save()
     from akuma.lab import workspace
 
     original = workspace.execute
 
-    # Only the pinned public VS Code benchmark needs a non-loopback MAC.
+    # Pinned public fixtures can require a non-loopback interface.
+    isolated = profile == "vscode" or services
     # Use an empty, gateway-less internal bridge with no other endpoints.
     # Fail closed if the daemon lacks isolated gateway mode.
     bridge = "akuma-test-" + uuid.uuid4().hex
-    if profile == "vscode":
+    if isolated:
         subprocess.run(
             [
                 "docker",
@@ -130,7 +143,7 @@ def main(profile, folder, services=False):
         )
 
     def public_run(*args):
-        if profile == "vscode":
+        if isolated:
             argv = args[0]
             index = argv.index("--network=none")
             argv[index : index + 1] = ["--network=" + bridge, "--dns=127.0.0.1"]
@@ -168,6 +181,15 @@ def main(profile, folder, services=False):
             print("DESKTOP", json.dumps(list(lines)), flush=True)
         if services and profile == "kubernetes":
             rows = enterprise.packages(log)
+            report["stream_complete"] = "AKUMA_PACKAGE_STREAM_END" in log
+            report["failure_context"] = [
+                line[:900] for line in log.splitlines() if line.startswith("DETAIL ")
+            ]
+            print(
+                "FAILURE EXAMPLES",
+                json.dumps(report["failure_context"][:6]),
+                flush=True,
+            )
             report["packages"] = rows
             report["observed_counts"] = {
                 s: list(rows.values()).count(s) for s in ("pass", "build", "failed")
@@ -197,7 +219,7 @@ def main(profile, folder, services=False):
         )
     finally:
         workspace.execute = original
-        if profile == "vscode":
+        if isolated:
             subprocess.run(["docker", "network", "rm", bridge], check=True, timeout=30)
             report["network"] = (
                 "dedicated internal isolated bridge without a default route"

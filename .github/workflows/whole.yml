@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: ${{ fromJSON(startsWith(github.event.head_commit.message, 'vscode:') && '["vscode"]' || '["kubernetes","vscode"]') }}
+        profile: ${{ fromJSON(startsWith(github.event.head_commit.message, 'vscode:') && '["vscode"]' || startsWith(github.event.head_commit.message, 'kubernetes:') && '["kubernetes"]' || '["kubernetes","vscode"]' ) }}
     runs-on: ubuntu-latest
     timeout-minutes: 56
     steps:

@@ -24,7 +24,7 @@ The Offline dependency profiles workflow builds four disposable sample images wi
 
 The Kubernetes benchmark uses a fresh anonymous Docker volume at /var/tmp for Go compilation and cache files on the disposable Actions runner. It can consume substantial disk space. Use a dedicated disposable host with storage limits for this benchmark. The regular CLI keeps its memory-backed scratch area.
 
-The pinned VS Code benchmark follows the upstream UTF-8 fixture build step. Its ID tests require a non-loopback hardware address. Only this public benchmark uses a temporary internal Docker bridge in isolated gateway mode with no other participants, no default route and loopback DNS. Use a disposable Docker host that supports this mode. The workspace CLI and all other profiles retain network=none. The two modes can yield different identity test results.
+The pinned VS Code benchmark follows the upstream UTF-8 fixture build step. Its ID tests require a non-loopback hardware address. This public benchmark and the service-backed Kubernetes benchmark use a temporary internal Docker bridge in isolated gateway mode with no other participants, no default route and loopback DNS. Use a disposable Docker host that supports this mode. The workspace CLI and other profiles retain network=none. The two modes can yield different identity test results.
 
 ### Service-backed public benchmarks
 
@@ -42,3 +42,5 @@ The second starts the pinned Electron test harness in a virtual display. It need
 The registry rehearsal in scripts/registry_live.py provisions a disposable authenticated npm server on loopback inside the builder. It checks that an anonymous request receives HTTP 401, fetches a sample package using a BuildKit secret and copies only node_modules into the runtime image. Tests run offline after the secret has been deleted. This covers the authentication boundary with a controlled registry. Your organization's proxy, CA bundle, SSO and package policies require separate validation.
 
 Use a short-lived read-only credential and Docker BuildKit secret mounts when preparing your own image. Keep credentials outside the build context. Do not put tokens in build arguments, environment layers or repository files. Review lockfile provenance and lifecycle scripts before preparing the image.
+
+For the pinned Kubernetes benchmark only, the image restores public .key and .pem fixtures under testdata and fixtures from verified upstream blobs. This does not change the CLI credential filters. The service-backed runner condenses verbose Go output in the container, preserving the producer exit code. Inspect stream_complete, observed_counts, packages and failure_context in kubernetes.json. Package summaries do not count packages without tests. A full command can still fail when a test needs cluster resources or privileged node services.

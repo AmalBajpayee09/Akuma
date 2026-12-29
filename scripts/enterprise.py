@@ -7,6 +7,7 @@ KUBE_IMAGE = """FROM registry.k8s.io/etcd:3.5.16-0 AS server
 FROM golang:1.23.12-bookworm
 COPY --from=server /usr/local/bin/etcd /usr/local/bin/etcd
 RUN etcd --version
+COPY public-fixtures/ /opt/public-fixtures/
 """
 
 DESKTOP_IMAGE = """FROM akuma-vscode:local
@@ -18,11 +19,20 @@ USER 65534:65534
 """
 
 
-def prepare(profile, folder):
+def prepare(profile, folder, public_fixtures):
     image = f"akuma-{profile}:services"
     recipe = KUBE_IMAGE if profile == "kubernetes" else DESKTOP_IMAGE
     work = folder / "empty"
     work.mkdir()
+    if profile == "kubernetes":
+        fixtures = work / "public-fixtures"
+        fixtures.mkdir()
+        for name, data in public_fixtures.items():
+            path = fixtures / name
+            if not path.resolve().is_relative_to(fixtures):
+                raise ValueError("fixture path")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
     subprocess.run(
         ["docker", "build", "-f", "-", "-t", image, str(work)],
         input=recipe.encode(),
@@ -40,6 +50,7 @@ def configure(argv, profile):
             .replace("set -- ./...", "etcd --version\nset -- ./...")
             .replace("-timeout=120s", "-timeout=300s")
         )
+        argv[-1] = compact(argv[-1])
         return
     # Only the pinned, disposable Docker job runs the desktop test binary.
     argv[-1] = argv[-1].replace(
@@ -64,3 +75,33 @@ def packages(log):
                 else "failed"
             )
     return rows
+
+
+# Keep package summaries and a bounded list of failed test names before
+# the host applies its 6 MB log limit. Preserve the producer exit status.
+def compact(command):
+    prefix, sep, args = command.partition("go test ")
+    if not sep:
+        raise ValueError("missing Go command")
+    return (
+        prefix
+        + """
+if [ -d /opt/public-fixtures ]; then cp -R /opt/public-fixtures/. /work/tree/; fi
+{ rc=0; go test """
+        + args.rstrip()
+        + r""" 2>&1 || rc=$?; printf '%s' "$rc" >/work/exit; } |
+awk '
+/^(ok|FAIL|[?])[[:space:]]+k8s[.]io\// {
+    print substr($0,1,500)
+    if ($1=="FAIL") {print "DETAIL " $2 " " tests " " reason}
+    tests=""; reason=""; next
+}
+/^--- FAIL: / {if(length(tests)<260) tests=tests " " substr($3,1,100)}
+/no such file|connection refused|permission denied|no space left|panic:|timed out|not found|cannot assign requested address|read-only file system/ {
+    if (!reason) reason=substr($0,1,180)
+}
+END {print "AKUMA_PACKAGE_STREAM_END"}
+'
+exit "$(cat /work/exit)"
+"""
+    )
