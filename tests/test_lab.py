@@ -144,7 +144,11 @@ def test_studio_lab(laboratory, tmp_path):
         assert doc["verdict"] == "PASS"
         replay = c.post(
             "/lab",
-            json=dict(project="mine", mode="replay-passport", record=json.dumps(doc)),
+            json={
+                "project": "mine",
+                "mode": "replay-passport",
+                "record": json.dumps(doc),
+            },
         )
         assert replay.json()["witness"]["input"] == 3
         assert (
@@ -220,3 +224,59 @@ def test_ghost_requires_trust():
 
     with pytest.raises(ValueError):
         ghost(None, None, False)
+
+
+def test_multi_input(laboratory):
+    rule = engine.Rule(
+        target="cart.total", kind="sum", axes=[[-1, 0, 1], [0, 2], [1, 0]]
+    )
+    result = engine.counterexample({"cart.py": b"def total(x,y,z): return x+y\n"}, rule)
+    assert result["total"] == 12
+    assert result["counterexample"]["smallest"]["input"] == [0, 0, 1]
+    calls = engine.Rule.model_validate_json(
+        '{"target":"cart.label","kind":"calls","calls":[[["x",2,true],"xx"]]}'
+    )
+    assert (
+        engine.counterexample(
+            {"cart.py": b"def label(s,n,enabled): return s*n if enabled else ''\n"},
+            calls,
+        )["verdict"]
+        == "PASS"
+    )
+    with pytest.raises(ValueError):
+        engine.Rule(target="cart.total", kind="sum", axes=[list(range(15))] * 2)
+
+
+@pytest.mark.parametrize(
+    ("language", "source"),
+    [
+        ("go", "set_test.go"),
+        ("java", "CartTest.java"),
+        ("javascript", "cart.test.js"),
+        ("typescript", "cart.test.ts"),
+    ],
+)
+def test_language_runner(language, source, monkeypatch, tmp_path):
+    from akuma.lab import languages
+
+    root = tmp_path / "subject"
+    root.mkdir()
+    (root / source).write_text("// fixture")
+    (root / ".env").write_text("excluded")
+    calls = []
+    monkeypatch.setattr(
+        languages.subprocess, "check_output", lambda *a, **kw: IMAGE.encode()
+    )
+
+    def transport(argv, cwd, timeout):
+        assert argv[-1] == language and IMAGE in argv and "--network=none" in argv
+        assert [p.name for p in cwd.iterdir()] == [source]
+        compile(argv[-2], "<driver>", "exec")
+        calls.append(argv)
+        return {"exit_code": 0, "timeout": False}, '{"verdict":"PASS","passed":2}'
+
+    monkeypatch.setattr(languages, "execute", transport)
+    assert languages.verify(root, language)["verdict"] == "PASS"
+    assert len(calls) == 2
+    with pytest.raises(ValueError):
+        languages.snapshot(root, "bad")

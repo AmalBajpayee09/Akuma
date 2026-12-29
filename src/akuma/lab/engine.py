@@ -4,6 +4,8 @@ import json
 import keyword
 import re
 import tempfile
+from itertools import product
+from math import prod
 from pathlib import Path
 from statistics import median
 from typing import Literal
@@ -57,12 +59,35 @@ def read(root, include=()):
     return found
 
 
+def weight(value):
+    if isinstance(value, list):
+        return (
+            sum(len(v) if isinstance(v, str) else abs(v) for v in value),
+            json.dumps(value),
+        )
+    return (abs(value), value)
+
+
 class Rule(BaseModel):
     """Finite independent oracle. No user-supplied code is evaluated by the host."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
     target: str = Field(pattern=r"^[A-Za-z_]\w*(\.[A-Za-z_]\w*)+$", max_length=150)
-    kind: Literal["at_least", "at_most", "absolute", "identity", "examples"]
+    kind: Literal[
+        "at_least",
+        "at_most",
+        "absolute",
+        "identity",
+        "examples",
+        "calls",
+        "sum",
+        "maximum",
+        "minimum",
+    ]
+    axes: list[list[int]] = Field(default_factory=list, max_length=4)
+    calls: list[tuple[list[int | str | bool], int | str | bool]] = Field(
+        default_factory=list, max_length=201
+    )
     boundary: int | None = Field(None, ge=-(10**10), le=10**10)
     radius: int = Field(12, ge=1, le=100)
     examples: list[tuple[int, str | int | bool]] = Field(
@@ -75,6 +100,40 @@ class Rule(BaseModel):
             keyword.iskeyword(x) or x.startswith("__") for x in self.target.split(".")
         ):
             raise ValueError("invalid target")
+        if self.kind in {"sum", "maximum", "minimum"}:
+            if (
+                self.calls
+                or self.examples
+                or len(self.axes) < 2
+                or prod(map(len, self.axes)) > 201
+                or any(
+                    not axis
+                    or len(set(axis)) != len(axis)
+                    or any(abs(i) > 10**12 for i in axis)
+                    for axis in self.axes
+                )
+            ):
+                raise ValueError("choose 2–4 axes and up to 201 combinations")
+            return self
+        if self.kind == "calls":
+            if (
+                self.axes
+                or self.examples
+                or not self.calls
+                or len({json.dumps(args) for args, _ in self.calls}) != len(self.calls)
+                or any(
+                    not 1 <= len(args) <= 8
+                    or any(
+                        len(str(x)) > 100 or clean(str(x)) != str(x)
+                        for x in [*args, expected]
+                    )
+                    for args, expected in self.calls
+                )
+            ):
+                raise ValueError("provide distinct public argument lists")
+            return self
+        if self.axes or self.calls:
+            raise ValueError("incompatible rule fields")
         if self.kind == "examples":
             if (
                 not self.examples
@@ -90,6 +149,16 @@ class Rule(BaseModel):
         return self
 
     def points(self):
+        if self.kind == "calls":
+            return self.calls
+        if self.axes:
+            oracle = {"sum": sum, "maximum": max, "minimum": min}[self.kind]
+            return [
+                (args, oracle(args))
+                for args in sorted(
+                    map(list, product(*self.axes)), key=weight, reverse=True
+                )
+            ]
         if self.kind == "examples":
             return self.examples
         b = self.boundary or 0
@@ -115,7 +184,8 @@ class Rule(BaseModel):
         points = {}
         for i, (arg, want) in enumerate(self.points()):
             test = f"test_case_{i:03d}"
-            stmt = f"actual = subject({arg})\n    assert type(actual) is {type(want).__name__} and actual == {want!r}"
+            params = ", ".join(map(repr, arg)) if isinstance(arg, list) else repr(arg)
+            stmt = f"actual = subject({params})\n    assert type(actual) is {type(want).__name__} and actual == {want!r}"
             lines.append(f"def {test}():\n    {stmt}")
             points[f"{PROBE}::{test}"] = {
                 "input": arg,
@@ -192,7 +262,7 @@ def trial(files, image, rule=None, repeats=2):
     if failures:
         result["counterexample"] = {
             "first": failures[0]["input"],
-            "smallest": min(failures, key=lambda x: (abs(x["input"]), x["input"])),
+            "smallest": min(failures, key=lambda x: weight(x["input"])),
             "failing_inputs": len(failures),
         }
     result["verdict"] = "FAIL" if "fail" in cases.values() else "PASS"

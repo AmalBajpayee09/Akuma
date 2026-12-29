@@ -2,7 +2,7 @@
 
 **Watch a test fail, review the fix and replay it without AI.**
 
-[Try the sample](#first-run) · [Connect GitHub](docs/STUDIO.md) · [Local verification lab](docs/LAB.md) · [Benchmarks](docs/RUNTIME_VALIDATION.md) · [Security](SECURITY.md)
+[Try the sample](#first-run) · [Connect GitHub](docs/STUDIO.md) · [Local verification lab](docs/LAB.md) · [JS, TS, Go and Java](docs/LAB.md#standalone-language-verification) · [Benchmarks](docs/RUNTIME_VALIDATION.md) · [Security](SECURITY.md)
 
 ![Akuma Studio showing the interactive shipping demo](docs/studio.webp)
 

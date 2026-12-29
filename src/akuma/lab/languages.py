@@ -1,0 +1,157 @@
+"""Read-only, bounded native test runs for standalone modules."""
+
+import json
+import os
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+
+from akuma.lab.engine import fingerprint
+from akuma.runtime.runner import command, execute
+
+SUFFIXES = {
+    "javascript": (".js", ".mjs", ".cjs"),
+    "typescript": (".ts", ".mts", ".cts", ".js", ".mjs", ".cjs"),
+    "java": (".java",),
+    "go": (".go",),
+}
+
+
+def snapshot(repo, language):
+    root = repo.resolve(strict=True)
+    if (
+        not root.is_dir()
+        or root in (Path.home(), root.parent)
+        or language not in SUFFIXES
+    ):
+        raise ValueError("invalid module")
+    files = {}
+    size = 0
+    for base, dirs, names in os.walk(root):
+        dirs[:] = [
+            d
+            for d in dirs
+            if not d.startswith(".")
+            and d not in {"vendor", "node_modules", "dist", "target", "build", "out"}
+            and not (Path(base) / d).is_symlink()
+        ]
+        for name in names:
+            path = Path(base) / name
+            key = path.relative_to(root).as_posix()
+            if not (
+                key.endswith(SUFFIXES[language])
+                or (key == "package.json" and language in ("javascript", "typescript"))
+                or (key == "go.mod" and language == "go")
+            ):
+                continue
+            if (
+                path.is_symlink()
+                or not path.is_file()
+                or not path.resolve().is_relative_to(root)
+                or not re.fullmatch(r"[\w./-]+", key)
+                or path.stat().st_size > 2000000
+            ):
+                raise ValueError("unsupported source")
+            data = path.read_bytes()
+            size += len(data)
+            if size > 20000000 or len(files) >= 2000:
+                raise ValueError("select a smaller module")
+            files[key] = data
+    if not files:
+        raise ValueError("no sources")
+    return files
+
+
+DRIVER = r"""
+import os,sys,subprocess,pathlib,shutil,json,re
+mode=sys.argv[1]
+shutil.copytree('/input','/tmp/module')
+os.chdir('/tmp/module')
+def run(*args):
+    return subprocess.run(args,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace')
+def paths(pattern):
+    return sorted('./'+str(p) for p in pathlib.Path('.').rglob(pattern))
+def number(regex):
+    match=re.search(regex,r.stdout,re.M)
+    return int(match[1]) if match else 0
+if mode=='go':
+    os.environ.update(GOCACHE='/build/cache',GOTMPDIR='/build',GO111MODULE='on' if os.path.isfile('go.mod') else 'off')
+    r=run('go','test','-vet=off','-count=1','-json','./...')
+    rows=[json.loads(x) for x in r.stdout.splitlines() if x.startswith('{')]
+    passed,failed,skipped=[sum(1 for row in rows if row.get('Action')==s and row.get('Test')) for s in ('pass','fail','skip')]
+elif mode=='java':
+    jar='/usr/share/java/junit-platform-console-standalone.jar'
+    if run('javac','-J-Xmx192m','-proc:none','-cp',jar,'-d','/tmp/classes',*paths('*.java')).returncode:
+        sys.exit(2)
+    r=run('java','-Xmx192m','-jar',jar,'--disable-ansi-colors','--details=summary','--class-path=/tmp/classes','--scan-class-path')
+    passed,failed,skipped=[number(r'\[\s*(\d+) tests '+s) for s in ('successful','failed','skipped')]
+    skipped+=number(r'\[\s*(\d+) tests aborted')
+else:
+    tests=[f for f in paths('*') if re.search(r'(?:\.test\.|\.spec\.)[cm]?[jt]s$',f)]
+    if not tests: sys.exit(2)
+    r=run('node','--test','--test-reporter=tap',*tests)
+    passed,failed,skipped=[number('^# '+s+r' (\d+)') for s in ('pass','fail','skipped')]
+    skipped+=number('^# todo (\\d+)')+number('^# cancelled (\\d+)')
+verdict='FAIL' if failed else 'PASS' if passed and not skipped and not r.returncode else 'INCONCLUSIVE'
+print(json.dumps(dict(passed=passed,failed=failed,skipped=skipped,verdict=verdict)))
+"""
+
+
+def verify(repo: Path, language: str):
+    files = snapshot(repo, language)
+    image = (
+        subprocess.check_output(
+            [
+                "docker",
+                "image",
+                "inspect",
+                "--format",
+                "{{.Id}}",
+                "akuma-languages:local",
+            ],
+            timeout=10,
+            stderr=subprocess.DEVNULL,
+        )
+        .decode()
+        .strip()
+    )
+    if not re.fullmatch(r"sha256:[a-f0-9]{64}", image):
+        raise ValueError("invalid image")
+    runs = []
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()
+        for name, data in files.items():
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        for _ in range(2):
+            argv = command("pytest", True, root)
+            argv = argv[: argv.index("akuma-runner:local")]
+            if language == "go":
+                argv.append("--tmpfs=/build:rw,nosuid,nodev,exec,size=220m,mode=1777")
+            meta, output = execute(
+                [*argv, image, "-I", "-c", DRIVER, language], root, 150
+            )
+            if meta["exit_code"] or meta["timeout"]:
+                runs.append(
+                    {
+                        "verdict": "INCONCLUSIVE",
+                        "reason": "timeout"
+                        if meta["timeout"]
+                        else "check image, compilation and test discovery",
+                    }
+                )
+                break
+            runs.append(json.loads(output))
+    return {
+        "feature": "verify",
+        "language": language,
+        "image": image,
+        "snapshot": fingerprint(files),
+        "files": len(files),
+        "runs": runs,
+        "verdict": runs[0]["verdict"]
+        if len(runs) == 2 and runs[0] == runs[1]
+        else "INCONCLUSIVE",
+    }

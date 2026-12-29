@@ -171,8 +171,16 @@ def ghost(
     emit(lambda: check(page, journey, trusted_local), out)
 
 
+def verify_module(repo: Path, language: str = typer.Option(...), out: Path | None = None):
+    """Run javascript, typescript, go or java tests twice in local Docker."""
+    from akuma.lab.languages import verify as check
+
+    emit(lambda: check(repo, language), out)
+
+
 def register(app):
     for func in (
+        verify_module,
         arena,
         counterexample,
         judge,

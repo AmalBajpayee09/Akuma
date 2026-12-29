@@ -270,3 +270,12 @@ passed including Ghost and JSON export. The live local app exposed a route
 callback argument mismatch, fixed and retested at 1366×768 and 390×844.
 Both runs loaded the page, JavaScript and price endpoint. The earlier Docker
 run 52488480371 replayed a Boltons passport and found three surviving mutations.
+
+### Multi-input rules and isolated language checks · 29 December 2026 IST
+
+Added Python grid and explicit mixed-argument rules plus a separate offline
+Docker image for JavaScript, TypeScript, Go and Java module verification.
+The benchmark fetches pinned Kubernetes, VS Code, CPython, Lodash and
+Apache Commons Lang revisions, enumerates each tree and runs focused suites
+and failing controls. GitHub Actions executes Docker because this development
+workspace has no Docker daemon. See the Local-first lab language job for evidence.

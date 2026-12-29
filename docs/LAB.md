@@ -70,3 +70,37 @@ For history and live browser journeys, grant access to a trusted checkout and a 
 Time Machine reads the named checkout independently of the selected GitHub snapshot. Fill in the revision pair, pytest node and all necessary Python paths. Ghost User defaults to a bundled checkout. With an app port, it loads the root of that IPv4 loopback server in two clean Chromium contexts. Only use a disposable app you own. The bridge accepts up to 80 same-origin GET requests per viewport, each up to 2 MB. Redirects, credentials, WebSockets and writes are unsupported. Keep sensitive data out of journey fields. The browser runs locally outside Docker.
 
 Run scripts/check_studio.py with Playwright installed in the project environment and PLAYWRIGHT_BROWSERS_PATH=0 during Chromium installation. Run scripts/check_dynamic.py to check a disposable local app with external JavaScript and a JSON-free pricing endpoint.
+
+## Multi-input Python checks
+
+Paste one of these JSON rules in Lab or save it and supply --rules. Change the target to a function in your own indexed module.
+
+    {"target":"cart.total","kind":"sum","axes":[[-1,0,1],[0,2],[0,1]]}
+    {"target":"cart.label","kind":"calls","calls":[[["x",2,true],"xx"],[["a",0,false],""]]}
+
+Grid rules support sum, minimum and maximum over 2–4 integer inputs with up to 201 combinations. Calls accept 1–8 positional integer, string or boolean arguments with explicit expected results. The smallest observed failure is ranked by total integer magnitude and string length. Inspect its generated pytest before adding it to your suite. Only the specified examples or grid are covered.
+
+## Standalone language verification
+
+Build the optional image once with Docker. It includes Node 24, Go 1.24, JDK 17 and JUnit. No account, paid inference or runtime package downloads are needed.
+
+    docker build -f containers/languages.Dockerfile -t akuma-languages:local containers
+    akuma verify-module ./js-module --language javascript
+    akuma verify-module ./ts-module --language typescript
+    akuma verify-module ./go-package --language go
+    akuma verify-module ./java-module --language java --out java-report.json
+
+Each module is copied into a fresh offline container twice. The report identifies the image and file snapshot, plus passing, failing and skipped counts. A pass requires matching counts and successful exits. Results do not compare individual case identities. A build failure or missing test discovery can produce an inconclusive result. Node may report a failing test file when its imports fail. Use a small source-only directory without credentials.
+
+| Language | Supported test layout |
+| --- | --- |
+| JavaScript | Node test runner, files ending in .test.js, .spec.mjs and equivalent variants |
+| TypeScript | Node native TypeScript support, .test.ts or .spec.ts and equivalent variants. No type checking or transpilation pipeline |
+| Go | Standard-library-only packages, go test ./... with CGO disabled and no downloaded modules |
+| Java | javac and JUnit Platform classpath discovery, no Maven or Gradle dependency resolution |
+
+This CLI verification path is independent of the Python patch repair and PR Judge workflows. Source selection is limited to 2,000 files, 2 MB each and 20 MB total. The Go runner uses a separate executable tmpfs for compiled test binaries. Never run the benchmark with access to production systems.
+
+## Large repository benchmark
+
+After building both images, run python scripts/languages_live.py on a disposable Docker host. The script fetches five exact Git revisions, enumerates their tracked paths and exports selected modules without checking out the trees. The Kubernetes set package uses upstream tests. CPython colorsys and textwrap tests use renamed imports to avoid the installed standard library. VS Code numbers, Lodash and Apache Commons Lang BitField use focused AKUMA assertions. Every suite runs again with a separate deliberately failing test. Results are written to language-results.json. Counts of tracked paths describe source tree size, not suite coverage.

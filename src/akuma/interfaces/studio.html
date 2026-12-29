@@ -1129,7 +1129,7 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
           <div class="actions">${["Counterexample","Arena","PR Judge","Time Machine","Mutation","Passport","Ghost"].map((name,i)=>btn("jump-"+i,name)).join("")}</div>
           <p>Python · Docker · two runs per snapshot<br>Current project · ${esc(p.name)}</p>
           <section class="card pad stack"><h2>Counterexample Engine</h2>
-          <p>Enter an integer rule for a function. The sweep finds the smallest failing input by magnitude among the cases tested.</p>
+          <p>Enter an integer rule, multi-input grid or explicit calls. See the Lab guide for JSON examples. The sweep finds the smallest failing input by magnitude among the cases tested.</p>
           ${field("rule","JSON rule · optional for Arena",3,p.demo ? '{"target":"pricing.ships_free","kind":"at_least","boundary":500,"radius":8}' : "",'{"target":"module.function","kind":"absolute"}')}
           ${btn("counterexample","Find a counterexample","play")}</section>
           <section class="card pad stack"><h2>AKUMA Arena</h2><p>Paste two unified diffs against this project. Both face the same tests and the rule above.</p>

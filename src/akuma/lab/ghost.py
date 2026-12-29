@@ -3,7 +3,6 @@
 from typing import Literal
 
 import httpx
-
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from akuma.core.models import digest
