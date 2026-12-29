@@ -1291,18 +1291,19 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
         const project=p.id;
         show("Reproduce an issue",`<div class="lab issueFlow">
           <div id="issueForm">
-            <p>Paste a public GitHub issue with a Python assertion. AKUMA builds a pytest check, repeats it twice in Docker and tries up to four boundary fixes.</p>
-            <label>GitHub issue URL<input id="issueURL" type="url" placeholder="https://github.com/owner/repo/issues/123" autocomplete="off"></label>
+            <p>Describe one expected Python result or paste a public GitHub issue. AKUMA builds a pytest check, repeats it twice in Docker and tries up to four boundary fixes.</p>
+            <label>English expectation · current project<textarea id="issueText" rows="3" maxlength="4096" placeholder="Shipping should be free for orders of ₹500 or more."></textarea></label>
+            <label>Or use a GitHub issue URL<input id="issueURL" type="url" placeholder="https://github.com/owner/repo/issues/123" autocomplete="off"></label>
             <details><summary>Choose revision and test scope</summary>
-              <label>Full commit SHA<input id="issueSHA" placeholder="Current default branch"></label>
+              <label>Full commit SHA · GitHub only<input id="issueSHA" placeholder="Current default branch"></label>
               <label>Python paths · one per line<textarea id="issuePaths" rows="3" placeholder="Leave empty for the indexed snapshot"></textarea></label>
             </details>
             <details><summary>Supported issue format</summary>
-              <p>Use a fenced Python block with one import and literal equality checks. Reports that only describe symptoms need an example.</p>
+              <p>Give one example per line, such as <code>ships_free should return true for 500.</code> Use <code>pricing.ships_free</code> if several files match. GitHub issues can also use a fenced Python block.</p>
               <pre>from pricing import ships_free
 assert ships_free(500) == True</pre>
             </details>
-            <p>Only run repositories you trust on a dedicated Docker host. This reads the issue repository independently of your selected project. No changes are published.</p>
+            <p>Only run repositories you trust on a dedicated Docker host. A URL selects the issue repository. English text runs against the current project. No changes are published.</p>
             <div class="actions"><button id="issueStart" class="primary">Reproduce &amp; test fixes</button>
               ${p.demo?'<button id="issueSample">Try shipping example</button>':""}
             </div>
@@ -1320,8 +1321,9 @@ assert ships_free(500) == True</pre>
         async function run(sample){
           if(posting)return;
           const url=sample?"":$("issueURL").value.trim();
-          if(!sample&&!url){
-            warning.textContent="Enter a GitHub issue URL.";
+          const expectation=sample?"Shipping should be free for orders of ₹500 or more.":$("issueText").value.trim();
+          if(!expectation&&!url){
+            warning.textContent="Enter a GitHub issue URL or an English expectation.";
             return;
           }
           posting=true;
@@ -1331,12 +1333,13 @@ assert ships_free(500) == True</pre>
           output.innerHTML='<p class="loading">Preparing the snapshot and repeating checks in Docker…</p>';
           modal.scrollTop=0;
           try{
-            const data=await api("/lab",{project,mode:"issue",url,good:sample?"":$("issueSHA").value.trim(),include:sample?"":$("issuePaths").value.trim()});
+            const data=await api("/lab",{project,mode:"issue",url,expectation,good:sample?"":$("issueSHA").value.trim(),include:sample?"":$("issuePaths").value.trim()});
             if(!output.isConnected)return;
             const title={PASS:"Reproduced · patch passed",NOT_REPRODUCED:"Could not reproduce",REPRODUCED:"Reproduced · no passing patch",INCONCLUSIVE:"Insufficient evidence"}[data.verdict];
             const summary=v=>v.total!==undefined ? v.passed+"/"+v.total+" checks passed" : "Incomplete run";
             output.innerHTML=`<h2>${esc(title)}</h2>
               <p>${esc(data.target)} · ${esc(data.source.sha?.slice(0,12)||"Bundled example")}</p>
+              ${data.source.format==="english"?"<p>Matched <code>"+esc(data.source.path)+":"+esc(data.source.line)+"</code> · "+esc(data.source.examples)+" English checks</p>":""}
               <div class="player">Before · ${esc(summary(data.before))}
                 ${data.after?"<br>After · "+esc(summary(data.after)):""}
                 ${data.counterexample?"<br>Failing arguments · <code>"+esc(JSON.stringify(data.counterexample.smallest.input))+"</code>":""}

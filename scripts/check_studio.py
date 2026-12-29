@@ -60,11 +60,20 @@ def main():
                 expect(page.locator("#issueError")).to_contain_text(
                     "optionally a full commit"
                 )
+                page.locator("#issueURL").fill("")
+                page.locator("#issueText").fill("Shipping is broken")
+                page.locator("#issueStart").click()
+                expect(page.locator("#issueError")).to_contain_text("explicit example")
                 if os.getenv("AKUMA_TEST_BATTLE") == "1":
-                    page.locator("#issueSample").click()
+                    page.locator("#issueText").fill(
+                        "Shipping should be free for orders of ₹500 or more."
+                    )
+                    page.locator("#issueStart").click()
                     expect(page.locator("#issueResult")).to_contain_text(
                         "Reproduced · patch passed", timeout=120000
                     )
+                    expect(page.locator("#issueResult")).to_contain_text("pricing.py:1")
+                    print("English shipping report matched pricing.py", flush=True)
                     for element, expected in [
                         ("issueTest", "subject(500)"),
                         ("issuePatch", "total >= 500"),

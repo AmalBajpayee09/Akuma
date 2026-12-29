@@ -645,3 +645,11 @@ uses Python syntax without importing repository modules. Ambiguous matches
 stop before execution. Eighteen focused tests passed including the local
 repair and simulated GitHub reads. Added a hosted Docker comparison against
 a hand-written English paraphrase of the Boltons assertion.
+
+### Studio English input · 30 December 2026 IST
+
+Confirmed d9273e2 on origin after 161 local tests passed. Studio now accepts
+a typed expectation for the selected Python project and shows the matched
+file, line and check count. Local Chromium smoke passed including a vague
+report rejection. The hosted browser test enters the shipping requirement,
+checks the matched file and verifies all three downloads in Docker.

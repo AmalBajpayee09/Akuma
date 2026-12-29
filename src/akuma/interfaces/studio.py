@@ -354,6 +354,7 @@ class Experiment(BaseModel):
     left: str = ""
     right: str = ""
     url: str = ""
+    expectation: str = ""
     include: str = ""
 
 
@@ -447,6 +448,15 @@ def routes(app, studio):
             if job.mode == "issue":
                 from akuma.lab import issues
 
+                if job.expectation.strip():
+                    if job.url.strip() or job.good.strip():
+                        raise Problem(
+                            "Choose a GitHub issue or a local expectation without a revision."
+                        )
+                    return issues.describe(
+                        engine.read(project.workspace.root, job.include.split()),
+                        job.expectation.strip(),
+                    )
                 if not job.url.strip() and project.demo:
                     return issues.reproduce(
                         engine.read(project.workspace.root),

@@ -22,7 +22,13 @@ Diff Lens models individual integer comparisons. A flipped result can be intenti
 
 ## Turn a GitHub issue into a regression test
 
-Build the [Python Docker runner](docs/LAB.md), then open **Studio → Reproduce issue**. Try the shipping example or paste a trusted public GitHub issue containing a supported Python assertion. AKUMA runs the check twice and tries up to four comparison changes. Download the generated pytest file, the evidence and any passing diff. [See the supported format and a real Boltons example](docs/ISSUES.md).
+Build the [Python Docker runner](docs/LAB.md), then open **Studio → Reproduce issue**. Type an English expectation for the open Python project or paste a trusted public GitHub issue with a supported English example or Python assertion. AKUMA runs the check twice and tries up to four comparison changes. Download the generated pytest file, the evidence and any passing diff. [See the supported format and a real Boltons example](docs/ISSUES.md).
+
+Try it from the repository root after building the runner.
+
+    akuma describe examples/python "Shipping should be free for orders of ₹500 or more."
+
+AKUMA finds `pricing.py`, tests ₹500 and ₹501 and checks the proposed boundary change against the project's existing tests. The checkout stays unchanged.
 
 ## See what a patch fixes and breaks
 

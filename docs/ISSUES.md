@@ -12,7 +12,36 @@ is required. This feature never posts comments, pushes patches or merges.
 3. Optionally expand **Choose revision and test scope**. Enter a full commit SHA and list source files, package initializers and tests on separate lines. Choose **Reproduce & test fixes**.
 4. Inspect the failing arguments and generated pytest. When a patch passes, review the before and after checks in the map. Save the test, JSON report and any passing diff locally.
 
-## Supported reports
+## English reports (experimental)
+
+In Studio, enter an English expectation in **Reproduce issue** and leave the
+URL and SHA blank. This reads the current project. A GitHub URL reads the
+issue body and its own repository instead. For local CLI use, try
+
+    akuma describe examples/python "Shipping should be free for orders of ₹500 or more." --out evidence.json
+
+Use one expectation per line for one top-level Python function. Examples
+below are separate reports.
+
+* `eligible should return true for 3.`
+* `pricing.ships_free(500) should return true.`
+* `singularize should return "box" for "boxes".`
+
+Use one positional JSON scalar and an explicit expected value. String
+values require double quotes. Up to 32 distinct examples are supported.
+Lines without “should” or “must” are ignored, so include every condition
+in the examples. Triple backticks select the Python assertion parser on
+GitHub. Free-form symptoms, setup steps and exceptions need a clearer test.
+
+Threshold phrases like the shipping example match function name words
+in any order, with shipping and ships treated as ship. The check covers
+the stated boundary and one integer on the included side. It makes no
+claim about the opposite side. AKUMA scans Python definitions without
+importing them and reports the matching file and line. If several match,
+specify the dotted function name or narrow the paths. Review the generated
+pytest expectations before trusting a result. No language model is used.
+
+## Python assertion reports
 
 AKUMA reads the issue body. Supply a fenced Python block with one direct
 import and up to 32 literal equality checks for the same function.
