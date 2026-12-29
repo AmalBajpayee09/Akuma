@@ -403,3 +403,8 @@ Added signed deliveries and local polling, revision checks, inline review sugges
 
 [App rehearsal](https://github.com/AmalBajpayee09/Akuma/actions/runs/52554928084/job/162606723680)
 passed with actual Docker tests and simulated remote writes. Added the etcd and Electron profiles and per-package counts that exclude the trailing FAIL summary. Native runner failures remain visible in Actions.
+
+### Real regressions and private package rehearsal · 29 December 2026 IST
+
+[Historical Click regressions](https://github.com/AmalBajpayee09/Akuma/actions/runs/52555548983) passed.
+PR 2935 reproduced four failures. The first candidate restored the exact upstream file and all seven selected checks passed. PR 3030 changed three production files. The original failed two of five checks. PR 3079 failed one of two checks. Both upstream fixes passed all selected checks. All three reverse changes were blocked. Only 2935 tested candidate generation. Added an isolated private npm registry rehearsal with a throwaway build-only token.

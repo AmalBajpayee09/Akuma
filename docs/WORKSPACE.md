@@ -36,3 +36,9 @@ On an empty disposable Linux Docker host, install the checkout and run either co
 The first prepares etcd 3.5.16 alongside Go for tests that launch their own data store. It runs the root and staging packages with a five-minute per-package timeout and a 45-minute total budget. The JSON report lists observed package outcomes. A truncated log or timeout indicates partial coverage. This does not provision a production cluster.
 
 The second starts the pinned Electron test harness in a virtual display. It needs additional image downloads and uses a private shared-memory segment. Electron's inner sandbox is disabled inside this disposable non-root, isolated Docker job. Run only these pinned fixtures on a dedicated machine without user data. This is independent of the Node-only results and does not include the entire extension marketplace.
+
+### Private npm dependencies
+
+The registry rehearsal in scripts/registry_live.py provisions a disposable authenticated npm server on loopback inside the builder. It checks that an anonymous request receives HTTP 401, fetches a sample package using a BuildKit secret and copies only node_modules into the runtime image. Tests run offline after the secret has been deleted. This covers the authentication boundary with a controlled registry. Your organization's proxy, CA bundle, SSO and package policies require separate validation.
+
+Use a short-lived read-only credential and Docker BuildKit secret mounts when preparing your own image. Keep credentials outside the build context. Do not put tokens in build arguments, environment layers or repository files. Review lockfile provenance and lifecycle scripts before preparing the image.
