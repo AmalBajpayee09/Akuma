@@ -271,3 +271,57 @@ def test_activity_is_scoped(tmp_path, monkeypatch):
             {"target": "PR #9", "sha": SHA[:12], "result": "BLOCK", "lang": "python"}
         ],
     }
+
+
+@pytest.mark.parametrize(
+    "outcome,code",
+    [
+        ("PASS", 0),
+        ("BLOCK", 1),
+        ("INCONCLUSIVE", 2),
+        ("check GitHub before retrying", 2),
+    ],
+)
+def test_poll_status_cached(tmp_path, monkeypatch, outcome, code):
+    gh = SimpleNamespace(
+        api=lambda method, path, **kw: (
+            [] if path.endswith("/pulls") else {"default_branch": "main"}
+        ),
+        head=lambda *a: (SHA, "tree"),
+        close=lambda: None,
+    )
+    worker = bot.Listener(REPO, "go", lambda: (gh, 5), tmp_path / "state")
+    monkeypatch.setattr(worker, "evaluate", lambda *args: outcome)
+    assert worker.poll() == code
+    monkeypatch.setattr(worker, "safe", lambda *a: pytest.fail("published twice"))
+    assert worker.poll() == code
+
+
+def test_once_worker_failure(tmp_path, monkeypatch):
+    from typer.testing import CliRunner
+
+    from akuma.interfaces.cli import app
+
+    monkeypatch.setenv("AKUMA_HOME", str(tmp_path))
+    monkeypatch.delenv("AKUMA_APP_ID", raising=False)
+    monkeypatch.delenv("AKUMA_APP_KEY_FILE", raising=False)
+    (tmp_path / "github-app.json").write_text(json.dumps({"id": "123", "pem": "test"}))
+    gh = SimpleNamespace(
+        api=lambda method, path, **kw: (
+            [] if path.endswith("/pulls") else {"default_branch": "main"}
+        ),
+        head=lambda *a: (SHA, "tree"),
+        close=lambda: None,
+    )
+    monkeypatch.setattr(bot, "installation", lambda *a: (gh, 5))
+
+    def unavailable(*a):
+        raise OSError("private details")
+
+    monkeypatch.setattr(bot.Listener, "evaluate", unavailable)
+    result = CliRunner().invoke(app, ["github-app", REPO, "--once"])
+    assert (
+        result.exit_code == 2
+        and "job failed" in result.output
+        and "private details" not in result.output
+    )

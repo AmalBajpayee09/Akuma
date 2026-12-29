@@ -432,3 +432,7 @@ The [first etcd run](https://github.com/AmalBajpayee09/Akuma/actions/runs/525558
 
 The [service-backed root and staging run](https://github.com/AmalBajpayee09/Akuma/actions/runs/52562015656/job/162631424103)
 verified 26,242 Git blobs. The 45-minute budget expired near test/list. Captured 679 distinct passing package names and 43 failing ones. The unparsed trailing line is excluded. Node E2E tests reported read-only cgroups and the kubeadm CLI package needed KUBEADM_PATH. Build the binary inside the sandbox for the continuation. Keep node isolation intact. Local tests passed 120 checks.
+
+### Resumed worker checks · 29 December 2026 IST
+
+Verified local and remote fd35950 matched before resuming. The continuation kept running in GitHub Actions. Fixed single-cycle polling so worker errors and cached blocked checks cannot silently exit with success. A passing default branch now reports PASS when draft mode is enabled. All 18 focused GitHub App tests passed, including error redaction and cached results.

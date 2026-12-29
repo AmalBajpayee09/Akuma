@@ -247,6 +247,10 @@ class Listener:
                 return poly.run(head, self.lang, poly.image_for(self.lang))["verdict"]
             result = poly.repair(head, self.lang, verified=changes)
             if not changes or result["verdict"] != "PASS":
+                if result["before"]["verdict"] == "PASS":
+                    return "PASS"
+                if result["before"]["verdict"] != "FAIL":
+                    return "INCONCLUSIVE"
                 return "no verified fix"
             patched = {**head, **{k: v[1] for k, v in changes.items()}}
             check = poly.judge(head, patched, self.lang)
@@ -267,9 +271,12 @@ class Listener:
 
     def safe(self, *args):
         try:
-            print("AKUMA", args[0], args[1][:12], self.process(*args), flush=True)
+            outcome = self.process(*args)
+            print("AKUMA", args[0], args[1][:12], outcome, flush=True)
+            return outcome
         except Exception as exc:  # noqa: BLE001 - redact transport errors at worker boundary
             print("AKUMA job failed", type(exc).__name__, flush=True)
+            return "worker error"
 
     def poll(self):
         gh, installed = self.connect()
@@ -298,15 +305,30 @@ class Listener:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, result TEXT)"
             )
-            remaining = [
-                job
-                for job in jobs
-                if not db.execute(
-                    "SELECT 1 FROM jobs WHERE id=?", (self.key(installed, *job),)
+            previous = {}
+            for job in jobs:
+                row = db.execute(
+                    "SELECT result FROM jobs WHERE id=?", (self.key(installed, *job),)
                 ).fetchone()
-            ]
-        for job in remaining:
-            self.safe(*job, installed)
+                if row:
+                    previous[job] = row[0]
+        # Complete the cycle even after a failed check. Cached failures must
+        # also fail subsequent one-shot invocations without remote writes.
+        code = 0
+        for job in jobs:
+            if job in previous:
+                outcome = previous[job]
+                print("AKUMA cached", job[0], job[1][:12], outcome, flush=True)
+            else:
+                outcome = self.safe(*job, installed)
+            if outcome in {"BLOCK", "FAIL", "no verified fix", "withheld"}:
+                code = max(code, 1)
+            elif outcome not in {"PASS", "CHECKS_PASSED", "REVIEW"} and not (
+                isinstance(outcome, str)
+                and outcome.startswith(f"https://github.com/{self.repo}/pull/")
+            ):
+                code = 2
+        return code
 
 
 def server(listener, secret):
@@ -386,6 +408,8 @@ def github_app(
 
     from akuma.interfaces.app_setup import home_dir
 
+    if once and webhook:
+        raise typer.BadParameter("--once applies only to polling")
     home = home_dir()
     home.mkdir(mode=0o700, parents=True, exist_ok=True)
     identity = os.environ.get("AKUMA_APP_ID")
@@ -419,12 +443,14 @@ def github_app(
     else:
         while True:
             try:
-                listener.poll()
+                code = listener.poll()
             except Exception as exc:  # noqa: BLE001 - redact transport errors at worker boundary
                 typer.echo("GitHub App polling failed " + type(exc).__name__, err=True)
                 if once:
-                    raise typer.Exit(1) from None
+                    raise typer.Exit(2) from None
             if once:
+                if code:
+                    raise typer.Exit(code)
                 break
             time.sleep(90)
 

@@ -43,3 +43,7 @@ Use one worker per repository. SQLite in AKUMA_HOME (default ~/.akuma) records c
 Open Workspace setup → GitHub automation or use the GitHub automation button on a connected project. Choose the language and publication options to generate terminal commands. A profile indicator checks local configuration only. It does not confirm installation or connectivity. The panel shows the latest ten local App jobs for the selected repository when opened. No private key is read by this panel.
 
 A completed PR revision is deduplicated by installation, repository, language, PR number, head SHA and comment mode. Base-only pushes do not trigger repeated comments. After an uncertain publication, the worker records “check GitHub before retrying” and suppresses automatic resubmission. Inspect the PR or branch before retrying. A review suggestion is withheld if it would show only part of a multi-line change.
+
+### Single-cycle exit codes
+
+Use `--once` in polling mode to inspect the current default branch and eligible open pull requests. The command reports cached outcomes for unchanged revisions. It exits with 0 for a completed cycle without blocking results, 1 for a failed check, blocked change or unverified repair, and 2 for an incomplete cycle, worker error or uncertain publication. Code 2 takes priority over 1. A REVIEW verdict still requires human review even if the cycle exits with 0. A draft URL confirms publication only. The original default branch remains unchanged.
