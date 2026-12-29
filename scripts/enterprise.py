@@ -101,7 +101,7 @@ test "${started:-}" = yes""",
                 + "set -- "
                 + " ".join(FOCUS)
                 + "\ngo test "
-                + args.replace("-p 4", "-p 1")
+                + args.replace("-p 4", "-p 1").replace("-timeout=300s", "-timeout=900s")
             )
         argv[-1] = compact(argv[-1])
         return
@@ -112,6 +112,20 @@ test "${started:-}" = yes""",
     )
     argv.remove("--ipc=none")
     argv.insert(argv.index("--workdir=/work"), "--shm-size=256m")
+
+
+def interruptions(log):
+    """Classify runner limitations without converting failures to passes."""
+    issues = {}
+    for line in log.splitlines():
+        if not line.startswith("DETAIL k8s.io/"):
+            continue
+        name, _, detail = line[7:].partition(" ")
+        if "panic: test timed out after" in detail:
+            issues[name] = "go-test-timeout"
+        elif "no default routes found" in detail and "cannot use" in detail:
+            issues[name] = "no-default-route"
+    return issues
 
 
 def packages(log):
@@ -146,8 +160,13 @@ if [ -d /opt/public-fixtures ]; then cp -R /opt/public-fixtures/. /work/tree/; f
 awk '
 /^(ok|FAIL|[?])[[:space:]]+k8s[.]io\// {
     print substr($0,1,500)
-    if ($1=="FAIL") {print "DETAIL " $2 " " tests " " detail " " reason}
-    tests=""; reason=""; detail=""; next
+    if ($1=="FAIL") {print "DETAIL " $2 " " tests " " interruption " " detail " " reason}
+    tests=""; reason=""; detail=""; interruption=""; route=0; next
+}
+/^panic: test timed out after/ {interruption=substr($0,1,80)}
+/no default routes found/ {route=1}
+/cannot use .*0[.]0[.]0[.]0.*bind address/ {
+    if (route && !interruption) interruption="no default routes found, cannot use unspecified bind address"
 }
 /^--- FAIL: / {if(length(tests)<260) tests=tests " " substr($3,1,100)}
 /^[[:space:]]+[^ ]+[.]go:[0-9]+:|^panic:|^fatal error:|^[[:space:]]*stderr / {

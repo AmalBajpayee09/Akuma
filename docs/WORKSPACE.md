@@ -48,3 +48,15 @@ For the pinned Kubernetes benchmark only, the image restores public .key and .pe
     python scripts/whole.py kubernetes --services --remaining
 
 This continuation is specific to the pinned checkout and the last visible test/list package of run 52562015656. It builds kubeadm locally, rechecks its CLI package, then checks the root packages from test/list onward and all staging modules. It fails closed if the checkpoint cannot be found. The two runs can overlap. Do not add their totals or report the continuation as a full pass.
+
+### Focused service diagnostics
+
+    python scripts/whole.py kubernetes --services --remaining --focused
+
+This mode runs the kubeadm CLI, API extensions integration and webhook
+authorizer packages serially. The Go test timeout is 15 minutes per package
+in this mode only. The 45-minute overall limit still applies. The report
+requires all three package names and a complete stream. Its interruptions map
+identifies observed Go timeouts and missing default routes associated with an
+invalid bind address. These packages remain failures. A false outer timeout
+flag does not exclude a Go timeout. The Docker network has no default route.

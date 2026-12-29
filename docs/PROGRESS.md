@@ -507,3 +507,15 @@ No local installation profile or App key was available for a live App run.
 
     akuma github-app OWNER/REPO --check
     python scripts/check_studio.py
+
+### Service diagnostic results · 29 December 2026 IST
+
+cd32c26 passed 133 local tests, the Studio browser check and all four triggered
+workflows. [Repository reads](https://github.com/AmalBajpayee09/Akuma/actions/runs/52580589845/job/162696207897)
+succeeded with the workflow token. No installation writes were attempted.
+
+The first [focused run](https://github.com/AmalBajpayee09/Akuma/actions/runs/52580289067/job/162695151588)
+passed webhook metrics. Version tests no longer appeared among the failures.
+Four kubeadm init tests failed on the isolated network. API extensions hit
+Go's five-minute timeout. Preserve the isolation, record both causes and
+allow 15 minutes per focused package without raising the overall limit.

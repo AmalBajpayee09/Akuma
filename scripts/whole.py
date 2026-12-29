@@ -199,6 +199,8 @@ def main(profile, folder, services=False, remaining=False, focused=False):
                 json.dumps(report["failure_context"][:6]),
                 flush=True,
             )
+            report["interruptions"] = enterprise.interruptions(log)
+            print("INTERRUPTIONS", report["interruptions"], flush=True)
             report["packages"] = rows
             print(
                 "STREAM COMPLETE",

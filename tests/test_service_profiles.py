@@ -49,6 +49,7 @@ def test_large_go_log_preserves_status_and_tail():
         mock = """go() {
         awk 'BEGIN { for(i=0;i<100000;i++) print "ordinary noisy output is ignored including large diffs between Kubernetes objects" }'
         echo '--- FAIL: TestRead (0.4s)'
+        echo 'panic: test timed out after 5m0s'
         echo '    read_test.go:42: missing metadata'
         echo 'FAIL k8s.io/broken 2s'
         echo 'ok k8s.io/good 1s'
@@ -65,6 +66,9 @@ def test_large_go_log_preserves_status_and_tail():
         assert run.returncode == 1 and len(run.stdout) < 500
         assert "TestRead" in run.stdout and "AKUMA_PACKAGE_STREAM_END" in run.stdout
         assert "read_test.go:42: missing metadata" in run.stdout
+        assert profile["interruptions"](run.stdout) == {
+            "k8s.io/broken": "go-test-timeout"
+        }
         assert profile["packages"](run.stdout) == {
             "k8s.io/good": "pass",
             "k8s.io/broken": "failed",
@@ -106,3 +110,19 @@ def test_focused_kubernetes_packages():
     assert "go test -mod=vendor -count=1 -p 1" in script
     assert "gitCommit=70d3cc9" in script and "buildDate=$built" in script
     assert "gitTreeState=archive" in script
+    assert "-timeout=900s" in script
+
+
+def test_service_limits_stay_failed():
+    log = """FAIL k8s.io/cli 1s
+DETAIL k8s.io/cli TestInit no default routes found, cannot use unspecified bind address
+FAIL k8s.io/api 300s
+DETAIL k8s.io/api panic: test timed out after 5m0s
+FAIL k8s.io/other 2s
+DETAIL k8s.io/other test assertion failed
+DETAIL k8s.io/truncated"""
+    assert profile["interruptions"](log) == {
+        "k8s.io/cli": "no-default-route",
+        "k8s.io/api": "go-test-timeout",
+    }
+    assert list(profile["packages"](log).values()) == ["failed"] * 3
