@@ -328,6 +328,8 @@ def studio(
     model: str = "qwen2.5-coder:1.5b",
     open_browser: bool = True,
     history_repo: Path | None = None,
+    app_origin: str | None = None,
+    ghost_auth: str = "none",
     app_port: int | None = typer.Option(
         None,
         min=1024,
@@ -343,9 +345,22 @@ def studio(
     from akuma.interfaces.studio import Studio
 
     token = secrets.token_urlsafe(32)
+    from akuma.lab.ghost import target
+
+    try:
+        target(app_port, app_origin, ghost_auth)
+    except ValueError as exc:
+        raise typer.BadParameter(
+            "Check app origin, port and authentication mode."
+        ) from exc
     if app_port == port:
         raise typer.BadParameter("Choose a different app port.")
-    server = create_app(Studio(model, history_repo, app_port), token, port, studio=True)
+    server = create_app(
+        Studio(model, history_repo, app_port, app_origin, ghost_auth),
+        token,
+        port,
+        studio=True,
+    )
     link = f"http://127.0.0.1:{port}/#{token}"
 
     class BrowserServer(uvicorn.Server):

@@ -2,6 +2,7 @@
 
 import json
 import keyword
+import math
 import re
 import tempfile
 from itertools import product
@@ -10,7 +11,7 @@ from pathlib import Path
 from statistics import median
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
 from akuma.core.models import digest
 from akuma.core.service import run_project
@@ -59,10 +60,32 @@ def read(root, include=()):
     return found
 
 
+def cost(v):
+    if isinstance(v, list):
+        return sum(map(cost, v))
+    if isinstance(v, dict):
+        return sum(len(k) + cost(x) for k, x in v.items())
+    return len(v) if isinstance(v, str) else abs(v or 0)
+
+
+def public(v, depth=0):
+    if depth > 5:
+        return False
+    if isinstance(v, list):
+        return len(v) <= 32 and all(public(x, depth + 1) for x in v)
+    if isinstance(v, dict):
+        return len(v) <= 32 and all(
+            public(k, depth + 1) and public(x, depth + 1) for k, x in v.items()
+        )
+    if isinstance(v, float) and not math.isfinite(v):
+        return False
+    return len(str(v)) <= 100 and clean(str(v)) == str(v)
+
+
 def weight(value):
     if isinstance(value, list):
         return (
-            sum(len(v) if isinstance(v, str) else abs(v) for v in value),
+            cost(value),
             json.dumps(value),
         )
     return (abs(value), value)
@@ -85,7 +108,7 @@ class Rule(BaseModel):
         "minimum",
     ]
     axes: list[list[int]] = Field(default_factory=list, max_length=4)
-    calls: list[tuple[list[int | str | bool], int | str | bool]] = Field(
+    calls: list[tuple[list[JsonValue], JsonValue]] = Field(
         default_factory=list, max_length=201
     )
     boundary: int | None = Field(None, ge=-(10**10), le=10**10)
@@ -120,13 +143,11 @@ class Rule(BaseModel):
                 self.axes
                 or self.examples
                 or not self.calls
-                or len({json.dumps(args) for args, _ in self.calls}) != len(self.calls)
+                or len({json.dumps(args, sort_keys=True) for args, _ in self.calls})
+                != len(self.calls)
                 or any(
                     not 1 <= len(args) <= 8
-                    or any(
-                        len(str(x)) > 100 or clean(str(x)) != str(x)
-                        for x in [*args, expected]
-                    )
+                    or any(not public(x) for x in [*args, expected])
                     for args, expected in self.calls
                 )
             ):
@@ -186,6 +207,8 @@ class Rule(BaseModel):
             test = f"test_case_{i:03d}"
             params = ", ".join(map(repr, arg)) if isinstance(arg, list) else repr(arg)
             stmt = f"actual = subject({params})\n    assert type(actual) is {type(want).__name__} and actual == {want!r}"
+            if self.kind == "calls":
+                stmt = f"import json\n    actual = subject({params})\n    assert json.dumps(actual, sort_keys=True, allow_nan=False) == {json.dumps(want, sort_keys=True)!r}"
             lines.append(f"def {test}():\n    {stmt}")
             points[f"{PROBE}::{test}"] = {
                 "input": arg,

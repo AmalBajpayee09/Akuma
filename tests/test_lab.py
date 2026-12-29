@@ -286,3 +286,34 @@ def test_language_runner(language, source, monkeypatch, tmp_path):
     assert len(calls) == 2
     with pytest.raises(ValueError):
         languages.snapshot(root, "bad")
+
+
+def test_structured_calls(laboratory):
+    rule = engine.Rule.model_validate_json(
+        '{"kind":"calls","target":"cart.lookup","calls":[[[{"items":[true,null]},0],true],[[{"items":[true,null]},1],null]]}'
+    )
+    result = engine.counterexample(
+        {"cart.py": b'def lookup(obj,n): return obj["items"][n]\n'}, rule
+    )
+    assert result["verdict"] == "PASS"
+    bad = engine.counterexample(
+        {"cart.py": b"def lookup(obj,n): return 1 if n==0 else None\n"}, rule
+    )
+    assert bad["counterexample"]["smallest"]["input"][1] == 0
+
+
+def test_ghost_scope(monkeypatch):
+    from akuma.lab.ghost import ghost, target
+
+    assert target(site="https://example.org") == "https://example.org/"
+    for site in (
+        "http://example.org",
+        "https://a@example.org",
+        "https://example.org/?q=1",
+        "https://example.org/app",
+    ):
+        with pytest.raises(ValueError):
+            target(site=site)
+    monkeypatch.delenv("AKUMA_GHOST_AUTH", raising=False)
+    with pytest.raises(ValueError):
+        ghost(None, None, True, port=3000, auth="bearer")

@@ -1,5 +1,7 @@
 """Local browser checks only for user-reviewed, self-contained HTML."""
 
+import os
+import re
 from typing import Literal
 
 import httpx
@@ -15,13 +17,39 @@ class Step(BaseModel):
     value: str = Field(default="", max_length=500)
 
 
-def ghost(page_file, journey, trusted, *, port=None):
+def target(port=None, site=None, auth="none"):
+    if site is not None and (
+        port is not None
+        or not re.fullmatch(r"https://[a-zA-Z0-9.-]+(?::[0-9]{1,5})?/?", site)
+    ):
+        raise ValueError("use one trusted HTTPS origin")
+    if auth not in ("none", "bearer", "cookie"):
+        raise ValueError("invalid auth")
+    if auth != "none" and not (site or port):
+        raise ValueError("authentication needs an explicit app")
+    if site:
+        return str(httpx.URL(site.rstrip("/") + "/"))
     if port is not None and (type(port) is not int or not 1024 <= port <= 65535):
         raise ValueError("invalid port")
-    origin = f"http://127.0.0.1:{port}/" if port else None
+    return f"http://127.0.0.1:{port}/" if port else None
+
+
+def ghost(page_file, journey, trusted, *, port=None, site=None, auth="none"):
+    origin = target(port, site, auth)
+    headers = {}
+    if auth != "none":
+        value = os.environ.get("AKUMA_GHOST_AUTH", "")
+        if not re.fullmatch(r"[ -~]{1,4096}", value) or not value.strip():
+            raise ValueError("missing test session")
+        headers = (
+            {"Authorization": "Bearer " + value}
+            if auth == "bearer"
+            else {"Cookie": value}
+        )
+
     if (
         not trusted
-        or (not port and page_file.stat().st_size > 1000000)
+        or (not origin and page_file.stat().st_size > 1000000)
         or journey.stat().st_size > 32000
     ):
         raise ValueError("review the local page first")
@@ -36,11 +64,13 @@ def ghost(page_file, journey, trusted, *, port=None):
         from playwright.sync_api import Error, expect, sync_playwright
     except ImportError as exc:
         raise RuntimeError("install browser extra") from exc
-    html = page_file.read_bytes() if not port else None
+    html = page_file.read_bytes() if not origin else None
     results = []
     with sync_playwright() as pw:
         try:
-            browser = pw.chromium.launch()
+            browser = pw.chromium.launch(
+                env={k: v for k, v in os.environ.items() if k != "AKUMA_GHOST_AUTH"}
+            )
         except Error as exc:
             raise RuntimeError("install Chromium") from exc
         for w, h in [(1366, 768), (390, 844)]:
@@ -66,6 +96,7 @@ def ghost(page_file, journey, trusted, *, port=None):
                     with httpx.stream(
                         "GET",
                         req.url,
+                        headers=headers,
                         trust_env=False,
                         follow_redirects=False,
                         timeout=3,
@@ -100,7 +131,8 @@ def ghost(page_file, journey, trusted, *, port=None):
                     response = page.goto(
                         origin, wait_until="domcontentloaded", timeout=10000
                     )
-                    assert response and response.ok
+                    if not response or not response.ok:
+                        raise AssertionError("app unavailable or unauthorized")
                 else:
                     page.set_content(html.decode(), wait_until="domcontentloaded")
                 for i, s in enumerate(steps, 1):
@@ -127,5 +159,6 @@ def ghost(page_file, journey, trusted, *, port=None):
         "verdict": "PASS" if all(r["verdict"] == "PASS" for r in results) else "FAIL",
         "page_sha256": digest(html) if html is not None else None,
         "origin": origin,
+        "auth": auth,
         "runs": results,
     }

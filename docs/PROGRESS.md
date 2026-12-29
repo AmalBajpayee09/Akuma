@@ -288,3 +288,12 @@ root was unreadable to the container UID. Mount only the readable input
 child beneath a private parent and test these permissions and the read-only
 mount. Preserve Kubernetes package identity with a minimal local go.mod so
 its external tests can import the pinned set implementation.
+
+### Authenticated journeys and structured inputs · 29 December 2026 IST
+
+Resumed from 93355f0. Run 52497871870 verified 111 baseline checks across
+five selected upstream modules and detected five negative controls.
+Added opt-in single-origin bearer and cookie sessions and nested JSON
+counterexamples. Local Chromium checks required authentication, passed
+with both disposable sessions and recorded zero requests at a second origin.
+No personal accounts, persistent browser profiles or external tokens used.

@@ -104,3 +104,17 @@ This CLI verification path is independent of the Python patch repair and PR Judg
 ## Large repository benchmark
 
 After building both images, run python scripts/languages_live.py on a disposable Docker host. The script fetches five exact Git revisions, enumerates their tracked paths and exports selected modules without checking out the trees. The Kubernetes set package uses upstream tests. CPython colorsys and textwrap tests use renamed imports to avoid the installed standard library. VS Code numbers, Lodash and Apache Commons Lang BitField use focused AKUMA assertions. Every suite runs again with a separate deliberately failing test. Results are written to language-results.json. Counts of tracked paths describe source tree size, not suite coverage.
+
+## Authenticated browser journeys
+
+Use a disposable session from your own test app. Set AKUMA_GHOST_AUTH privately in the launching environment to a raw bearer value or a Cookie header value such as a test session pair. Keep secrets out of commands, JSON, screenshots and Git. Omit authentication for public pages.
+
+    akuma ghost-app journey.json --port 3000 --auth bearer
+    akuma ghost-app journey.json --origin https://staging.example.org --auth cookie
+    akuma studio --app-port 3000 --ghost-auth bearer
+
+Studio also accepts --app-origin for an authorized HTTPS origin. Choose one target. The server bridges only GET requests from the two isolated browser contexts to that origin and adds the test session there. The report contains the origin, auth mode and outcomes. Only trusted apps should be used since they receive the credential. Redirects, third-party origins, form submissions, interactive login and session renewal are outside this mode.
+
+The Python calls rule also accepts nested JSON objects and arrays, nulls and finite numbers. Nested structures are limited to five levels and 32 entries per container. Output comparison preserves JSON types including boolean versus integer.
+
+    {"target":"cart.lookup","kind":"calls","calls":[[[{"items":[true,null]},0],true],[[{"items":[true,null]},1],null]]}

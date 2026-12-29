@@ -171,7 +171,27 @@ def ghost(
     emit(lambda: check(page, journey, trusted_local), out)
 
 
-def verify_module(repo: Path, language: str = typer.Option(...), out: Path | None = None):
+def ghost_app(
+    journey: Path,
+    port: int | None = None,
+    origin: str | None = None,
+    auth: str = "none",
+    out: Path | None = None,
+):
+    """Check an authorized local port or HTTPS origin with a disposable test session."""
+    from akuma.lab.ghost import ghost
+
+    def run():
+        if not port and not origin:
+            raise ValueError("choose an app")
+        return ghost(None, journey, True, port=port, site=origin, auth=auth)
+
+    emit(run, out)
+
+
+def verify_module(
+    repo: Path, language: str = typer.Option(...), out: Path | None = None
+):
     """Run javascript, typescript, go or java tests twice in local Docker."""
     from akuma.lab.languages import verify as check
 
@@ -180,6 +200,7 @@ def verify_module(repo: Path, language: str = typer.Option(...), out: Path | Non
 
 def register(app):
     for func in (
+        ghost_app,
         verify_module,
         arena,
         counterexample,

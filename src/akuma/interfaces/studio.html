@@ -1155,9 +1155,9 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
           ${field("record","Saved passport JSON",3,"","Paste JSON here to run both versions again")}
           ${btn("replay-passport","Replay passport","play")}</section>
           <section class="card pad stack"><h2>Ghost User</h2>
-          <p>${state.app_port?"Your local app · 127.0.0.1:"+esc(state.app_port):"Bundled checkout · use --app-port PORT for your trusted local app"}</p>
-          <p>Desktop and mobile · Requires Playwright and Chromium</p>
-          ${field("journey","Journey steps",6,state.app_port?"":JSON.stringify([{action:"fill",selector:"#total",value:"500"},{action:"click",selector:"#quote"},{action:"expect",selector:"#result",value:"Free shipping"}],null,2),'[{"action":"expect","selector":"h1","value":"Welcome"}]')}
+          <p>${state.app_origin?esc(state.app_origin):state.app_port?"Your local app · 127.0.0.1:"+esc(state.app_port):"Bundled checkout · use --app-port PORT for your trusted local app"}</p>
+          <p>Desktop and mobile · Auth mode ${esc(state.ghost_auth)} · Requires Playwright and Chromium</p>
+          ${field("journey","Journey steps",6,(state.app_port||state.app_origin)?"":JSON.stringify([{action:"fill",selector:"#total",value:"500"},{action:"click",selector:"#quote"},{action:"expect",selector:"#result",value:"Free shipping"}],null,2),'[{"action":"expect","selector":"h1","value":"Welcome"}]')}
           ${btn("ghost","Run journey","play")}</section>
           <div id="labResult" role="status"></div></div>`);
       }

@@ -163,7 +163,16 @@ class Project:
 
 
 class Studio:
-    def __init__(self, model="qwen2.5-coder:1.5b", history_repo=None, app_port=None):
+    def __init__(
+        self,
+        model="qwen2.5-coder:1.5b",
+        history_repo=None,
+        app_port=None,
+        app_origin=None,
+        ghost_auth="none",
+    ):
+        self.app_origin = app_origin
+        self.ghost_auth = ghost_auth
         self.history_repo = history_repo.resolve(strict=True) if history_repo else None
         self.app_port = app_port
         self.model = model
@@ -333,6 +342,8 @@ def routes(app, studio):
         return dict(
             history_repo=studio.history_repo.name if studio.history_repo else None,
             app_port=studio.app_port,
+            app_origin=studio.app_origin,
+            ghost_auth=studio.ghost_auth,
             login=g.login,
             code=g.code,
             connecting=g.connecting,
@@ -376,7 +387,14 @@ def routes(app, studio):
                     sample.write_bytes(
                         b'<!doctype html><html lang="en"><meta charset="utf-8"><title>Shipping check</title>\n<label>Total <input type="number" id="total"></label>\n<button id="quote">Check shipping</button><output id="result"></output>\n<script>\ndocument.querySelector(\'#quote\').onclick = () => {\n  document.querySelector(\'#result\').textContent =\n    Number(document.querySelector(\'#total\').value) >= 500 ? \'Free shipping\' : \'Standard shipping\';\n};\n</script></html>\n'
                     )
-                    return ghost(sample, spec, True, port=studio.app_port)
+                    return ghost(
+                        sample,
+                        spec,
+                        True,
+                        port=studio.app_port,
+                        site=studio.app_origin,
+                        auth=studio.ghost_auth,
+                    )
             if job.mode == "judge":
                 a, b, source = judge.remote(
                     job.url, job.include.split(), allow_token=False
@@ -419,7 +437,7 @@ def routes(app, studio):
                 ) from exc
             if job.mode == "ghost":
                 raise Problem(
-                    "Check journey JSON and end with a visible text expectation."
+                    "Check session settings, journey JSON and end with a visible text expectation."
                 ) from exc
             if job.mode == "replay-passport":
                 raise Problem("Check passport JSON, source and image match.") from exc
