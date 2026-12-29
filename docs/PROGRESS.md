@@ -408,3 +408,7 @@ passed with actual Docker tests and simulated remote writes. Added the etcd and 
 
 [Historical Click regressions](https://github.com/AmalBajpayee09/Akuma/actions/runs/52555548983) passed.
 PR 2935 reproduced four failures. The first candidate restored the exact upstream file and all seven selected checks passed. PR 3030 changed three production files. The original failed two of five checks. PR 3079 failed one of two checks. Both upstream fixes passed all selected checks. All three reverse changes were blocked. Only 2935 tested candidate generation. Added an isolated private npm registry rehearsal with a throwaway build-only token.
+
+### Guided setup · 29 December 2026 IST
+
+Added a personal GitHub App manifest flow with a one-use local callback. Test registration used a simulated GitHub conversion response and checked state, replay protection, selective secret storage and local profile loading. The real owner must create and install the App in GitHub before live publication can be tested.

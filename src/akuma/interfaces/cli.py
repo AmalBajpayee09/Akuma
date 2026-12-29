@@ -7,12 +7,14 @@ import typer
 
 from akuma.core.models import Budget
 from akuma.intelligence.scan import baseline, inventory
-from akuma.lab.cli import register
+from akuma.interfaces.app_setup import github_setup
 from akuma.interfaces.bot import github_app
+from akuma.lab.cli import register
 
 app = typer.Typer(pretty_exceptions_enable=False, no_args_is_help=True)
 register(app)
 app.command()(github_app)
+app.command()(github_setup)
 
 
 @app.command()
@@ -344,12 +346,14 @@ def studio(
     """Open the local GitHub studio. Remote snapshots always run in Docker."""
     import secrets
     import webbrowser
+
     import uvicorn
+
     from akuma.interfaces.api import create_app
     from akuma.interfaces.studio import Studio
 
     token = secrets.token_urlsafe(32)
-    from akuma.lab.ghost import target, permissions
+    from akuma.lab.ghost import permissions, target
 
     try:
         target(app_port, app_origin, ghost_auth)

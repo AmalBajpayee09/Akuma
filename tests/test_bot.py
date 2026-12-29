@@ -166,3 +166,56 @@ def test_events(tmp_path, monkeypatch, mode):
         assert not calls
     if calls:
         assert listener.process(n, SHA, 42) == "duplicate" and len(calls) == 1
+
+
+def test_setup_callback(tmp_path):
+    import os
+    import re
+
+    from akuma.interfaces.app_setup import setup_server
+
+    target = tmp_path / "profile"
+
+    def exchange(code):
+        assert code == "one-use"
+        return {
+            "slug": "akuma-sample",
+            "id": 78,
+            "pem": "PRIVATE MATERIAL",
+            "webhook_secret": "abc",
+            "client_secret": "discard",
+        }
+
+    app, path = setup_server(target, 8792, True, False, "", exchange)
+    with TestClient(app, base_url="http://127.0.0.1:8792") as browser:
+        page = browser.get(path)
+        assert (
+            "PRIVATE" not in page.text and page.headers["cache-control"] == "no-store"
+        )
+        assert browser.get("/complete?state=bad&code=one-use").status_code == 403
+        state = re.search(r"state=([A-Za-z0-9_-]+)", page.text)[1]
+        link = f"/complete?state={state}&code=one-use"
+        result = browser.get(link, follow_redirects=False)
+        assert result.status_code == 303
+        assert (
+            result.headers["location"]
+            == "https://github.com/apps/akuma-sample/installations/new"
+        )
+        assert "PRIVATE" not in result.text and "discard" not in target.read_text()
+        assert browser.get(link).status_code == 403
+        if os.name != "nt":
+            assert target.stat().st_mode & 0o077 == 0
+
+
+def test_read_profile(tmp_path, monkeypatch):
+    monkeypatch.setenv("AKUMA_HOME", str(tmp_path))
+    for name in ("AKUMA_APP_ID", "AKUMA_APP_KEY_FILE", "AKUMA_WEBHOOK_SECRET"):
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / "github-app.json").write_text(
+        json.dumps({"id": "123", "pem": "pem", "secret": "x" * 40})
+    )
+    calls = []
+    monkeypatch.setattr(bot, "installation", lambda *args: calls.append(args))
+    monkeypatch.setattr(bot.Listener, "poll", lambda self: self.connect())
+    bot.github_app(REPO, once=True)
+    assert calls == [(REPO, "123", b"pem", False, False)]

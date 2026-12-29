@@ -2,6 +2,21 @@
 
 Run one local worker per repository and language. Polling needs no public endpoint. The machine must be on. Start with a disposable repository. A GitHub login in Studio and an App installation are separate.
 
+## Guided setup
+
+Install the checkout and build the [lab images](LAB.md). From a normal local terminal run the following command for a personal account. Omit --drafts for a review-only installation.
+
+    akuma github-setup --comments --drafts
+
+Use the private browser link within ten minutes. Review the requested permissions on GitHub, create the private App and select only the desired repositories. Keep AKUMA_HOME outside Git. The callback stores a local plaintext private key in ~/.akuma/github-app.json, with owner-only file permissions on Unix. On Windows keep the directory under your private user profile with restrictive ACLs. Never share it. The setup refuses to overwrite an existing profile. Revoke the App key on GitHub before disposing of the file.
+
+    akuma github-app OWNER/REPO --once
+    akuma github-app OWNER/REPO --comments --drafts
+
+The first command runs a local read-only cycle. The second enables writes. To use webhooks instead of polling, pass --webhook-url https://YOUR-HOST/github during setup and --webhook when starting the worker. The generated webhook secret is stored with the local key. For organization registration, or if the browser flow is unavailable, use manual setup.
+
+## Manual setup
+
 1. Build the [lab images](LAB.md) on a dedicated Docker machine. Install the current checkout with `python -m pip install .`.
 2. [Register an App](https://github.com/settings/apps/new) under your account. Choose a unique name, your project homepage and only your account. Disable the webhook for polling. Grant read access to Contents and Pull requests. For reviews grant Pull requests write. For drafts grant both write. No Actions, administration or workflow write permission is required.
 3. Install it on the selected repository. Generate the private key and store the PEM outside every checkout. Set AKUMA_APP_ID to the numeric App ID and AKUMA_APP_KEY_FILE to the absolute PEM path in your local environment. Never send the key to another user or commit it.

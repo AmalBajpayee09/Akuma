@@ -348,13 +348,25 @@ def github_app(
     """Monitor one installed repository. Writes require explicit flags."""
     import uvicorn
 
-    home = Path(os.environ.get("AKUMA_HOME", Path.home() / ".akuma"))
+    from akuma.interfaces.app_setup import home_dir
+
+    home = home_dir()
     home.mkdir(mode=0o700, parents=True, exist_ok=True)
     identity = os.environ.get("AKUMA_APP_ID")
     pem = os.environ.get("AKUMA_APP_KEY_FILE")
-    if not identity or not pem:
-        raise typer.BadParameter("Set AKUMA_APP_ID and AKUMA_APP_KEY_FILE")
-    key = Path(pem).read_bytes()
+    secret = os.environ.get("AKUMA_WEBHOOK_SECRET", "")
+    if identity and pem:
+        key = Path(pem).read_bytes()
+    elif not identity and not pem and (home / "github-app.json").is_file():
+        profile = json.loads((home / "github-app.json").read_text(encoding="utf8"))
+        identity, key = profile["id"], profile["pem"].encode()
+        secret = secret or profile.get("secret", "")
+    else:
+        raise typer.BadParameter(
+            "Run akuma github-setup or set AKUMA_APP_ID and AKUMA_APP_KEY_FILE"
+        )
+    if webhook and len(secret.encode()) < 32:
+        raise typer.BadParameter("A webhook secret of at least 32 bytes is required")
 
     def connect():
         return installation(repo, identity, key, comments, drafts)
@@ -362,7 +374,7 @@ def github_app(
     listener = Listener(repo, language, connect, home / "app.sqlite", comments, drafts)
     if webhook:
         uvicorn.run(
-            server(listener, os.environ.get("AKUMA_WEBHOOK_SECRET", "").encode()),
+            server(listener, secret.encode()),
             host="127.0.0.1",
             port=port,
             access_log=False,
