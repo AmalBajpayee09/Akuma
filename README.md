@@ -20,6 +20,14 @@ Diff Lens models individual integer comparisons. A flipped result can be intenti
 
 ![Akuma Studio showing the interactive shipping demo](docs/studio.webp)
 
+## Which patch actually fixes the bug?
+
+[Agent Battles](docs/BATTLES.md) compares 2–8 submitted Python patches in local Docker. In Studio choose **Agent Battles → Shuffle & test patches**. The bundled fixes both pass the original shipping tests. One breaks at ₹502. Review anonymous scores, inspect the failing pytest example and reveal the names.
+
+    akuma battle examples/python -c Inclusive=examples/inclusive.diff -c ExactOnly=examples/lab/incorrect.diff --rules examples/lab/shipping.json
+
+Use your own diffs and rule to compare code from people or coding assistants. No provider account is required. The included examples are hand-written.
+
 ## Automatic checks
 
 **Get Diff Lens on every PR.** Copy [this workflow](.github/workflows/diff-lens.yml) into your repository at `.github/workflows/diff-lens.yml`. Open the AKUMA Diff Lens run summary to see changed inputs. It uses read-only permissions and needs no checkout of the PR, App registration, Docker or model. Push runs inspect the tip commit only. GitHub Actions usage limits apply.

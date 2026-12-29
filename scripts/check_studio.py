@@ -1,5 +1,6 @@
 """Installed Studio browser check. Uses only the bundled sample."""
 
+import json
 import os
 import re
 import socket
@@ -51,6 +52,48 @@ def main():
                 expect(opened.value.locator("#pivot")).to_have_text("total = 500")
                 opened.value.close()
                 shot("welcome")
+                click("battle-open")
+                page.set_viewport_size({"width": 390, "height": 844})
+                expect(page.locator(".player")).to_have_count(2)
+                page.locator("#addPlayer").click()
+                expect(page.locator(".player")).to_have_count(3)
+                page.locator("#startBattle").click()
+                expect(page.locator("#battleError")).to_contain_text(
+                    "distinct agent names"
+                )
+                page.get_by_label("Remove patch").last.click()
+                assert page.locator("dialog").evaluate(
+                    "(e)=>e.scrollWidth<=e.clientWidth"
+                )
+                shot("battle-mobile")
+                page.set_viewport_size({"width": 1400, "height": 930})
+                shot("battle")
+                if os.getenv("AKUMA_TEST_BATTLE") == "1":
+                    page.locator("#startBattle").click()
+                    board = page.locator("#battleBoard")
+                    expect(board).to_contain_text("wins", timeout=120000)
+                    expect(board).to_contain_text("Fails at 502")
+                    expect(board).not_to_contain_text("Inclusive")
+                    expect(board).not_to_contain_text("Two values")
+                    page.locator("#reveal").click()
+                    expect(board.locator(".winner")).to_contain_text("Inclusive")
+                    with page.expect_download() as md:
+                        page.locator("#scorecard").click()
+                    scorecard = md.value.path().read_text(encoding="utf8")
+                    assert "WINNER" in scorecard and "Inclusive" not in scorecard
+                    with page.expect_download() as data:
+                        page.locator("#evidence").click()
+                    report = json.loads(data.value.path().read_bytes())
+                    assert all(r["score"]["tests"] == 3 for r in report["candidates"])
+                    assert "Inclusive" not in str(report)
+                    shot("battle-results")
+                    print(
+                        "Agent Battles passed blind scoring, 502, reveal and both exports",
+                        flush=True,
+                    )
+                    page.locator("#editBattle").click()
+                    expect(page.locator(".player")).to_have_count(2)
+                click("close")
                 click("lab")
                 expect(page.locator("#left")).to_have_value(
                     Path("examples/inclusive.diff").read_text()

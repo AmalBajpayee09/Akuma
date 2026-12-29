@@ -577,3 +577,17 @@ separately. A missing or added case prevents qualification. Two focused
 tests passed with the hand-written fixture, including a tie and a patch
 that passed the existing test but failed at 4. The hosted historical job
 compares a Boltons fix against a deliberately inert control.
+
+### Blind review in Studio · 30 December 2026 IST
+
+46e2a74 passed 141 tests locally. Added a shuffled Studio review with two
+to eight paste or file inputs, labeled and anonymous views, pytest examples
+and anonymous Markdown and JSON downloads. Chromium checked the form, entry
+validation and 390-pixel width. The hosted browser job builds the Docker
+image before testing the bundled shipping case. No AI agent accounts or
+paid calls are involved. The example patches are hand-written.
+
+[Boltons Docker evidence](https://github.com/AmalBajpayee09/Akuma/actions/runs/52594702807/job/162744929302)
+confirmed both submissions passed 16/16 original tests. The upstream repair
+passed 5/5 examples, the comment-only control 3/5. The smallest failing
+example for the control was 1024.

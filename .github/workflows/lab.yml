@@ -83,6 +83,6 @@ jobs:
       - run: python -m playwright install --with-deps chromium --only-shell
       - run: python scripts/check_dynamic.py
       - run: python scripts/check_actions.py
-      - run: python scripts/check_studio.py
       - run: docker build -t akuma-runner:local containers
+      - run: AKUMA_TEST_BATTLE=1 python scripts/check_studio.py
       - run: python scripts/check_lens.py --docker

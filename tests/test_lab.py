@@ -141,6 +141,17 @@ def test_studio_lab(laboratory, tmp_path):
         assert c.post("/lab", json={**job, "right": "bad"}).status_code == 409
         assert not studio.busy
         assert c.post("/lab", json=job).json()["winners"] == ["A"]
+        battle_job = dict(job, mode="battle", submissions=[job["left"], job["right"]])
+        assert c.post("/lab", json={**battle_job, "rule": ""}).status_code == 409
+        assert (
+            c.post(
+                "/lab", json={**battle_job, "submissions": [job["left"]] * 9}
+            ).status_code
+            == 409
+        )
+        scorecard = c.post("/lab", json=battle_job).json()
+        assert scorecard["outcome"] == "WINNER" and scorecard["winners"] == ["A"]
+        assert scorecard["candidates"][1]["counterexample"]["smallest"]["input"] == 4
         doc = c.post("/lab", json={**job, "mode": "passport"}).json()
         assert doc["verdict"] == "PASS"
         replay = c.post(
