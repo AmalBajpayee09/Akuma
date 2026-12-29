@@ -261,3 +261,12 @@ failure/fix passports and offline Chromium journeys. Ghost checkout passed at
 1366×768 and 390×844. A deliberately incorrect expectation failed at step 3
 in both views. Expanded historical CI to replay the Boltons passport and
 measure three comparison mutations. No release or upstream edits.
+
+### Dashboard and dynamic browser checks · 29 December 2026 IST
+
+Resumed at f4cc189. All seven Lab tools now have Studio controls. History
+and app access are explicitly scoped at launch. The Studio browser smoke
+passed including Ghost and JSON export. The live local app exposed a route
+callback argument mismatch, fixed and retested at 1366×768 and 390×844.
+Both runs loaded the page, JavaScript and price endpoint. The earlier Docker
+run 52488480371 replayed a Boltons passport and found three surviving mutations.

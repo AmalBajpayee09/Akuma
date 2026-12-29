@@ -49,6 +49,17 @@ def main():
                 expect(page.locator("#rule")).to_have_value(
                     re.compile("pricing.ships_free")
                 )
+                click("jump-6")
+                expect(page.locator('[data-a="timeline"]')).to_be_disabled()
+                expect(page.locator("#source")).to_have_value("pricing.py")
+                expect(page.locator("#record")).to_be_empty()
+                click("ghost")
+                expect(page.locator("#labResult")).to_contain_text(
+                    "390 × 844 · PASS", timeout=30000
+                )
+                with page.expect_download() as report:
+                    click("lab-save")
+                assert report.value.path().stat().st_size > 80
                 click("judge")
                 expect(page.locator("#labResult")).to_contain_text("Check the rule")
                 click("close")

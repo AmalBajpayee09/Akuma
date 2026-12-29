@@ -1126,6 +1126,7 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
         const field = (id, label, rows, value, hint="") =>
           `<label class="stack">${label}<textarea id="${id}" rows="${rows}" spellcheck="false" placeholder="${esc(hint)}">${esc(value)}</textarea></label>`;
         show("AKUMA Lab", `<div class="flow lab">
+          <div class="actions">${["Counterexample","Arena","PR Judge","Time Machine","Mutation","Passport","Ghost"].map((name,i)=>btn("jump-"+i,name)).join("")}</div>
           <p>Python · Docker · two runs per snapshot<br>Current project · ${esc(p.name)}</p>
           <section class="card pad stack"><h2>Counterexample Engine</h2>
           <p>Enter an integer rule for a function. The sweep finds the smallest failing input by magnitude among the cases tested.</p>
@@ -1138,11 +1139,32 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
           ${field("url","Public PR URL",2,"","https://github.com/owner/repo/pull/123")}
           ${field("include","Optional paths · one per line",3,"","pkg/__init__.py\npkg/main.py\ntests/test_main.py")}
           ${btn("judge","Check pull request","play")}</section>
+          <section class="card pad stack"><h2>Time Machine</h2>
+          <p>${state.history_repo ? "Local checkout · "+esc(state.history_repo) : "Start with --history-repo PATH to enable history."} · Up to 12 first-parent revisions</p>
+          ${field("good","Last passing commit",1,"","40-character SHA")}${field("bad","Failing commit",1,"","40-character SHA")}
+          ${field("test","Pytest case",1,"","test_pricing.py::test_boundary")}
+          ${field("paths","Source and test files",2,"","pricing.py\ntest_pricing.py")}
+          ${btn("timeline","Trace failure","play","",!state.history_repo)}</section>
+          <section class="card pad stack"><h2>Test the Tests</h2>
+          <p>Test up to five comparison changes. Uses the rule and Patch A above. Clear Patch A to check the current project.</p>
+          ${field("source","Source path",1,p.demo?"pricing.py":"","module.py")}
+          ${btn("mutation","Measure test strength","play")}</section>
+          <section class="card pad stack"><h2>Bug Passport</h2>
+          <p>Verify Patch A against the rule above. Save the resulting JSON for replay. It includes your patch.</p>
+          ${btn("passport","Create passport","play")}
+          ${field("record","Saved passport JSON",3,"","Paste JSON here to run both versions again")}
+          ${btn("replay-passport","Replay passport","play")}</section>
+          <section class="card pad stack"><h2>Ghost User</h2>
+          <p>${state.app_port?"Your local app · 127.0.0.1:"+esc(state.app_port):"Bundled checkout · use --app-port PORT for your trusted local app"}</p>
+          <p>Desktop and mobile · Requires Playwright and Chromium</p>
+          ${field("journey","Journey steps",6,state.app_port?"":JSON.stringify([{action:"fill",selector:"#total",value:"500"},{action:"click",selector:"#quote"},{action:"expect",selector:"#result",value:"Free shipping"}],null,2),'[{"action":"expect","selector":"h1","value":"Welcome"}]')}
+          ${btn("ghost","Run journey","play")}</section>
           <div id="labResult" role="status"></div></div>`);
       }
       async function experiment(mode) {
         const result = $("labResult");
-        const fields = Object.fromEntries((mode === "judge" ? ["url","include"] : mode === "arena" ? ["left","right","rule"] : ["rule"]).map(k=>[k,$(k).value]));
+        const inputs={judge:["url","include"],arena:["left","right","rule"],counterexample:["rule"],mutation:["rule","left","source"],passport:["rule","left"],"replay-passport":["record"],ghost:["journey"],timeline:["test","good","bad","paths"]};
+        const fields = Object.fromEntries(inputs[mode].map(k=>[k==="paths"?"include":k,$(k).value]));
         result.innerHTML = '<p class="waiting loading">Preparing isolated runs…</p>';
         result.scrollIntoView({block:"nearest"});
         try {
@@ -1152,6 +1174,13 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
           const lines = data.candidates?.map(r=>`Patch ${r.label} · ${r.verdict} · ${r.fixed?.length ?? 0} fixed`) ||
             data.flags || [];
           if(data.proposed?.fixed) lines.push(data.proposed.fixed.length+" failing checks now pass");
+          if(data.first_failure) lines.push("First failure · "+data.first_failure);
+          if(data.history) lines.push(...data.history.map(r=>r.commit.slice(0,10)+" · "+(r.status||"inconclusive")));
+          if(data.mutations) lines.push(...data.mutations.map(r=>"Line "+r.line+" · "+r.original+" → "+r.replacement+" · "+r.status));
+          if(data.mutations && !data.mutations.length) lines.push("Check that the original suite passes and comparisons exist.");
+          if(data.feature==="ghost") lines.push(...data.runs.map(r=>r.width+" × "+r.height+" · "+r.verdict+(r.failed_step?" at step "+r.failed_step:"")+" · "+r.page_errors+" page errors"));
+          if(data.checksum) lines.push("Passport · "+data.checksum.slice(0,12));
+          if(mode==="passport") $("record").value=lastLab;
           if(data.reason) lines.push(data.reason);
           const small = data.counterexample?.smallest;
           result.innerHTML = `<section class="card pad stack"><h2>${esc(title)}</h2>
@@ -1411,7 +1440,8 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
         const a = b.dataset.a;
         try {
           if (a === "lab") return p ? laboratory() : toast("Select a project first.");
-          if (["arena","counterexample","judge"].includes(a)) {
+          if(a.startsWith("jump-")) return modal.querySelectorAll(".lab > section")[Number(a.slice(5))].scrollIntoView();
+          if (["arena","counterexample","judge","timeline","mutation","passport","replay-passport","ghost"].includes(a)) {
             posting = true;
             return await experiment(a);
           }

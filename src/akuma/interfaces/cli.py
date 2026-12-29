@@ -327,6 +327,13 @@ def studio(
     port: int = typer.Option(8765, min=1024, max=65535),
     model: str = "qwen2.5-coder:1.5b",
     open_browser: bool = True,
+    history_repo: Path | None = None,
+    app_port: int | None = typer.Option(
+        None,
+        min=1024,
+        max=65535,
+        help="Allow Ghost to read your trusted loopback test app.",
+    ),
 ):
     """Open the local GitHub studio. Remote snapshots always run in Docker."""
     import secrets
@@ -336,7 +343,9 @@ def studio(
     from akuma.interfaces.studio import Studio
 
     token = secrets.token_urlsafe(32)
-    server = create_app(Studio(model), token, port, studio=True)
+    if app_port == port:
+        raise typer.BadParameter("Choose a different app port.")
+    server = create_app(Studio(model, history_repo, app_port), token, port, studio=True)
     link = f"http://127.0.0.1:{port}/#{token}"
 
     class BrowserServer(uvicorn.Server):

@@ -140,6 +140,20 @@ def test_studio_lab(laboratory, tmp_path):
         assert c.post("/lab", json={**job, "right": "bad"}).status_code == 409
         assert not studio.busy
         assert c.post("/lab", json=job).json()["winners"] == ["A"]
+        doc = c.post("/lab", json={**job, "mode": "passport"}).json()
+        assert doc["verdict"] == "PASS"
+        replay = c.post(
+            "/lab",
+            json=dict(project="mine", mode="replay-passport", record=json.dumps(doc)),
+        )
+        assert replay.json()["witness"]["input"] == 3
+        assert (
+            c.post(
+                "/lab", json={**job, "mode": "mutation", "source": "value.py"}
+            ).json()["score"]
+            == 1
+        )
+        assert c.post("/lab", json={**job, "mode": "timeline"}).status_code == 409
         assert c.post("/action", json=job).status_code == 413
         assert c.post("/lab", json={**job, "rule": "x" * 300001}).status_code == 413
 

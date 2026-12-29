@@ -56,3 +56,17 @@ Separately, Judge ran 16 original tests and 17 proposed tests on Boltons. The ne
     python -m pip install ".[browser]"
     python -m playwright install chromium
     akuma ghost examples/lab/checkout.html examples/lab/journey.json --trusted-local
+
+## All seven tools in Studio
+
+Open Lab and choose a tool from the shortcuts. Test the Tests reads the selected project with optional Patch A and the rule above. Clear the patch to measure the original suite. Bug Passport uses Patch A and the rule, then populates the replay field. Save the JSON before closing. Studio requests are limited to 300 KB. Use the CLI for larger passports.
+
+For history and live browser journeys, grant access to a trusted checkout and a development app when starting Studio. Both flags are optional.
+
+    python -m pip install ".[browser]"
+    python -m playwright install chromium
+    akuma studio --history-repo ./my-project --app-port 3000
+
+Time Machine reads the named checkout independently of the selected GitHub snapshot. Fill in the revision pair, pytest node and all necessary Python paths. Ghost User defaults to a bundled checkout. With an app port, it loads the root of that IPv4 loopback server in two clean Chromium contexts. Only use a disposable app you own. The bridge accepts up to 80 same-origin GET requests per viewport, each up to 2 MB. Redirects, credentials, WebSockets and writes are unsupported. Keep sensitive data out of journey fields. The browser runs locally outside Docker.
+
+Run scripts/check_studio.py with Playwright installed in the project environment and PLAYWRIGHT_BROWSERS_PATH=0 during Chromium installation. Run scripts/check_dynamic.py to check a disposable local app with external JavaScript and a JSON-free pricing endpoint.

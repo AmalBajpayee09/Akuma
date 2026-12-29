@@ -1,5 +1,6 @@
 """Single-operator, loopback Studio. Repository code always uses Docker."""
 
+import json
 import subprocess
 import tempfile
 from pathlib import Path
@@ -162,7 +163,9 @@ class Project:
 
 
 class Studio:
-    def __init__(self, model="qwen2.5-coder:1.5b"):
+    def __init__(self, model="qwen2.5-coder:1.5b", history_repo=None, app_port=None):
+        self.history_repo = history_repo.resolve(strict=True) if history_repo else None
+        self.app_port = app_port
         self.model = model
         self.temp = tempfile.TemporaryDirectory()
         self.folder = Path(self.temp.name)
@@ -291,7 +294,22 @@ class Approval(BaseModel):
 class Experiment(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     project: str
-    mode: Literal["arena", "counterexample", "judge"]
+    mode: Literal[
+        "arena",
+        "counterexample",
+        "judge",
+        "timeline",
+        "mutation",
+        "passport",
+        "replay-passport",
+        "ghost",
+    ]
+    source: str = ""
+    good: str = ""
+    bad: str = ""
+    test: str = ""
+    record: str = ""
+    journey: str = ""
     rule: str = ""
     left: str = ""
     right: str = ""
@@ -313,6 +331,8 @@ def routes(app, studio):
         g = studio.gh
         p = studio.project
         return dict(
+            history_repo=studio.history_repo.name if studio.history_repo else None,
+            app_port=studio.app_port,
             login=g.login,
             code=g.code,
             connecting=g.connecting,
@@ -325,7 +345,7 @@ def routes(app, studio):
 
     @app.post("/lab")
     def lab(job: Experiment):
-        from akuma.lab import engine, judge
+        from akuma.lab import engine, judge, tools
         from akuma.lab.patch import apply
 
         with studio.lock:
@@ -334,15 +354,50 @@ def routes(app, studio):
             project = studio.current(job.project)
             studio.busy = dict(action=job.mode, id=uuid4().hex)
         try:
+            if job.mode == "timeline":
+                if not studio.history_repo:
+                    raise Problem(
+                        "Start Studio with --history-repo pointing to your trusted Git checkout."
+                    )
+                return tools.timeline(
+                    studio.history_repo,
+                    job.good.strip(),
+                    job.bad.strip(),
+                    job.test.strip(),
+                    job.include.split(),
+                )
+            if job.mode == "ghost":
+                from akuma.lab.ghost import ghost
+
+                with tempfile.TemporaryDirectory() as folder:
+                    spec = Path(folder) / "journey.json"
+                    spec.write_text(job.journey, encoding="utf8")
+                    sample = Path(folder) / "checkout.html"
+                    sample.write_bytes(
+                        b'<!doctype html><html lang="en"><meta charset="utf-8"><title>Shipping check</title>\n<label>Total <input type="number" id="total"></label>\n<button id="quote">Check shipping</button><output id="result"></output>\n<script>\ndocument.querySelector(\'#quote\').onclick = () => {\n  document.querySelector(\'#result\').textContent =\n    Number(document.querySelector(\'#total\').value) >= 500 ? \'Free shipping\' : \'Standard shipping\';\n};\n</script></html>\n'
+                    )
+                    return ghost(sample, spec, True, port=studio.app_port)
             if job.mode == "judge":
                 a, b, source = judge.remote(
                     job.url, job.include.split(), allow_token=False
                 )
                 return dict(judge.judge(a, b), source=source)
             base = engine.read(project.workspace.root)
+            if job.mode == "replay-passport":
+                return tools.replay(base, json.loads(job.record))
             rule = (
                 engine.Rule.model_validate_json(job.rule) if job.rule.strip() else None
             )
+            patch = (job.left.rstrip("\n") + "\n").encode()
+            if job.mode == "mutation":
+                return tools.mutate(
+                    apply(base, patch) if job.left.strip() else base,
+                    job.source.strip(),
+                    5,
+                    rule,
+                )
+            if job.mode == "passport" and rule:
+                return tools.seal(base, rule, patch)
             if job.mode == "arena":
                 return engine.arena(
                     base,
@@ -357,11 +412,25 @@ def routes(app, studio):
             return engine.counterexample(base, rule)
         except Problem:
             raise
-        except ValueError as exc:
+        except (TypeError, KeyError, ValueError, AttributeError) as exc:
+            if job.mode == "timeline":
+                raise Problem(
+                    "Check full hashes, first-parent distance and Python paths."
+                ) from exc
+            if job.mode == "ghost":
+                raise Problem(
+                    "Check journey JSON and end with a visible text expectation."
+                ) from exc
+            if job.mode == "replay-passport":
+                raise Problem("Check passport JSON, source and image match.") from exc
             raise Problem(
                 "Check the rule, patch context, PR URL and selected Python paths."
             ) from exc
         except Exception as exc:
+            if job.mode == "ghost":
+                raise Problem(
+                    "Check Playwright, Chromium and the configured local app."
+                ) from exc
             raise Problem(
                 "Check Docker, the runner image and GitHub availability."
             ) from exc
