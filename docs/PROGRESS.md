@@ -372,3 +372,21 @@ The first full Node run in 52529140347 reported 3,883 passing, 110 pending
 and 2 failing. Match the pinned build's UTF-8 resource handling and supply a
 disconnected adapter in the public benchmark. Playwright rejected the
 Ubuntu 26 host during setup, so pin its job to Ubuntu 24.04.
+
+### Verification checkpoint · 29 December 2026 IST
+
+Local suite at 8bceb75 passed 103 tests. On GitHub all five triggered workflows
+passed for this revision. Only VS Code was retried in the upstream workflow.
+The Kubernetes attempt belongs to a separate run.
+
+| Check | Observed result |
+| --- | --- |
+| [Push check](https://github.com/AmalBajpayee09/Akuma/actions/runs/52530348862) | Automatic workflow verified the sample in Docker. |
+| [Offline dependencies](https://github.com/AmalBajpayee09/Akuma/actions/runs/52529140487) | Python wheels, npm workspace, Maven and Gradle each passed and detected a deliberate failure. No private registry was used. |
+| [Chromium](https://github.com/AmalBajpayee09/Akuma/actions/runs/52530348897/job/162521882740) | Authenticated local form writes blocked by default and successful when explicitly allowed. Studio sample replay passed. |
+| [Multi-file changes](https://github.com/AmalBajpayee09/Akuma/actions/runs/52530348897/job/162521882068) | Three Python files and two upstream VS Code modules repaired in separate seeded cases. Individual edits failed. Both joint patches passed. |
+| [VS Code Node suite](https://github.com/AmalBajpayee09/Akuma/actions/runs/52530348885) | 7,795 Git blobs verified at fabdb6a. 4,137 TypeScript files transpiled. 3,885 tests passed, 110 pending and no failures. Excludes Electron, extensions and other upstream integration jobs. |
+| [Runtime checks](https://github.com/AmalBajpayee09/Akuma/actions/runs/52530348838) | Windows, distribution, Docker isolation and local Ollama checks passed. |
+| [Kubernetes Go workspace](https://github.com/AmalBajpayee09/Akuma/actions/runs/52529140347/job/162517777186) | FAIL at 70d3cc9. Verified 26,242 Git blobs including 2,529 test paths. The root and staging command finished in 1,436 seconds without an outer timeout. It reported 1,109 passing package lines and 130 FAIL markers including the final summary. |
+
+The Kubernetes retry no longer reported storage exhaustion. Output indicated missing files, timed-out operations and refused connections. These aggregate markers cannot identify a root cause for each package. No live cluster was provided. The next checkpoint is to collect per-package evidence and separate service-dependent checks from hermetic failures. Keep the failure visible. No release tag or external changes were made to the upstream repositories.
