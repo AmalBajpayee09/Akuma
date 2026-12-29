@@ -151,9 +151,43 @@ def exercise(root):
     return {"pairs": rows, "all": result}
 
 
+def coordinated():
+    files = {
+        "subtotal.py": b"def net(amount,discount): return amount + discount\n",
+        "delivery.py": b"def free(net): return net > 500\n",
+        "checkout.py": b"""from delivery import free
+from subtotal import net
+
+def total(amount,discount):
+    value=net(amount,discount)
+    fee=0 if free(value) else 40
+    return value - fee
+""",
+        "test_checkout.py": b"""from checkout import total
+def test_discount(): assert total(700,100)==600
+def test_exact(): assert total(600,100)==500
+def test_below(): assert total(500,1)==539
+def test_no_discount(): assert total(701,0)==701
+""",
+    }
+    proposal = poly.repair(files, "python")
+    print(
+        "joint repair",
+        proposal["verdict"],
+        proposal.get("changed"),
+        proposal["attempts"],
+        flush=True,
+    )
+    assert proposal["verdict"] == "PASS" and len(proposal["changed"]) == 3
+    assert proposal["after"]["passed"] == 4
+    return proposal
+
+
 if __name__ == "__main__":
+    joint = coordinated()
     with TemporaryDirectory() as tmp:
         report = exercise(Path(tmp))
+        report["joint"] = joint
     with TemporaryDirectory() as tmp:
         report["sync"] = upstream(Path(tmp))
     Path("cross-results.json").write_text(json.dumps(report, indent=2))

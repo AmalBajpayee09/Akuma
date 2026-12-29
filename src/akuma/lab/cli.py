@@ -213,11 +213,15 @@ def repair_module(
     repo: Path,
     language: str = typer.Option(...),
     source: str | None = None,
+    model: str | None = None,
     limit: int = typer.Option(8, min=1, max=20),
     out: Path | None = None,
 ):
     """Search comparison and arithmetic fixes. Return a diff without changing the checkout."""
-    emit(lambda: poly.repair(poly.read(repo, language), language, limit, source), out)
+    emit(
+        lambda: poly.repair(poly.read(repo, language), language, limit, source, model),
+        out,
+    )
 
 
 def monorepo(repo: Path, out: Path | None = None):
@@ -242,7 +246,11 @@ def workspace(
 
 
 def register(app):
+    from akuma.lab.automation import install_checks, watch
+
     for func in (
+        install_checks,
+        watch,
         ghost_app,
         repair_module,
         workspace,

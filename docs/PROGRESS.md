@@ -335,3 +335,12 @@ enabled both writes succeeded. Bearer and cookie read checks still passed
 without sending requests to the second origin. The VS Code checkout in
 52526803768 differed from stored Git blobs. Restore exact pinned bytes
 before comparing again and expose limited diagnostics on these public runs.
+
+### Automatic checks and coordinated repair · 29 December 2026 IST
+
+Added opt-in branch polling in Studio, a debounced source watcher, a
+read-only push/PR template and an AKUMA workflow smoke project. Added
+bounded coordinated repair proposals and optional local Ollama snippets
+with test/config protections. The Docker benchmark now includes a three-file
+checkout fault. Studio Chromium smoke passed. No external repository
+settings, PR comments or source checkouts were changed.

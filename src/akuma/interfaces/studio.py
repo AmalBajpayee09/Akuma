@@ -204,7 +204,20 @@ class Studio:
             raise Problem("Project changed. Refresh Studio.")
         return self.project
 
-    def start(self, action, project, rid=None):
+    def check_head(self, key):
+        with self.lock:
+            p = self.current(key)
+            if self.busy or p.demo:
+                raise Problem("Choose an idle GitHub snapshot.")
+        try:
+            sha, _ = self.gh.head(p.repo["name"], p.repo["branch"])
+        except Exception as exc:
+            raise Problem("Could not refresh the connected branch.") from exc
+        if sha == p.sha:
+            return {"changed": False}
+        return {"changed": True, "run": self.start("analyze", key, refresh=True)}
+
+    def start(self, action, project, rid=None, *, refresh=False):
         with self.lock:
             if self.busy:
                 raise Problem("A job is already running.")
@@ -226,6 +239,7 @@ class Studio:
             self.busy = dict(action=action, id=rid if action == "replay" else ident.hex)
 
             def worker():
+                nonlocal p
                 pending = None
                 try:
                     if action == "select":
@@ -241,6 +255,11 @@ class Studio:
                     elif action == "replay":
                         p.replay(rid)
                     else:
+                        if refresh:
+                            folder = self.folder / ident.hex
+                            folder.mkdir()
+                            p = Project(folder, p.repo, self.gh)
+                            self.project = p
                         w = p.workspace
                         pending = Run(
                             run_id=ident.hex,
@@ -320,6 +339,7 @@ class Experiment(BaseModel):
         "ghost",
     ]
     language: Literal["python", "javascript", "typescript", "go", "java"] = "python"
+    local_model: bool = False
     source: str = ""
     good: str = ""
     bad: str = ""
@@ -385,6 +405,7 @@ def routes(app, studio):
                     poly.read(studio.module_root, job.language),
                     job.language,
                     source=job.source.strip() or None,
+                    model=studio.model if job.local_model else None,
                 )
             if job.mode == "timeline":
                 if not studio.history_repo:
@@ -488,6 +509,10 @@ def routes(app, studio):
         finally:
             with studio.lock:
                 studio.busy = None
+
+    @app.post("/watch/{key}")
+    def watch_head(key: str):
+        return studio.check_head(key)
 
     @app.post("/connect")
     def connect():

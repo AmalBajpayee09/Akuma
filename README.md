@@ -6,6 +6,10 @@
 
 ![Akuma Studio showing the interactive shipping demo](docs/studio.webp)
 
+## Automatic checks
+
+[Watch local edits or enable push and pull request checks](docs/AUTOMATION.md). Use **Watch pushes** in Studio for the selected GitHub branch. See [dependency-aware workspaces](docs/WORKSPACE.md) for offline builds with prepared images.
+
 ## Local code review
 
 [Run the five-language lab](docs/LAB.md#automatic-repair-pr-review-and-repository-wide-runs) with the Docker images built locally. Select a checkout in Studio or use the commands below. Replace the sample paths with your checkout.

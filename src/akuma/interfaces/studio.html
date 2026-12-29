@@ -967,8 +967,20 @@
           minute: "2-digit",
         });
       const file = (r) => r.run_id.slice(0, 8);
+      let watching="",checking=false;
+      const watchedKey=()=>p&&!p.demo?p.name+"@"+p.branch:"";
+      async function pollBranch(){
+        if(!watching || watching!==watchedKey() || state.busy || checking || modal.open)return;
+        checking=true;
+        try{
+          const status=await api("/watch/"+p.id,{});
+          if(status.changed){toast("New commit · running tests");await refresh(true);}
+        }catch(e){toast(e.message);}
+        finally{checking=false;}
+      }
+      setInterval(pollBranch,45000);
       const runButtons = () =>
-        `<div class="actions">${btn("analyze", "Run tests", "play", "", !!state.busy)}${btn("repair", p?.demo ? "Run sample fix" : "Find & fix", "repair", "primary", !!state.busy || !p?.repair)}</div>`;
+        `<div class="actions">${watchedKey()?btn("watch-branch",watching===watchedKey()?"Stop watching":"Watch pushes"):""}${btn("analyze", "Run tests", "play", "", !!state.busy)}${btn("repair", p?.demo ? "Run sample fix" : "Find & fix", "repair", "primary", !!state.busy || !p?.repair)}</div>`;
       const intro =
         () => `<section class="hero">${$("art").innerHTML}<div class="copy"><div class="mini">Interactive sample</div><h1>Break it. Fix it.<br>Prove it.</h1><p>Free shipping fails at exactly ₹500. Watch Akuma reproduce the bug, test a patch and replay the result.</p>${runButtons()}</div></section>
 <div class="grid"><div class="card"><div class="row pad"><span class="badge">${icon("book")}</span><div><h3>pricing.py</h3><small>Shipping rule · Python</small></div><span class="push pill">Read only</span></div><pre><span><small>1    </small><b class="kw">def</b> ships_free(total):</span><span><small>2    </small>    <span style="display:inline;padding:0;color:#b8cda6">"""Shipping is free from 500 inclusive."""</span></span><span class="minus"><small>3    </small>    <b class="kw">return</b> total &gt; <b class="num">500</b></span></pre><div class="pad"><b>Try it without a GitHub account</b><p>This sample runs real tests against bundled code with a reviewed patch. Your files stay untouched.</p></div></div>
@@ -1165,7 +1177,8 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
           <p>${state.module_root?"Scoped checkout · "+esc(state.module_root):"Start Studio with --module-root PATH to select your checkout."}</p>
           <label>Repair language <select id="repairLanguage"><option>python</option><option>javascript</option><option>typescript</option><option>go</option><option>java</option></select></label>
           ${field("repairSource","Optional module-relative file",1,"","src/cart.ts")}
-          <p>Try up to eight edits against failing tests. Review the resulting diff before applying it.</p>
+          <label><input id="localModel" type="checkbox"> Ask local Ollama for a coordinated patch</label>
+          <p>Try up to eight candidates across up to four files. Review the resulting diff before applying it.</p>
           ${btn("repair-module","Find a patch","play","",!state.module_root)}
           <p>Discover and test all supported modules in this checkout.</p>
           ${btn("monorepo","Test monorepo","play","",!state.module_root)}</section>
@@ -1175,6 +1188,7 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
         const result = $("labResult");
         const inputs={"repair-module":["repairLanguage","repairSource"],monorepo:[],judge:["url","include","language"],arena:["left","right","rule"],counterexample:["rule"],mutation:["rule","left","source"],passport:["rule","left"],"replay-passport":["record"],ghost:["journey"],timeline:["test","good","bad","paths"]};
         const fields = Object.fromEntries(inputs[mode].map(k=>[k==="paths"?"include":k==="repairLanguage"?"language":k==="repairSource"?"source":k,$(k).value]));
+        if(mode==="repair-module") fields.local_model=$("localModel").checked;
         result.innerHTML = '<p class="waiting loading">Preparing isolated runs…</p>';
         result.scrollIntoView({block:"nearest"});
         try {
@@ -1265,6 +1279,7 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
           }
           state = s;
           p = s.project;
+          if(watching!==watchedKey())watching="";
           if (s.busy && ["analyze", "repair"].includes(s.busy.action))
             rid = s.busy.id;
           if (!rid && s.runs.length) rid = s.runs[0].run_id;
@@ -1451,6 +1466,12 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
         if (!b || posting) return;
         const a = b.dataset.a;
         try {
+          if(a==="watch-branch"){
+            watching=watching===watchedKey()?"":watchedKey();
+            render();
+            toast(watching?"Checking this branch every 45 seconds while Studio is open":"Branch checks stopped");
+            return await pollBranch();
+          }
           if (a === "lab") return p ? laboratory() : toast("Select a project first.");
           if(a.startsWith("jump-")) return modal.querySelectorAll(".lab > section")[Number(a.slice(5))].scrollIntoView();
           if (["arena","counterexample","judge","timeline","mutation","passport","replay-passport","ghost","monorepo","repair-module"].includes(a)) {

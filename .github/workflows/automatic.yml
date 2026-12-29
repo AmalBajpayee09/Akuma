@@ -1,0 +1,50 @@
+name: AKUMA review
+on:
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: akuma-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: AmalBajpayee09/Akuma
+          ref: c48d1e52fb922a797d23257a4501d26715b7bec2
+          path: tool
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare the pinned runner
+        run: |
+          python -m pip install ./tool
+          docker build -t akuma-runner:local tool/containers
+          docker build -f tool/containers/languages.Dockerfile -t akuma-languages:local tool/containers
+      - uses: actions/checkout@v4
+        with:
+          path: subject
+          persist-credentials: false
+      - name: Run all detected test modules in offline containers
+        run: akuma monorepo subject/examples/watch --out results.json > /dev/null
+      - name: Report module totals
+        if: always()
+        shell: python
+        run: |
+          import json, os, pathlib
+          report = pathlib.Path("results.json")
+          if report.exists():
+              data = json.loads(report.read_text())
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                  print("## AKUMA ·",data["verdict"],file=summary)
+                  print("Modules checked",len(data["modules"]),file=summary)
+                  print("Unsupported paths",data["unsupported_count"],file=summary)
+                  for n,row in enumerate(data["modules"],1):
+                      print("-",n,row["language"],row["verdict"],"· tests passed",row.get("passed",0),file=summary)

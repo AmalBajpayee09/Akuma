@@ -147,3 +147,9 @@ Use disposable test data. Each journey runs on two viewports, so a successful ac
     akuma studio --app-port 3000 --ghost-auth cookie --allow-action "PATCH /settings"
 
 By default the bridge only reads. Repeat --allow-action for additional exact POST, PUT, PATCH or DELETE endpoints. Query strings, wildcard routes, redirects and uploads are blocked. Up to ten approved JSON, text or URL-encoded writes per viewport are supported. The journey must perform a successful write when permissions are supplied. Use click, check, select, press, fill and a final expect. The report records route, method and outcome without request bodies or headers.
+
+## Multi-file proposals
+
+Run akuma repair-module ./module --language python --limit 12 to try single edits and combinations across up to four production files. Restricting --source to one path disables multi-file search. The deterministic engine changes one comparison or arithmetic operator per selected file. Both versions use the same test names and isolated runtime. Passing tests are evidence for review, not a proof of general correctness.
+
+For changes beyond operators, add --model qwen2.5-coder:1.5b or enable the local model checkbox in Studio. Install the chosen model in Ollama first. The optional provider receives a bounded source and test sample on loopback. It may propose up to eight exact snippet substitutions in at most four files. Ambiguous snippets, unknown paths and changes to protected files are rejected. The same verification gates apply. If the model cannot produce a valid proposal, deterministic search remains available. No patch is written to the source tree.

@@ -145,7 +145,7 @@ def candidates(files, source):
             yield name, new
 
 
-def repair(files, language, limit=8, source=None):
+def repair(files, language, limit=8, source=None, model=None):
     if (
         language not in LANGS
         or not 1 <= limit <= 20
@@ -165,25 +165,62 @@ def repair(files, language, limit=8, source=None):
     if before["verdict"] != "FAIL" or before.get("skipped") or not before.get("suite"):
         result["reason"] = "need a stable failing test suite"
         return result
-    for name, new in candidates(files, source):
-        after = run({**files, name: new.encode()}, language, image)
-        result["attempts"].append({"file": name, "verdict": after["verdict"]})
+    import hashlib
+    import json
+    from http.client import HTTPException
+    from itertools import chain
+
+    from akuma.lab.multi import plans, suggest
+
+    sequence = plans(files, source, limit)
+    if model:
+        try:
+            initial = suggest(files, source, model, before)
+            sequence = chain([initial], sequence)
+            result["model_proposal"] = "received"
+        except (ValueError, KeyError, TypeError, OSError, HTTPException):
+            result["model_proposal"] = "unavailable or rejected"
+    tried = set()
+    for edits in sequence:
+        key = hashlib.sha256(json.dumps(edits, sort_keys=True).encode()).digest()
+        if key in tried:
+            continue
+        tried.add(key)
+        after = run(
+            {**files, **{name: text.encode() for name, text in edits.items()}},
+            language,
+            image,
+        )
+        result["attempts"].append(
+            {
+                "files": sorted(edits),
+                "verdict": after["verdict"],
+                "failed": after.get("failed"),
+            }
+        )
         if (
             after["verdict"] == "PASS"
             and before["suite"] == after.get("suite")
             and after["passed"] == before["passed"] + before["failed"]
         ):
-            diff = "".join(
-                difflib.unified_diff(
+            parts = []
+            for name, new in sorted(edits.items()):
+                for line in difflib.unified_diff(
                     files[name].decode().splitlines(True),
                     new.splitlines(True),
                     "a/" + name,
                     "b/" + name,
-                )
+                ):
+                    parts.append(
+                        line
+                        if line.endswith("\n")
+                        else line + "\n\\ No newline at end of file\n"
+                    )
+            result.update(
+                verdict="PASS", patch="".join(parts), after=after, changed=sorted(edits)
             )
-            result.update(verdict="PASS", patch=diff, after=after)
             return result
-        if len(result["attempts"]) >= limit:
+        if len(tried) >= limit:
             break
     result.update(verdict="FAIL", reason="no verified candidate within budget")
     return result
