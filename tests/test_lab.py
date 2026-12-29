@@ -680,3 +680,99 @@ def test_no_joint_repair_after_bad_control(monkeypatch, bad):
     assert (
         len(calls) == 3 and report["verdict"] == "REPRODUCED" and "patch" not in report
     )
+
+
+def test_issue_ai_context(laboratory, monkeypatch):
+    from akuma.lab import context, issues
+
+    files = {
+        "booking.py": b"from start import lower\nfrom end import upper\ndef book(n): return lower(n) and upper(n)\n",
+        "start.py": b"def lower(n): return n > 1\ndef unrelated(): return 'private'\n",
+        "end.py": b"def upper(n): return n < 5\n",
+        "other.py": b"def hidden(n): return 0\n",
+        "test_book.py": b"from booking import book\ndef test_limits(): assert not book(0) and not book(6)\n",
+    }
+
+    def complete(self, request, timeout, schema):
+        assert self.local and self.model == "fixture"
+        prompt = request["messages"][1]["content"]
+        assert (
+            "private" not in prompt
+            and "hidden" not in prompt
+            and "test_limits" not in prompt
+        )
+        data = json.loads(prompt)
+        assert (
+            data["examples"] == [[[1], True], [[5], True]] and len(data["failed"]) == 2
+        )
+        assert not data["functions"][0]["editable"]
+        return schema.model_validate(
+            {
+                "edits": [
+                    {"function": "start.lower", "expression": "n >= 1"},
+                    {"function": "end.upper", "expression": "n <= 5"},
+                ]
+            }
+        )
+
+    monkeypatch.setattr(context.Chat, "complete", complete)
+    result = issues.describe(
+        files,
+        "book should return true for 1.\nbook should return true for 5.",
+        model="fixture",
+    )
+    assert result["verdict"] == "PASS" and result["attempts"] == [
+        "FAIL",
+        "FAIL",
+        "PASS",
+    ]
+    assert result["inference"]["functions"] == [
+        "booking.book",
+        "start.lower",
+        "end.upper",
+    ]
+    assert files["start.py"].startswith(b"def lower(n): return n > 1")
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "print(x)",
+        "x.name",
+        "[x]",
+        "x ** 3",
+        "True",
+        "unknown + 2",
+        "x > 3",
+        "x + 123456789",
+        "x; pass",
+    ],
+)
+def test_model_edit_limits(expression):
+    from akuma.lab import context
+
+    _, scope = context.collect(BASE, RULE, {"cases": {}})
+    with pytest.raises((ValueError, SyntaxError)):
+        context.patch(
+            BASE, scope, context.Edit(function="value.eligible", expression=expression)
+        )
+
+
+def test_issue_model_unavailable(laboratory, monkeypatch):
+    from akuma.lab import context, issues
+
+    def down(*args, **kwargs):
+        raise ConnectionRefusedError
+
+    monkeypatch.setattr(context.Chat, "complete", down)
+    report = issues.describe(
+        BASE, "eligible should return true for 3.", model="fixture"
+    )
+    assert report["inference"]["status"] == "UNAVAILABLE_OR_INVALID"
+    assert (
+        report["verdict"] == "REPRODUCED"
+        and "patch" not in report
+        and not report["attempts"]
+    )
+    with pytest.raises(issues.Problem):
+        issues.reproduce(BASE, RULE, {}, model="fixture", candidate=FIX.decode())

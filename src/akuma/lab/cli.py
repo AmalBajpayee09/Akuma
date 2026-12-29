@@ -81,6 +81,9 @@ def describe(
     report: str,
     include: list[str] = typer.Option(None),
     reproduce_only: bool = False,
+    model: str | None = typer.Option(
+        None, help="Use this local Ollama model for issue repairs."
+    ),
     out: Path | None = None,
 ):
     """Test an English expectation against a local Python snapshot in Docker."""
@@ -88,7 +91,10 @@ def describe(
 
     emit(
         lambda: issues.describe(
-            engine.read(base, include or ()), report, repair=not reproduce_only
+            engine.read(base, include or ()),
+            report,
+            repair=not reproduce_only,
+            model=model,
         ),
         out,
     )
@@ -99,6 +105,9 @@ def issue(
     revision: str = "",
     include: list[str] = typer.Option(None),
     reproduce_only: bool = False,
+    model: str | None = typer.Option(
+        None, help="Use this local Ollama model for issue repairs."
+    ),
     candidate: Path | None = None,
     out: Path | None = None,
 ):
@@ -122,6 +131,7 @@ def issue(
             repair=not reproduce_only,
             allow_token=True,
             candidate=patch,
+            model=model,
         )
 
     emit(run, out)

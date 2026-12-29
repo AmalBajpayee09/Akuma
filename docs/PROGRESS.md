@@ -670,3 +670,14 @@ Confirmed c962d5b on origin after 166 local tests passed. Added the bundled
 booking example and a per-attempt view with possible call paths and failing
 checks. Local Chromium smoke passed. The hosted browser test checks both
 single-edit failures, the combined result and the downloaded JSON evidence.
+
+### Local model context for issue repairs · 30 December 2026 IST
+
+Verified 2ed3b17 against origin. Added opt-in Ollama proposals for issue
+and describe commands. The request includes bounded, reachable function
+bodies, examples and failing IDs. Only checked expression edits enter
+the existing Docker evaluation. A mocked two-helper repair passed after
+each single edit failed. The first fixture used an excluded filename,
+so it was renamed to exercise filtering on an indexed but unrelated file.
+All 21 focused tests passed. Added a separate live Qwen Docker test to
+runtime validation for a caller and an arithmetic helper.

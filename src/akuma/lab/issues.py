@@ -148,7 +148,11 @@ def proposals(files, path, fn):
         )
 
 
-def reproduce(files, rule, source, *, repair=True, candidate=None):
+def reproduce(files, rule, source, *, repair=True, candidate=None, model=None):
+    if model is not None and (not repair or candidate is not None):
+        raise Problem(
+            "Choose local inference, a supplied candidate or reproduction only."
+        )
     module, _ = rule.target.rsplit(".", 1)
     path = module.replace(".", "/") + ".py"
     if path not in files or poly.locked(path) or engine.PROBE in files:
@@ -183,14 +187,24 @@ def reproduce(files, rule, source, *, repair=True, candidate=None):
     if not (before["cases"].keys() - points.keys()):
         result["reason"] = "No independent repository tests ran. Withholding a fix."
         return result
-    plans = (
-        [(candidate, [])]
-        if candidate is not None
-        else [
-            (patch, [site])
-            for patch, site in links.choices(files, rule.target, proposals)
-        ]
-    )
+    if model is not None:
+        from akuma.lab import context
+
+        plans, result["inference"] = context.propose(files, rule, before, model)
+        if not plans:
+            result["reason"] = (
+                "No usable local proposal. Check context, model availability and expression limits."
+            )
+            return result
+    else:
+        plans = (
+            [(candidate, [])]
+            if candidate is not None
+            else [
+                (patch, [site])
+                for patch, site in links.choices(files, rule.target, proposals)
+            ]
+        )
     result["experiments"] = []
     singles = []
     while plans and len(result["attempts"]) < 4:
@@ -249,7 +263,14 @@ def describe(files, body, **options):
 
 
 def remote(
-    url, revision="", include=(), *, repair=True, allow_token=False, candidate=None
+    url,
+    revision="",
+    include=(),
+    *,
+    repair=True,
+    allow_token=False,
+    candidate=None,
+    model=None,
 ):
     match = ADDRESS.fullmatch(url)
     if (
@@ -302,4 +323,5 @@ def remote(
         },
         repair=repair,
         candidate=candidate,
+        model=model,
     )

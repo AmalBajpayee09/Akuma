@@ -16,14 +16,41 @@ if __name__ == "__main__":
     events = [e for e in r.events if e["stage"] == "PROPOSE"]
     print(
         json.dumps(
-            dict(
-                status=r.status,
-                reason=r.reason,
-                model=r.model,
-                events=events,
-                verdict=r.verdict,
-                exits=[e["exit_code"] for e in r.events if "exit_code" in e],
-            )
+            {
+                "status": r.status,
+                "reason": r.reason,
+                "model": r.model,
+                "events": events,
+                "verdict": r.verdict,
+                "exits": [e["exit_code"] for e in r.events if "exit_code" in e],
+            }
         )
     )
     assert r.verdict == "VERIFIED" and events[-1]["usage"]["eval_count"] > 0
+
+    from akuma.lab import issues
+
+    files = {
+        "checkout.py": b"from pricing import double_price\ndef total(price):\n    return double_price(price)\n",
+        "pricing.py": b"def double_price(price):\n    return price + 2\n",
+        "test_checkout.py": b"from checkout import total\ndef test_zero(): assert total(0)==0\ndef test_other(): assert total(17)==34\n",
+    }
+    evidence = issues.describe(
+        files,
+        "total should return 10 for 5.\ntotal should return 16 for 8.\ntotal should return 6 for 3.",
+        model="qwen2.5-coder:1.5b",
+    )
+    print(
+        "Repository context live inference",
+        evidence.get("inference"),
+        evidence["attempts"],
+        evidence.get("patch"),
+        flush=True,
+    )
+    assert evidence["inference"]["usage"]["eval_count"] > 0
+    assert evidence["inference"]["functions"] == [
+        "checkout.total",
+        "pricing.double_price",
+    ]
+    assert evidence["verdict"] == "PASS" and evidence["after"]["passed"] == 5
+    print("Local AI repair across caller and helper verified 5/5", flush=True)
