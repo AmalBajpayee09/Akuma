@@ -4,8 +4,9 @@ import ast
 import difflib
 import http.client
 import json
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from akuma.lab import links
 from akuma.providers.http import Chat
@@ -156,6 +157,30 @@ def patch(files, scope, edit):
     return diff, [{"path": path, "line": i + 1, "chain": chain}]
 
 
+def arithmetic_choices(value, args):
+    """For a single binary calculation, preserve operands and vary the operator."""
+    operators = (ast.Add, ast.Sub, ast.Mult, ast.FloorDiv, ast.Div, ast.Mod)
+    if not isinstance(value, ast.BinOp) or type(value.op) not in operators:
+        return []
+    if not isinstance(value.left, ast.Name) or value.left.id not in args:
+        return []
+    right = value.right
+    if not (
+        (isinstance(right, ast.Name) and right.id in args)
+        or (
+            isinstance(right, ast.Constant)
+            and type(right.value) is int
+            and 0 < right.value <= 10**6
+        )
+    ):
+        return []
+    return [
+        ast.unparse(ast.BinOp(left=value.left, op=op(), right=right))
+        for op in operators
+        if type(value.op) is not op
+    ]
+
+
 def propose(files, rule, before, model):
     info = {"model": model, "status": "NO_CONTEXT", "functions": []}
     if "cloud" in model.lower() or "/" in model:
@@ -174,6 +199,19 @@ def propose(files, rule, before, model):
             else "Edit only functions marked editable. Copy the exact dotted function identifier. "
             "Use the smallest fix, at most one edit per file."
         )
+        schema = Single if single else Answer
+        if single:
+            _, value, args, _ = scope[single]
+            choices = arithmetic_choices(value, args)
+            if choices:
+                schema = create_model(
+                    "OperatorChoice",
+                    __base__=Single,
+                    expression=(Literal[tuple(choices)], ...),
+                )
+                request["choices"] = choices
+                info["strategy"] = "operator_selection"
+                task = f"Choose the expression for {single} from choices that satisfies every example. Preserve both operands."
         answer = client.complete(
             {
                 "messages": [
@@ -190,7 +228,7 @@ def propose(files, rule, before, model):
                 ]
             },
             90,
-            schema=Single if single else Answer,
+            schema=schema,
         )
         info["usage"] = client.usage
         info["status"] = "REJECTED"

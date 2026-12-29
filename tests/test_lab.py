@@ -811,3 +811,26 @@ def test_single_model_scope(monkeypatch):
     answer = "call(x)"
     plans, info = context.propose(BASE, RULE, {"cases": {}}, "fixture")
     assert not plans and info["reason"] == "unsupported expression"
+
+
+def test_local_operator_selection(monkeypatch):
+    from akuma.lab import context
+
+    files = {"value.py": b"def eligible(x): return x + 3\n"}
+    rule = engine.Rule(target="value.eligible", kind="calls", calls=[([4], 12)])
+
+    def complete(self, request, timeout, schema):
+        choices = json.loads(request["messages"][1]["content"])["choices"]
+        assert schema.model_json_schema()["properties"]["expression"]["enum"] == choices
+        assert "x + 3" not in choices and len(choices) == 5
+        with pytest.raises(ValueError):
+            schema(expression="other(x)")
+        return schema(expression="x * 3")
+
+    monkeypatch.setattr(context.Chat, "complete", complete)
+    plans, info = context.propose(files, rule, {"cases": {}}, "fixture")
+    assert info["strategy"] == "operator_selection"
+    assert (
+        apply(files, plans[0][0].encode())["value.py"]
+        == b"def eligible(x): return x * 3\n"
+    )

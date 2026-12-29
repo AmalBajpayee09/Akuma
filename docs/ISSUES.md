@@ -137,3 +137,8 @@ with `--candidate` or `--reproduce-only`. If inference fails or the edit
 is invalid, the report retains the reproduction and explains why no patch
 was verified. See `inference` for the model name, selected functions,
 status and available usage counts. A proposal alone does not mean PASS.
+
+For a single supported binary calculation, the model chooses among
+alternative arithmetic operators on the same operands. The report marks
+this as `operator_selection`. A wrong choice fails verification. There
+is no automatic search through the remaining operators.

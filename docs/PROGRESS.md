@@ -694,3 +694,10 @@ The first hosted Qwen run returned a schema-valid but rejected proposal.
 No patch ran. For a single editable function the application now selects
 the target itself and requests only an expression. Added safe rejection
 diagnostics and a test for rejecting a call in that response.
+
+### Arithmetic proposal constraints · 30 December 2026 IST
+
+The live run for 4d7bb32 rejected an unsupported expression before execution.
+For one eligible binary calculation, Ollama now selects among alternative
+operators with unchanged operands. The schema and validation both restrict
+the output. All selected proposals still require repeated Docker trials.
