@@ -394,3 +394,7 @@ The Kubernetes retry no longer reported storage exhaustion. Output indicated mis
 ### GitHub App worker · 29 December 2026 IST
 
 Added signed deliveries and local polling, revision checks, inline review suggestions and separately enabled draft proposals. Eight focused tests passed with a temporary signing key and simulated GitHub API. The Docker rehearsal captures review and draft payloads locally. No production installation credentials or external PR writes were used.
+
+### Historical Click validation · 29 December 2026 IST
+
+111 tests passed at 05db044. Added a Python candidate for reads immediately before a new context binding. Compare a proposed repair with the original upstream implementation only after generating the candidate. Run forward and reverse comparisons using pinned Click revisions for PRs 2935, 3030 and 3079. The operator who designed the candidate inspected the upstream diff, so this is a regression benchmark, not a blind trial.

@@ -113,3 +113,18 @@ def test_flags_and_arithmetic():
         "cache.ts": 'let loaded = false; // false\nconst example = "return true";',
         "rotation.ts": "return (m + (i % m)) % m;",
     }
+
+
+def test_rebind_fresh_context():
+    from akuma.lab.multi import stale_bindings
+
+    old = (
+        b"with acquire() as fresh:\n    saved = previous.items\n    previous = fresh\n"
+    )
+    assert list(stale_bindings({"state.py": old, "test_state.py": old})) == [
+        {
+            "state.py": "with acquire() as fresh:\n    previous = fresh\n    saved = previous.items\n"
+        }
+    ]
+    assert not list(stale_bindings({"state.py": old.replace(b"items", b"items()")}))
+    assert not list(stale_bindings({"state.py": old}, "different.py"))
