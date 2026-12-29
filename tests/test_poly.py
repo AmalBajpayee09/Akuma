@@ -62,3 +62,52 @@ def test_monorepo_complete_and_partial(tmp_path, monkeypatch):
 def test_module_traversal():
     with pytest.raises(ValueError):
         check({"../out.js": b""}, "javascript", "sha256:" + "0" * 64)
+
+
+@pytest.mark.parametrize(
+    ("lang", "suffix"),
+    [
+        ("javascript", "js"),
+        ("typescript", "ts"),
+        ("go", "go"),
+        ("java", "java"),
+        ("python", "py"),
+    ],
+)
+def test_pr_snapshot_and_pin(monkeypatch, lang, suffix):
+    import io
+    import tarfile
+
+    from akuma.interfaces.github import GitHub, snapshot
+    from akuma.lab.judge import remote
+
+    sha = ("b" * 40, "a" * 40)
+    monkeypatch.setenv("GH_TOKEN", "unused")
+
+    def metadata(self, method, path):
+        assert method == "GET" and path == "/repos/example/test/pulls/7"
+        assert "authorization" not in self.client.headers
+        return {"base": {"sha": sha[0]}, "head": {"sha": sha[1]}, "changed_files": 1}
+
+    def download(self, repo, root, language):
+        assert repo["branch"] in sha and language == lang
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w:gz") as archive:
+            for name in ("file." + suffix, ".env", "other.txt"):
+                item = tarfile.TarInfo("repo-root/" + name)
+                item.size = 40
+                archive.addfile(item, io.BytesIO(repo["branch"].encode()))
+        snapshot(buf.getvalue(), root, language)
+        assert not (root / ".env").exists()
+        return repo["branch"], None, None
+
+    monkeypatch.setattr(GitHub, "api", metadata)
+    monkeypatch.setattr(GitHub, "download", download)
+    url = "https://github.com/example/test/pull/7"
+    before, after, source = remote(url, [], sha, language=lang, allow_token=False)
+    assert before == {"file." + suffix: sha[0].encode()} and after == {
+        "file." + suffix: sha[1].encode()
+    }
+    assert source["head_sha"] == sha[1]
+    with pytest.raises(ValueError):
+        remote(url, [], sha[::-1], language=lang, allow_token=False)

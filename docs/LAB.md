@@ -23,7 +23,7 @@ Each command prints JSON. Use a fresh filename for --out. Exit 0 means checks pa
 - **Counterexample** accepts a dotted module.function that takes one integer. Use at_least or at_most with a boundary for a boolean result, absolute or identity for an integer, or examples with ordered input and expected value pairs such as [[1024,"1K"]]. Generated sweeps cover boundary ± radius and 0, −1, 1. Only supplied examples are checked in examples mode. The smallest failure means lowest absolute value observed, with numeric order breaking ties. The report includes a pytest reproducer. Keep rules free of secrets.
 - **Universal PR Judge** accepts changes from any author or tool. It freezes the original suite on both versions and runs changed tests against both as well. It flags assertion edits, deleted tests, configuration changes and insufficient evidence. A timing delta includes runner startup. It does not establish a performance regression.
 
-The first release covers indexed Python and pytest configuration only. Each listed path must exist on both sides. Non-Python assets, ignored paths and uninstalled dependencies can affect results. Keep scope small and examine missing cases, changed files and flags before using the verdict. An unstable run is inconclusive. No checks write to upstream projects.
+Python comparisons cover indexed Python and pytest configuration. For other languages see the native module guide below. Each listed path must exist on both sides. Non-Python assets, ignored paths and uninstalled dependencies can affect results. Keep scope small and examine missing cases, changed files and flags before using the verdict. An unstable run is inconclusive. No checks write to upstream projects.
 
 ## Historical evidence
 
@@ -67,7 +67,7 @@ For history and live browser journeys, grant access to a trusted checkout and a 
     python -m playwright install chromium
     akuma studio --history-repo ./my-project --app-port 3000
 
-Time Machine reads the named checkout independently of the selected GitHub snapshot. Fill in the revision pair, pytest node and all necessary Python paths. Ghost User defaults to a bundled checkout. With an app port, it loads the root of that IPv4 loopback server in two clean Chromium contexts. Only use a disposable app you own. The bridge accepts up to 80 same-origin GET requests per viewport, each up to 2 MB. Redirects, credentials, WebSockets and writes are unsupported. Keep sensitive data out of journey fields. The browser runs locally outside Docker.
+Time Machine reads the named checkout independently of the selected GitHub snapshot. Fill in the revision pair, pytest node and all necessary Python paths. Ghost User defaults to a bundled checkout. With an app port, it loads the root of that IPv4 loopback server in two clean Chromium contexts. Only use a disposable app you own. The bridge accepts up to 80 same-origin GET requests per viewport, each up to 2 MB. Authentication is opt-in as described below. Redirects, WebSockets and writes are unsupported. Keep sensitive data out of journey fields. The browser runs locally outside Docker.
 
 Run scripts/check_studio.py with Playwright installed in the project environment and PLAYWRIGHT_BROWSERS_PATH=0 during Chromium installation. Run scripts/check_dynamic.py to check a disposable local app with external JavaScript and a JSON-free pricing endpoint.
 
@@ -90,7 +90,7 @@ Build the optional image once with Docker. It includes Node 24, Go 1.24, JDK 17 
     akuma verify-module ./go-package --language go
     akuma verify-module ./java-module --language java --out java-report.json
 
-Each module is copied into a fresh offline container twice. The report identifies the image and file snapshot, plus passing, failing and skipped counts. A pass requires matching counts and successful exits. Results do not compare individual case identities. A build failure or missing test discovery can produce an inconclusive result. Node may report a failing test file when its imports fail. Use a small source-only directory without credentials.
+Each module is copied into a fresh offline container twice. The report identifies the image and file snapshot, plus passing, failing and skipped counts. A pass requires matching counts and successful exits. When the reporter supplies a complete set of names, the runner compares their digest as well. A build failure or missing test discovery can produce an inconclusive result. Node may report a failing test file when its imports fail. Use a small source-only directory without credentials.
 
 | Language | Supported test layout |
 | --- | --- |
@@ -99,7 +99,7 @@ Each module is copied into a fresh offline container twice. The report identifie
 | Go | Standard-library-only packages, go test ./... with CGO disabled and no downloaded modules |
 | Java | javac and JUnit Platform classpath discovery, no Maven or Gradle dependency resolution |
 
-This CLI verification path is independent of the Python patch repair and PR Judge workflows. Source selection is limited to 2,000 files, 2 MB each and 20 MB total. The Go runner uses a separate executable tmpfs for compiled test binaries. Never run the benchmark with access to production systems.
+The native adapters also power module repair, PR Judge and monorepo runs. Source selection is limited to 2,000 files, 2 MB each and 20 MB total. The Go runner uses a separate executable tmpfs for compiled test binaries. Never run the benchmark with access to production systems.
 
 ## Large repository benchmark
 
@@ -136,3 +136,5 @@ Native review freezes conventional test files and package settings on the origin
 Monorepo discovers conventional pytest, Node .test and .spec, JUnit and Go test files and groups them by nearest package manifest. Each module runs separately with the same offline adapters. It continues after a failing module. Review all module rows and unsupported paths. Discovery is capped at 200,000 files and 64 suites. Hidden, vendor, generated output and dependency directories are excluded. Custom build pipelines, cross-package dependency installation, nonstandard naming and non-source fixture files can require additional setup. A pass covers discovered suites and does not guarantee parity with custom upstream CI.
 
 The cross-language workflow runs a mixed five-package workspace with controlled faults and the complete Go x/sync repository at fe3591bd8a96873abc98bb9d2d5c62f27efca3e9. TypeScript uses the VS Code numbers module with a controlled arithmetic error. The other four repair fixtures are small shipping tests. Forward and reversed snapshot comparisons exercise acceptance and blocking.
+
+[Docker benchmark evidence for commit 076b238](https://github.com/AmalBajpayee09/Akuma/actions/runs/52500059740) records five passing repairs, five blocked reversals, 10 checks across the mixed workspace, and 31 passing Go checks with no skips. This is a bounded benchmark using four small repair fixtures and one upstream TypeScript module. The whole-repository run covers Go x/sync. Kubernetes and VS Code benchmarks cover selected modules.

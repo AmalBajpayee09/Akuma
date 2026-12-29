@@ -306,3 +306,14 @@ discovery. Added Docker checks for fixes and regressions in five languages,
 a mixed workspace and all packages of Go x/sync. Results are recorded by
 the cross-language job. The tests use controlled defects and do not submit
 changes to any upstream project.
+
+### Cross-language evidence · 29 December 2026 IST
+
+At 076b238, Docker run 52500059740 found a tested patch in all five
+controlled cases. Paired comparisons accepted all five fixes and blocked
+their reversals. The mixed workspace passed 10 checks across five modules.
+The pinned Go x/sync tree contained 22 tracked files and 10 Go test files.
+All packages ran together with 31 passes, zero failures and zero skips.
+These results do not cover a full Kubernetes or VS Code build. Added
+five mocked archive/pinning tests and clarified the CLI and Studio docs.
+Local suite passed 84 tests with one Starlette deprecation warning.

@@ -6,6 +6,17 @@
 
 ![Akuma Studio showing the interactive shipping demo](docs/studio.webp)
 
+## Local code review
+
+[Run the five-language lab](docs/LAB.md#automatic-repair-pr-review-and-repository-wide-runs) with the Docker images built locally. Select a checkout in Studio or use the commands below. Replace the sample paths with your checkout.
+
+    akuma studio --module-root ./checkout
+    akuma monorepo ./checkout --out suites.json
+    akuma repair-module ./checkout/service --language go
+    akuma judge --language typescript --base ./before --head ./after
+
+The lab returns proposed diffs for review. The original Python repair flow and its approval steps are documented separately below. [Browser testing](docs/LAB.md#authenticated-browser-journeys) supports disposable bearer and cookie sessions.
+
 ## First run
 
 Install Python 3.11+ and Git. The sample needs no GitHub account, Docker or model.
