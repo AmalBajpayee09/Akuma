@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Diff Lens · AKUMA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101313;color:#eef2eb;font:16px/1.5 system-ui,sans-serif;color-scheme:dark}
+main{max-width:1120px;margin:auto;padding:24px}
+header,.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{border-bottom:1px solid #323737;padding-bottom:20px;font-weight:800;letter-spacing:.08em}
+header span{margin-left:auto;font:13px monospace;color:#b9f486}
+b{color:#b9f486}h1{font-size:clamp(31px,5vw,58px);letter-spacing:-.055em;line-height:1.06;margin:42px 0 12px}
+p,small,summary{color:#bdc7c3}p{margin:8px 0 22px}
+.grid{display:grid;grid-template-columns:1fr 1.1fr;gap:18px;margin:16px 0}
+section{padding:22px;background:#191e1e;border:1px solid #343e3c;border-radius:18px;min-width:0}
+h2{font-size:17px;margin:0 0 14px}button,select,input,textarea{font:inherit;border:1px solid #465351;border-radius:9px;background:#212827;padding:9px 13px;color:inherit;max-width:100%}
+button,select,summary{cursor:pointer}button:hover,button[aria-pressed=true]{border-color:#b9f486;color:#b9f486}
+button:disabled{opacity:.45;cursor:default}.primary{background:#b9f486;font-weight:700;color:#142212}.primary:hover{background:#d6ffb0;color:#142212}
+textarea,code,input,output,pre{font:15px/1.65 ui-monospace,Consolas,monospace}
+textarea{width:100%;resize:vertical;min-height:205px;background:#0e1212;color:#d7e4dd;margin:0 0 10px}
+select{width:100%;margin-bottom:12px}input{width:160px}output{display:block;margin-top:12px;color:#c7d0ca;font-size:13px}
+.box{padding:14px;border-radius:9px;margin:8px 0;background:#252e2b;overflow-wrap:anywhere}
+.box strong{float:right}.before{background:#342428;color:#ffb4ae}.after{color:#bbf792}
+#pivot{font-size:30px;font-weight:750;letter-spacing:-.04em;overflow-wrap:anywhere}
+#scope{margin-bottom:12px}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#c9d4cf;font-size:13px}
+details{margin-top:16px}summary{font-size:14px}#state{margin:14px 0}button,select{font-size:14px}
+@media(max-width:780px){main{padding:16px}.grid{grid-template-columns:1fr}section{padding:15px}header span{font-size:11px}h1{margin-top:26px}}
+</style>
+<main>
+<header><b>◩</b> AKUMA / DIFF LENS <span>● OFFLINE</span></header>
+<h1>Which input flips the result?</h1>
+<p>Paste a unified diff. Find the exact integer where a comparison changes. Your code stays in this tab.</p>
+<div class="row" id="samples"><small>Try a case</small>
+<button>Free shipping</button><button>Loop limit</button><button>Wraparound</button></div>
+<div class="grid">
+<section>
+<h2><label for="patch">01 &nbsp; Your diff</label></h2>
+<textarea id="patch" maxlength="500000" spellcheck="false" autocorrect="off" autocomplete="off" placeholder="Paste git diff output here"></textarea>
+<div class="row"><button class="primary" id="run">Find inputs →</button>
+<button id="load">Open patch</button><input id="file" type="file" hidden>
+<button id="clear">Clear</button></div>
+<output id="status" aria-live="polite"></output>
+<details><summary>What does this cover?</summary>
+<p>Single-line replacements with one changed comparison between a name and a decimal integer. Supports simple conditions, returns and loop guards. Only the comparison is modeled. Reachability, types, overflow, comments and surrounding logic need human review. No source code runs here.</p>
+<code>git diff --unified=3</code></details>
+</section>
+<section>
+<h2>02 &nbsp; Review the change</h2>
+<div id="empty" hidden>Nothing to compare yet. Try a case or paste a supported diff.</div>
+<div id="result" hidden>
+<select id="pick" aria-label="Changed comparison"></select>
+<div id="pivot"></div>
+<small id="scope"></small>
+<div class="box before">Before <strong id="old"></strong><br><code id="was"></code></div>
+<div class="box after">After <strong id="new"></strong><br><code id="now"></code></div>
+<div class="row"><button id="minus" aria-label="Previous integer">−</button>
+<input id="probe" aria-label="Test integer" type="number" step="1">
+<button id="plus" aria-label="Next integer">+</button><button id="reset">First flip</button></div>
+<p id="state" aria-live="polite"></p>
+<div class="row"><button id="export" class="primary">Save PR note ↓</button><button id="vectors">Test cases JSON ↓</button></div>
+<details><summary>Turn this into an AKUMA test</summary>
+<p>For a Python function that takes one integer and returns this boolean directly, select the intended behavior. Review the examples before running.</p>
+<label>Function <input id="target" placeholder="pricing.ships_free" maxlength="150"></label>
+<select id="truth" aria-label="Expected behavior"><option value="">Choose expected behavior…</option><option value="before">Keep the old behavior</option><option value="after">Adopt the new behavior</option></select>
+<button id="rule">Save AKUMA rule ↓</button><output id="hint"></output>
+<pre>akuma counterexample ./checkout --rules akuma-rule.json</pre>
+<small>Requires the local AKUMA Docker runner.</small></details>
+<details><summary>Preview PR note</summary><pre id="preview"></pre></details>
+</div>
+</section>
+</div>
+<small>AKUMA · Local comparison model · No account or model required. Inspect exports before sharing.</small>
+</main>
+<script>
+"use strict";
+const el=id=>document.getElementById(id);
+const samples=[
+ ["pricing.py","return total > 500","return total >= 500"],
+ ["queue.go","for i := 0; i < 2; i++ {","for i := 0; i < 3; i++ {"],
+ ["index.ts","return i >= 0 ? i : last;","return i > 0 ? i : last;"]
+];
+const ops={"<":(x,n)=>x<n,">":(x,n)=>x>n,"<=":(x,n)=>x<=n,">=":(x,n)=>x>=n,
+ "==":(x,n)=>x===n,"!=":(x,n)=>x!==n,"===":(x,n)=>x===n,"!==":(x,n)=>x!==n};
+function parse(line){
+ if(line.length>1500 || /["'`#]|\/\/|\/\*/.test(line))return;
+ const m=line.trim().match(/^((?:(?:if|while|return|elif)\b\s*\(?\s*|for\b[^;]*;\s*(?:[^;]*;\s*)?|\(\s*)?)([a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*)\s*(===|!==|==|!=|<=|>=|<|>)\s*(-?(?:0|[1-9]\d{0,11}))(.*)$/);
+ if(!m)return;
+ const [,prefix,name,op,raw,suffix]=m;
+ if(!/^\s*(?:\)\s*)?(?:[;?:{].*)?$/.test(suffix))return;
+ return {prefix,name,op,n:Number(raw),suffix,label:name+" "+op+" "+raw};
+}
+function pair(a,b){
+ const before=parse(a),after=parse(b);
+ if(!before||!after||["name","prefix","suffix"].some(k=>before[k]!==after[k]))return;
+ const run=(p,x)=>ops[p.op](x,p.n);
+ const points=[...new Set([before.n,after.n].flatMap(n=>[n-1,n,n+1]).concat(0))].sort((x,y)=>Math.abs(x)-Math.abs(y)||x-y);
+ const cases=points.map(x=>({x,before:run(before,x),after:run(after,x)}));
+ const first=cases.find(t=>t.before!==t.after);
+ if(!first)return;
+ return {before,after,cases,first};
+}
+function scan(text){
+ const matches=[];
+ let removedInBlock=false,path="",line=0,hunk=false,previous="",removed=0,added=0;
+ const rows=text.split(/\r?\n/);
+ for(const [index,row] of rows.entries()){
+   if(row.startsWith("diff --git ")||row.startsWith("--- ")){hunk=false;path="";previous="";continue}
+   if(!hunk&&row.startsWith("+++ ")){path=row.slice(4).split("\t")[0].replace(/^b\//,"");continue}
+   const header=row.match(/^@@ -\d+(?:,\d+)? \+(\d{1,9})(?:,\d+)? @@/);
+   if(header){line=Number(header[1]);hunk=true;removedInBlock=false;previous="";continue}
+   if(!hunk)continue;
+   if(row.startsWith("-")){previous=removedInBlock?null:row.slice(1);removedInBlock=true;removed++;continue}
+   if(row.startsWith("+")){
+     added++;
+     if(previous && !rows[index+1]?.startsWith("+")){
+       const change=pair(previous,row.slice(1));
+       if(change)matches.push({path:path||"patch",line,...change});
+     }
+     line++;
+   }else if(row.startsWith(" "))line++;
+   previous="";removedInBlock=false;
+ }
+ return {matches,removed,added};
+}
+let changes=[],current;
+function clearResult(){
+ changes=[];current=null;el("result").hidden=true;el("empty").hidden=false;
+ el("target").value="";el("pick").replaceChildren();el("preview").textContent="";
+ el("status").textContent="Run the comparison after editing.";
+}
+function analyze(){
+ clearResult();
+ const data=scan(el("patch").value);
+ changes=data.matches;
+ el("status").textContent=changes.length+(changes.length===1?" flip":" flips")+" found · "+data.removed+" deleted / "+data.added+" added lines. "+
+ (changes.length?"Unmatched edits are outside this result.":"No supported flip detected. This does not imply safety.");
+ if(!changes.length)return;
+ el("pick").replaceChildren(...changes.map((c,i)=>new Option(c.path+":"+c.line+" · "+c.after.name,i)));
+ el("empty").hidden=true;el("result").hidden=false;choose();
+}
+function choose(){
+ el("truth").value="";el("target").value="";el("hint").textContent="";
+ current=changes[el("pick").selectedIndex];
+ const {before,after,first,path,line,cases}=current;
+ el("pivot").textContent=after.name+" = "+first.x;
+ el("scope").textContent="Closest flip to zero · integer model";
+ el("was").textContent=before.label;el("now").textContent=after.label;
+ const safe=path.replace(/[^a-zA-Z0-9_./-]/g,"_").slice(0,210);
+ el("preview").textContent=["### AKUMA Diff Lens · "+safe+" line "+line,"",
+ "At `"+after.name+" = "+first.x+"`, the comparison changes from **"+first.before+"** to **"+first.after+"**.","",
+ "| Input | Before `"+before.label+"` | After `"+after.label+"` |","| ---: | :---: | :---: |",
+ ...cases.map(t=>"| "+t.x+" | "+t.before+" | "+t.after+" |"),"",
+ "Is the change intentional? Please cover this input in a regression test.",
+ "","Integer comparison only. No repository code executed."].join("\n");
+ reset();
+}
+function reset(){el("probe").value=current.first.x;probe()}
+function probe(){
+ const x=el("probe").valueAsNumber;
+ const valid=Number.isSafeInteger(x);
+ const values=[current.before,current.after].map(p=>valid?String(ops[p.op](x,p.n)):"—");
+ el("old").textContent=values[0];el("new").textContent=values[1];
+ el("state").textContent=!valid?"Enter a safe integer.":values[0]===values[1]?"Same result at "+x:"Different results at "+x;
+}
+function download(name,data,type){
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+function sample(i){
+ const [file,a,b]=samples[i];
+ el("patch").value=["--- a/"+file,"+++ b/"+file,"@@ -1 +1 @@","-"+a,"+"+b].join("\n");
+ analyze();
+}
+el("run").onclick=analyze;el("patch").oninput=clearResult;
+el("pick").onchange=choose;el("probe").oninput=probe;el("reset").onclick=reset;
+el("minus").onclick=()=>{el("probe").stepDown();probe()};
+el("plus").onclick=()=>{el("probe").stepUp();probe()};
+el("clear").onclick=()=>{el("patch").value="";clearResult();el("patch").focus()};
+el("export").onclick=()=>download("akuma-review.md",el("preview").textContent,"text/markdown");
+el("vectors").onclick=()=>download("akuma-cases.json",JSON.stringify({model:"integer comparison",before:current.before.label,after:current.after.label,cases:current.cases},null,2),"application/json");
+el("rule").onclick=()=>{
+ const target=el("target").value.trim(),truth=el("truth").value;
+ const reserved=new Set("False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield".split(" "));
+ if(!/^[A-Za-z_]\w*(\.[A-Za-z_]\w*)+$/.test(target)||target.split(".").some(x=>x.startsWith("__")||reserved.has(x))){
+   el("hint").textContent="Enter module.function using Python identifiers.";return;
+ }
+ if(!truth){el("hint").textContent="Choose which behavior is intended.";return}
+ const examples=current.cases.map(t=>[t.x,t[truth]]);
+ el("hint").textContent=JSON.stringify(examples);
+ download("akuma-rule.json",JSON.stringify({target,kind:"examples",examples},null,2),"application/json");
+};
+el("patch").addEventListener("paste",event=>{
+ if(event.clipboardData?.getData("text").length>500000){
+   event.preventDefault();clearResult();el("patch").value="";
+   el("status").textContent="Patch too large. Paste fewer than 500,000 characters.";
+ }
+});
+el("load").onclick=()=>el("file").click();
+el("file").onchange=async()=>{
+ const f=el("file").files[0];el("file").value="";
+ if(!f)return;
+ clearResult();el("patch").value="";
+ if(f.size>500000){el("status").textContent="File too large. Use a patch under 500 KB.";return}
+ try{el("patch").value=await f.text();analyze()}catch{el("status").textContent="Unable to read patch."}
+};
+document.querySelectorAll("#samples button").forEach((button,i)=>button.onclick=()=>sample(i));
+sample(0);
+</script>
+</html>

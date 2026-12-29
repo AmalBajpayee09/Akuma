@@ -530,3 +530,14 @@ no default route and kubeadm rejected 0.0.0.0. Keep this failure visible.
 Do not add this 2/3 result to the earlier run or claim full Kubernetes coverage.
 The remaining infrastructure work needs a test network with route discovery
 and independently enforced egress isolation. No live App write was tested.
+
+### Offline Diff Lens · 29 December 2026 IST
+
+Resumed at fcdb63e matching origin. Added a standalone browser tool, Studio
+entry point, Markdown notes, JSON vectors and explicit expected-behavior
+selection for Python counterexample rules. See [Diff Lens](DIFF_LENS.md).
+Local suite passed 134 tests with the existing TestClient warning. Offline
+Chromium checked 3,136 comparison pairs, mobile width and downloads. Studio
+opened the new tab successfully. Real PR text checks identified 0 for VS Code
+246604 and 2 for Kubernetes 35274. The lab browser job checks the exported rule
+in Docker. Keep the existing kubeadm networking and live App limits open.

@@ -1,0 +1,25 @@
+# Diff Lens
+
+Save [lens.html](../src/akuma/interfaces/lens.html) with GitHub's Download raw file button, then open it in a modern browser. Studio also links to it from the sample screen. Select **Loop limit** and try the previous and next integers. The result differs at 2 alone.
+
+## Review a change
+
+1. Copy the output of `git diff` or `git diff --cached`, or open a UTF-8 patch under 500 KB. Use a GitHub PR's Files changed view to identify relevant files. Keep the unified hunk headers.
+2. Click **Find inputs**. Select a comparison by destination file and line. Step through neighboring values. **First flip** returns to the closest differing integer to zero, breaking ties toward the smaller integer.
+3. Save a Markdown note for a reviewer or download the modeled cases as JSON. Both describe the selected comparison. Exports can contain names and values from your patch. Inspect them before sharing.
+
+For the shipping sample, expand **Turn this into an AKUMA test**, enter `pricing.ships_free`, select **Adopt the new behavior** and save the rule. From the checkout with [Lab installed](LAB.md), use the path to your downloaded file.
+
+    akuma counterexample examples/python --rules akuma-rule.json
+
+The original fixture should fail at 500. Only use this export when the function takes one integer and returns the modeled boolean directly. A loop guard or nested condition generally needs a hand-written test. Select the intended behavior independently of the patch author.
+
+## Scope and evidence
+
+The browser processes text locally, with no dependencies or source execution. It looks for adjacent single-line replacements in unified diff hunks with the same identifier and surrounding text. It supports selected returns, if conditions, loop guards and bare comparisons with signed decimal integers up to 12 digits. It ignores many other edits. The parser is textual and can match code inside comments or multiline strings. Always inspect the source.
+
+For an integer comparison against a constant, truth can change only at the constant or immediately adjacent to it. Evaluating zero, both constants and their neighbors therefore finds the nearest disagreement when one exists. This assumes mathematical integers, without coercion, overflow or type changes. The result says nothing about whether the branch is reached, a test passes or a change is correct.
+
+Two historical diff checks on 29 December 2026 used [VS Code #246604](https://github.com/microsoft/vscode/pull/246604) at quickDiffWidget.ts line 297 and [Kubernetes #35274](https://github.com/kubernetes/kubernetes/pull/35274) at disruption.go line 72. They identified 0 and 2 respectively. No upstream application code was executed in either check.
+
+Run the browser checks with `python scripts/check_lens.py` after installing the browser extra and Playwright Chromium. Add `--docker` with the runner built to verify the exported shipping rule against both versions.

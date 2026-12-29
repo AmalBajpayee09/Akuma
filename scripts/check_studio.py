@@ -46,6 +46,10 @@ def main():
                     page.locator(f'[data-a="{a}"]').first.click(timeout=10000)
 
                 expect(page.locator(".hero")).to_be_visible(timeout=12000)
+                with page.expect_popup() as opened:
+                    page.get_by_text("Open Diff Lens").click()
+                expect(opened.value.locator("#pivot")).to_have_text("total = 500")
+                opened.value.close()
                 shot("welcome")
                 click("lab")
                 expect(page.locator("#left")).to_have_value(

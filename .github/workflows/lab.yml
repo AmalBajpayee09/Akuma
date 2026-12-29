@@ -84,3 +84,5 @@ jobs:
       - run: python scripts/check_dynamic.py
       - run: python scripts/check_actions.py
       - run: python scripts/check_studio.py
+      - run: docker build -t akuma-runner:local containers
+      - run: python scripts/check_lens.py --docker

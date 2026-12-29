@@ -1,6 +1,20 @@
 # AKUMA Studio
 
-**Watch a test fail, review the fix and replay it without AI.**
+**Which input changes the result of your pull request?**
+
+[Download Diff Lens](https://github.com/AmalBajpayee09/Akuma/raw/refs/heads/feat/akuma-v0.1/src/akuma/interfaces/lens.html) · [How it works](docs/DIFF_LENS.md)
+
+Open the saved HTML in your browser. Paste a Git diff or try a built-in example. No install, sign-in, model or network connection needed after download.
+
+| Change | Input to check | Before | After |
+| --- | --- | --- | --- |
+| Free shipping from ₹500 | `total = 500` | false | true |
+| [VS Code #246604](https://github.com/microsoft/vscode/pull/246604) | `i = 0` | true | false |
+| [Kubernetes #35274](https://github.com/kubernetes/kubernetes/pull/35274) | `i = 2` | false | true |
+
+Diff Lens models individual integer comparisons. A flipped result can be intentional. Export the review note, or choose the expected behavior and check a compatible Python function in Docker with AKUMA Lab.
+
+**Want to run a real repair?** Studio reproduces a failure, shows the proposed fix and replays it without AI.
 
 [Try the sample](#first-run) · [Connect GitHub](docs/STUDIO.md) · [Local verification lab](docs/LAB.md) · [JS, TS, Go and Java](docs/LAB.md#standalone-language-verification) · [Benchmarks](docs/RUNTIME_VALIDATION.md) · [Security](SECURITY.md)
 

@@ -359,7 +359,9 @@ def routes(app, studio):
         return JSONResponse({"detail": str(exc)}, status_code=409)
 
     @app.get("/", response_class=HTMLResponse)
-    def index():
+    def index(lens: bool = False):
+        if lens:
+            return Path(__file__).with_name("lens.html").read_text(encoding="utf8")
         return Path(__file__).with_name("studio.html").read_text(encoding="utf8")
 
     @app.get("/session")
