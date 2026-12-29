@@ -465,7 +465,14 @@ def test_impact_cli(laboratory, tmp_path):
     assert (root / "value.py").read_bytes() == BASE["value.py"]
 
 
-def test_issue_cli(laboratory, monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    "body",
+    [
+        "```python\nfrom value import eligible\nassert eligible(3) == True\n```",
+        "eligible should return true for 3.",
+    ],
+)
+def test_issue_cli(laboratory, monkeypatch, tmp_path, body):
     from akuma.lab import issues
 
     url = "https://github.com/org/repo/issues/3"
@@ -473,9 +480,7 @@ def test_issue_cli(laboratory, monkeypatch, tmp_path):
 
     def fixture(self, method, path):
         assert method == "GET" and path == "/repos/org/repo/issues/3"
-        return {
-            "body": "```python\nfrom value import eligible\nassert eligible(3) == True\n```"
-        }
+        return {"body": body}
 
     def download(self, repo, root):
         assert repo == {"name": "org/repo", "branch": sha}
@@ -539,3 +544,65 @@ def test_issue_gates(monkeypatch):
         engine, "trial", lambda *a: {"cases": {}, "verdict": "INCONCLUSIVE"}
     )
     assert issues.reproduce(sample, rule, {})["verdict"] == "INCONCLUSIVE"
+
+
+def test_english_cli(laboratory, tmp_path):
+    root = tmp_path / "project"
+    root.mkdir()
+    for path, data in BASE.items():
+        (root / path).write_bytes(data)
+    result = CliRunner().invoke(
+        app,
+        [
+            "describe",
+            str(root),
+            "Fails on the boundary.\neligible should return true for 3.",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.output)
+    assert data["source"]["path"] == "value.py" and data["source"]["line"] == 1
+    assert data["verdict"] == "PASS" and "subject(3)" in data["pytest"]
+    assert apply(BASE, data["patch"].encode()) == apply(BASE, FIX)
+    assert (root / "value.py").read_bytes() == BASE["value.py"]
+
+
+def test_english_resolution():
+    from akuma.lab import english
+
+    files = {
+        "pricing.py": b"def ships_free(n): return n>500\n",
+        "tests/test_copy.py": b"def ships_free(n): pass",
+    }
+    rule, location = english.resolve(files, english.SAMPLE)
+    assert rule.calls == [([500], True), ([501], True)]
+    assert location["examples"] == 2
+    files["other.py"] = files["pricing.py"]
+    with pytest.raises(english.Problem, match="Multiple"):
+        english.resolve(files, english.SAMPLE)
+    rule, _ = english.resolve(files, "pricing.ships_free(500) should return true.")
+    assert rule.target == "pricing.ships_free"
+    rule, _ = english.resolve(
+        {"tools.py": b"def singularize(word, flag=False): pass"},
+        'Expected: singularize should return "box" for "boxes".',
+    )
+    assert rule.calls == [(["boxes"], "box")]
+
+
+@pytest.mark.parametrize(
+    "report",
+    [
+        "eligible should return true for mystery()",
+        "eligible should return true for 3.\neligible should return false for 3.",
+        "eligible should return true for 3.\nother should return true for 3.",
+        "eligible should return true for 3 unless disabled",
+        "eligible is broken",
+        "missing should return true for 3.",
+        "eligible should return true for 3.\n```sh\nfoo\n```",
+    ],
+)
+def test_english_rejects_uncertain_reports(report):
+    from akuma.lab import english
+
+    with pytest.raises(english.Problem):
+        english.resolve(BASE, report)

@@ -636,3 +636,12 @@ require Docker and run in the hosted lab.
 read Boltons issue 750 and reproduced the failure for `boxes` on the
 three-file revision in ISSUES.md. The reviewer-supplied fix took the
 selected checks from 16/17 to 17/17. AKUMA did not generate this fix.
+
+### English issue expectations · 30 December 2026 IST
+
+Resumed at 7d98917, matching origin. Added deterministic English examples
+for GitHub issue bodies and local `akuma describe` runs. The source index
+uses Python syntax without importing repository modules. Ambiguous matches
+stop before execution. Eighteen focused tests passed including the local
+repair and simulated GitHub reads. Added a hosted Docker comparison against
+a hand-written English paraphrase of the Boltons assertion.

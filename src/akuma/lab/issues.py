@@ -11,7 +11,7 @@ import httpx
 
 from akuma.core.models import digest
 from akuma.interfaces.github import SHA, GitHub, Problem
-from akuma.lab import behavior, engine, poly
+from akuma.lab import behavior, engine, english, poly
 from akuma.lab.patch import apply
 
 ADDRESS = re.compile(
@@ -218,6 +218,13 @@ def reproduce(files, rule, source, *, repair=True, candidate=None):
     return result
 
 
+def describe(files, body, **options):
+    rule, location = english.resolve(files, body)
+    return reproduce(
+        files, rule, {"issue_digest": digest(body.encode()), **location}, **options
+    )
+
+
 def remote(
     url, revision="", include=(), *, repair=True, allow_token=False, candidate=None
 ):
@@ -248,17 +255,23 @@ def remote(
         if "pull_request" in issue:
             raise Problem("Use PR Judge for pull requests.")
         body = issue.get("body") or ""
-        rule = extract(body)
+        rule = extract(body) if "```" in body else None
+        if rule is None:
+            english.examples(body)
         branch = revision or gh.api("GET", f"/repos/{repo}")["default_branch"]
         dest = Path(tmp) / "tree"
         sha, _, _ = gh.download({"name": repo, "branch": branch}, dest)
         if revision and revision != sha:
             raise Problem("Downloaded revision differs from the requested SHA.")
         files = engine.read(dest, include)
+    location = {"format": "assertions"}
+    if rule is None:
+        rule, location = english.resolve(files, body)
     return reproduce(
         files,
         rule,
         {
+            **location,
             "url": url,
             "sha": sha,
             "issue_digest": digest(body.encode()),

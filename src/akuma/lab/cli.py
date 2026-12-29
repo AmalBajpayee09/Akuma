@@ -76,6 +76,24 @@ def arena(
     emit(run, out)
 
 
+def describe(
+    base: Path,
+    report: str,
+    include: list[str] = typer.Option(None),
+    reproduce_only: bool = False,
+    out: Path | None = None,
+):
+    """Test an English expectation against a local Python snapshot in Docker."""
+    from akuma.lab import issues
+
+    emit(
+        lambda: issues.describe(
+            engine.read(base, include or ()), report, repair=not reproduce_only
+        ),
+        out,
+    )
+
+
 def issue(
     url: str,
     revision: str = "",
@@ -84,7 +102,7 @@ def issue(
     candidate: Path | None = None,
     out: Path | None = None,
 ):
-    """Reproduce literal GitHub issue assertions in Docker. Never publish changes."""
+    """Reproduce English or assertion-based GitHub reports in Docker. Never publish changes."""
     from akuma.lab import issues
 
     def run():
@@ -343,6 +361,7 @@ def register(app):
         battle,
         impact,
         issue,
+        describe,
         counterexample,
         judge,
         mutate,

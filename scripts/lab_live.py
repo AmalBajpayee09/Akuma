@@ -5,7 +5,8 @@ import json
 import tempfile
 from pathlib import Path
 
-from upstream import CASES, prepare, fetch
+from upstream import CASES, fetch, prepare
+
 from akuma.lab import battle, engine, issues, judge, tools
 
 
@@ -49,17 +50,24 @@ def main():
         issue["after"]["total"],
         flush=True,
     )
+    # English paraphrase of the same assertion, on the same real source files.
+    replay = issues.describe(
+        base, 'singularize should return "box" for "boxes".', candidate=candidate
+    )
+    assert replay["target"] == "boltons.strutils.singularize"
+    assert replay["verdict"] == "PASS" and replay["pytest"] == issue["pytest"]
+    print("English replay matched Boltons issue test", replay["source"], flush=True)
     review = judge.judge(base, head)
     print(
         json.dumps(
-            dict(
-                source=source,
-                verdict=review["verdict"],
-                flags=review["flags"],
-                fixed=review["proposed"].get("fixed"),
-                original=review["original"]["before"].get("total"),
-                proposed=review["proposed"]["after"].get("total"),
-            )
+            {
+                "source": source,
+                "verdict": review["verdict"],
+                "flags": review["flags"],
+                "fixed": review["proposed"].get("fixed"),
+                "original": review["original"]["before"].get("total"),
+                "proposed": review["proposed"]["after"].get("total"),
+            }
         ),
         flush=True,
     )
