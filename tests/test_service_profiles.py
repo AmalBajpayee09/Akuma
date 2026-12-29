@@ -63,3 +63,15 @@ def test_large_go_log_preserves_status_and_tail():
             "k8s.io/good": "pass",
             "k8s.io/broken": "failed",
         }
+
+
+def test_continuation_scope():
+    cmd = [PROFILES["kubernetes"]]
+    profile["configure"](cmd, "kubernetes", True)
+    assert "export KUBEADM_PATH=" in cmd[-1] and "go build -mod=vendor" in cmd[-1]
+    assert (
+        "test/list" in cmd[-1]
+        and "./cmd/kubeadm/test/cmd" in cmd[-1]
+        and "staging/src/k8s.io" in cmd[-1]
+    )
+    assert "set -- ./..." not in cmd[-1]

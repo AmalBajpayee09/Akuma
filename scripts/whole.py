@@ -25,7 +25,9 @@ PROJECTS = {
 }
 
 
-def main(profile, folder, services=False):
+def main(profile, folder, services=False, remaining=False):
+    if remaining and (not services or profile != "kubernetes"):
+        raise ValueError("continuation requires the Kubernetes services profile")
     repo, sha, image = PROJECTS[profile]
     root = folder / "source"
     subprocess.run(["git", "init", "-q", str(root)], check=True)
@@ -88,6 +90,9 @@ def main(profile, folder, services=False):
         tests += name.endswith((b"_test.go", b".test.ts", b".test.js"))
     report = {
         "repository": repo,
+        "scope": "kubeadm CLI, root from test/list and all staging modules"
+        if remaining
+        else "full command",
         "revision": sha,
         "verified_blobs": count,
         "restored": restored,
@@ -161,7 +166,7 @@ def main(profile, folder, services=False):
                 "GOCACHE=/work/cache", "GOCACHE=/var/tmp/cache GOTMPDIR=/var/tmp"
             )
         if services:
-            enterprise.configure(args[0], profile)
+            enterprise.configure(args[0], profile, remaining)
         meta, log = original(*args)
         if services and profile == "vscode":
             import collections
@@ -191,6 +196,13 @@ def main(profile, folder, services=False):
                 flush=True,
             )
             report["packages"] = rows
+            print(
+                "STREAM COMPLETE",
+                report["stream_complete"],
+                "KUBEADM CLI",
+                rows.get("k8s.io/kubernetes/cmd/kubeadm/test/cmd"),
+                flush=True,
+            )
             report["observed_counts"] = {
                 s: list(rows.values()).count(s) for s in ("pass", "build", "failed")
             }
@@ -224,6 +236,11 @@ def main(profile, folder, services=False):
             report["network"] = (
                 "dedicated internal isolated bridge without a default route"
             )
+    if remaining and (
+        not report["stream_complete"]
+        or "k8s.io/kubernetes/cmd/kubeadm/test/cmd" not in report["packages"]
+    ):
+        result["verdict"] = "INCONCLUSIVE"
     report["execution"] = result
     print("NATIVE", result, flush=True)
     save()
@@ -233,4 +250,9 @@ def main(profile, folder, services=False):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
-        main(sys.argv[1], Path(folder), "--services" in sys.argv[2:])
+        main(
+            sys.argv[1],
+            Path(folder),
+            "--services" in sys.argv[2:],
+            "--remaining" in sys.argv[2:],
+        )

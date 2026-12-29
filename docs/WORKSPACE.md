@@ -44,3 +44,7 @@ The registry rehearsal in scripts/registry_live.py provisions a disposable authe
 Use a short-lived read-only credential and Docker BuildKit secret mounts when preparing your own image. Keep credentials outside the build context. Do not put tokens in build arguments, environment layers or repository files. Review lockfile provenance and lifecycle scripts before preparing the image.
 
 For the pinned Kubernetes benchmark only, the image restores public .key and .pem fixtures under testdata and fixtures from verified upstream blobs. This does not change the CLI credential filters. The service-backed runner condenses verbose Go output in the container, preserving the producer exit code. Inspect stream_complete, observed_counts, packages and failure_context in kubernetes.json. Package summaries do not count packages without tests. A full command can still fail when a test needs cluster resources or privileged node services.
+
+    python scripts/whole.py kubernetes --services --remaining
+
+This continuation is specific to the pinned checkout and the last visible test/list package of run 52562015656. It builds kubeadm locally, rechecks its CLI package, then checks the root packages from test/list onward and all staging modules. It fails closed if the checkpoint cannot be found. The two runs can overlap. Do not add their totals or report the continuation as a full pass.

@@ -42,7 +42,7 @@ def prepare(profile, folder, public_fixtures):
     return image
 
 
-def configure(argv, profile):
+def configure(argv, profile, remaining=False):
     if profile == "kubernetes":
         # Upstream's integration framework starts local etcd for each suite.
         argv[-1] = (
@@ -50,6 +50,21 @@ def configure(argv, profile):
             .replace("set -- ./...", "etcd --version\nset -- ./...")
             .replace("-timeout=120s", "-timeout=300s")
         )
+        if remaining:
+            argv[-1] = argv[-1].replace(
+                "set -- ./...",
+                """export KUBEADM_PATH=/var/tmp/kubeadm
+go build -mod=vendor -p 4 -o "$KUBEADM_PATH" ./cmd/kubeadm
+go list -mod=vendor ./... >/work/root-packages
+set -- ./cmd/kubeadm/test/cmd
+while read -r pkg; do
+    case "$pkg" in
+        k8s.io/kubernetes/test/list) started=yes ;;
+    esac
+    if [ "${started:-}" = yes ]; then set -- "$@" "$pkg"; fi
+done </work/root-packages
+test "${started:-}" = yes""",
+            )
         argv[-1] = compact(argv[-1])
         return
     # Only the pinned, disposable Docker job runs the desktop test binary.

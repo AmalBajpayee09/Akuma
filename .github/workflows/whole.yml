@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install .
-      - run: python scripts/whole.py ${{ matrix.profile }} ${{ contains(github.event.head_commit.message, '[services]') && '--services' || '' }}
+      - run: python scripts/whole.py ${{ matrix.profile }} ${{ contains(github.event.head_commit.message, '[services]') && '--services' || '' }} ${{ contains(github.event.head_commit.message, '[remaining]') && '--remaining' || '' }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
