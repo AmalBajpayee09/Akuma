@@ -1,0 +1,18 @@
+name: AKUMA Diff Lens
+description: Report changed integer comparisons without running the subject's code
+outputs:
+  findings:
+    description: Number of displayed comparison changes
+    value: ${{ steps.lens.outputs.findings }}
+  limited:
+    description: Whether the file or finding limit was reached or patches were unavailable
+    value: ${{ steps.lens.outputs.limited }}
+runs:
+  using: composite
+  steps:
+    - id: lens
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        LENS_ROOT: ${{ github.action_path }}
+      run: python3 -I "$LENS_ROOT/scripts/lens_action.py"

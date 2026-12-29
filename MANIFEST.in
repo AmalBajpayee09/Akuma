@@ -9,3 +9,4 @@ include requirements-linux-py312.txt SECURITY.md
 include examples/lab/*.html examples/lab/*.json examples/lab/*.diff
 include containers/languages.Dockerfile
 include scripts/enterprise.py
+include scripts/lens_action.py src/akuma/lab/lens.py action.yml
