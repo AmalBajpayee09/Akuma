@@ -25,3 +25,14 @@ The Offline dependency profiles workflow builds four disposable sample images wi
 The Kubernetes benchmark uses a fresh anonymous Docker volume at /var/tmp for Go compilation and cache files on the disposable Actions runner. It can consume substantial disk space. Use a dedicated disposable host with storage limits for this benchmark. The regular CLI keeps its memory-backed scratch area.
 
 The pinned VS Code benchmark follows the upstream UTF-8 fixture build step. Its ID tests require a non-loopback hardware address. Only this public benchmark uses a temporary internal Docker bridge in isolated gateway mode with no other participants, no default route and loopback DNS. Use a disposable Docker host that supports this mode. The workspace CLI and all other profiles retain network=none. The two modes can yield different identity test results.
+
+### Service-backed public benchmarks
+
+On an empty disposable Linux Docker host, install the checkout and run either command.
+
+    python scripts/whole.py kubernetes --services
+    python scripts/whole.py vscode --services
+
+The first prepares etcd 3.5.16 alongside Go for tests that launch their own data store. It runs the root and staging packages with a five-minute per-package timeout and a 45-minute total budget. The JSON report lists observed package outcomes. A truncated log or timeout indicates partial coverage. This does not provision a production cluster.
+
+The second starts the pinned Electron test harness in a virtual display. It needs additional image downloads and uses a private shared-memory segment. Electron's inner sandbox is disabled inside this disposable non-root, isolated Docker job. Run only these pinned fixtures on a dedicated machine without user data. This is independent of the Node-only results and does not include the entire extension marketplace.

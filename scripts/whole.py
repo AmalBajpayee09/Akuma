@@ -25,7 +25,7 @@ PROJECTS = {
 }
 
 
-def main(profile, folder):
+def main(profile, folder, services=False):
     repo, sha, image = PROJECTS[profile]
     root = folder / "source"
     subprocess.run(["git", "init", "-q", str(root)], check=True)
@@ -97,8 +97,14 @@ def main(profile, folder):
         subprocess.run(
             ["docker", "build", "-t", image, str(build)], check=True, timeout=420
         )
-    else:
+    elif not services:
         subprocess.run(["docker", "pull", image], check=True, timeout=240)
+    if services:
+        import enterprise
+
+        image = enterprise.prepare(profile, folder)
+        report["services"] = "etcd" if profile == "kubernetes" else "electron"
+        save()
     from akuma.lab import workspace
 
     original = workspace.execute
@@ -141,7 +147,23 @@ def main(profile, folder):
             argv[-1] = argv[-1].replace(
                 "GOCACHE=/work/cache", "GOCACHE=/var/tmp/cache GOTMPDIR=/var/tmp"
             )
+        if services:
+            enterprise.configure(args[0], profile)
         meta, log = original(*args)
+        if services and profile == "kubernetes":
+            rows = enterprise.packages(log)
+            report["packages"] = rows
+            report["observed_counts"] = {
+                s: list(rows.values()).count(s) for s in ("pass", "build", "failed")
+            }
+            report["possibly_truncated"] = len(log.encode()) >= 6000000
+            print("PACKAGE COUNTS", report["observed_counts"], flush=True)
+            print(
+                "FIRST FAILURES",
+                [n for n, status in rows.items() if status != "pass"][:15],
+                flush=True,
+            )
+            save()
         # Only these two public benchmark checkouts. Never emit private workspace logs.
         print(
             "PUBLIC SAMPLE", json.dumps(log[:1400] + " ... " + log[-1800:]), flush=True
@@ -151,7 +173,11 @@ def main(profile, folder):
     workspace.execute = public_run
     try:
         result = verify(
-            root, profile, image, 1500 if profile == "kubernetes" else 900, 11264
+            root,
+            profile,
+            image,
+            (2700 if services else 1500) if profile == "kubernetes" else 900,
+            11264,
         )
     finally:
         workspace.execute = original
@@ -169,4 +195,4 @@ def main(profile, folder):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
-        main(sys.argv[1], Path(folder))
+        main(sys.argv[1], Path(folder), "--services" in sys.argv[2:])

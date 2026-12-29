@@ -398,3 +398,8 @@ Added signed deliveries and local polling, revision checks, inline review sugges
 ### Historical Click validation · 29 December 2026 IST
 
 111 tests passed at 05db044. Added a Python candidate for reads immediately before a new context binding. Compare a proposed repair with the original upstream implementation only after generating the candidate. Run forward and reverse comparisons using pinned Click revisions for PRs 2935, 3030 and 3079. The operator who designed the candidate inspected the upstream diff, so this is a regression benchmark, not a blind trial.
+
+### Service-backed benchmark profiles · 29 December 2026 IST
+
+[App rehearsal](https://github.com/AmalBajpayee09/Akuma/actions/runs/52554928084/job/162606723680)
+passed with actual Docker tests and simulated remote writes. Added the etcd and Electron profiles and per-package counts that exclude the trailing FAIL summary. Native runner failures remain visible in Actions.
