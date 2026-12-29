@@ -471,3 +471,13 @@ width, history and equality of the dashboard download with the CLI report.
 For the next session compare HEAD with the GitHub feature branch first.
 Use the real runtime validation job for Docker and model results. Keep the
 external installation, Windows Docker and Kubernetes limits visible.
+
+### Installed-wheel proof · 29 December 2026 IST
+
+d68d76d passed 128 local tests. GitHub and local tips matched after push.
+A fresh clone built a wheel with the system build backend after the workspace
+venv lacked setuptools. The installed wheel verified the reviewed candidate,
+rejected all three invalid controls and replayed the capsule. Clean locked
+installation also passed in the [distribution job](https://github.com/AmalBajpayee09/Akuma/actions/runs/52577883768/job/162686797012).
+Added an optional sample capsule export and a 14-day Actions artifact with its
+matching benchmark report. See BENCHMARK.md for commands and limitations.

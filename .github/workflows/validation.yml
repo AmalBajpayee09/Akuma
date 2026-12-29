@@ -82,5 +82,19 @@ jobs:
           python -m pip install --no-index dist/*.whl
           python -m pip check
           akuma doctor
+      - name: Replay the bundled fixture from the installed wheel
+        run: |
+          source "$RUNNER_TEMP/akuma/bin/activate"
+          export AKUMA_HOME="$RUNNER_TEMP/fixture-evidence"
+          python scripts/benchmark.py --proof "$RUNNER_TEMP/fixture.zip" > "$RUNNER_TEMP/benchmark.json"
+          akuma capsule replay "$RUNNER_TEMP/fixture.zip" --repo examples/python --trusted-local
+      - uses: actions/upload-artifact@v4
+        with:
+          name: akuma-fixture-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/fixture.zip
+            ${{ runner.temp }}/benchmark.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Static Dockerfile review with Hadolint
         run: docker run --rm -i --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user=65534:65534 hadolint/hadolint:v2.12.0 hadolint --failure-threshold error - < containers/Dockerfile

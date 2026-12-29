@@ -1,5 +1,6 @@
 """Small offline regression benchmark. Run from a clean Git clone with Akuma installed."""
 
+import argparse
 import json
 import os
 import platform
@@ -12,7 +13,7 @@ from akuma.evidence.capsule import export, replay
 from akuma.evidence.store import Store
 
 
-def benchmark(folder):
+def benchmark(folder, proof=None):
     root = Path("examples/python")
     good = Path("examples/inclusive.diff")
     cases = {
@@ -53,10 +54,20 @@ def benchmark(folder):
             data["replay"] = fresh.verdict
             if Store().get(fresh.run_id).verdict != "VERIFIED":
                 raise RuntimeError("replay failed")
+    if proof is not None:
+        # Use the original run and exclusive creation after every control passes.
+        export(data["run_id"], proof)
     return data
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--proof",
+        type=Path,
+        help="Write a new replay capsule for the bundled shipping fixture.",
+    )
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         os.environ["AKUMA_HOME"] = str(Path(tmp) / "runs")
-        print(json.dumps(benchmark(Path(tmp)), indent=2))
+        print(json.dumps(benchmark(Path(tmp), args.proof), indent=2))
