@@ -599,3 +599,17 @@ per-check transitions in Python Arena and Battles, and separate original and
 proposed PR Judge maps. The two focused tests passed. The controlled patch
 fixed input 3 and regressed at 4. Missing cases and incomplete runs remain
 unverified. Added historical Docker assertions for Boltons PR 403.
+
+### Interactive behaviour maps · 30 December 2026 IST
+
+265d4df passed 143 local tests. Added clickable status tiles, a comparison
+selector, filters, search, paging and per-input pytest examples. The local
+Chromium smoke run used controlled response data to check the interaction
+and mobile layout. The GitHub Lab job runs the same controls with Docker
+against bundled patches. No change to non-Python verdicts or external writes.
+
+[Historical Docker run](https://github.com/AmalBajpayee09/Akuma/actions/runs/52597513703/job/162754580587)
+on selected Boltons PR 403 files and five extra examples recorded two
+fixed checks, 19 still passing and zero regressions for the upstream fix.
+The control retained two failures and 19 passes. These are checks, not
+counts of distinct user journeys.

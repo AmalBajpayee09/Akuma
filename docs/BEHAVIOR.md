@@ -36,3 +36,22 @@ Python Arena, Agent Battles and PR Judge include the same behavior object.
 For PR Judge the main map uses the original suite on both versions. When
 tests changed, proposed.behavior uses the PR suite on both versions. Keep
 those results separate. They answer different questions.
+
+## Explore the map in Studio
+
+Open **Lab → Arena**. Paste a unified diff into Patch A and choose **Map
+Patch A**. For the shipping example, replace Patch A with the contents of
+examples/lab/incorrect.diff. Keep the example rule. Filter by Regressed,
+search for 502 and open the pytest example. The Studio sample has an extra
+test for 501 compared with examples/python, so the totals differ.
+
+Each tile is a single test ID or generated rule check. Select a tile to
+inspect the observed statuses. Use the comparison selector to switch between
+proposals. The detail panel also lists every candidate's result on that same
+check. Filters operate on the selected candidate. The map shows 60 checks
+per page. JSON downloads include all rows regardless of filters.
+
+In Agent Battles, the map uses the same anonymous letters as the scorecard.
+In Python PR Judge, look for separate original and proposed suite maps.
+These maps show changes in test outcomes. The displayed expected values are
+supplied by the rule, not measured function outputs.

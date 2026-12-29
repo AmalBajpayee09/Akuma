@@ -75,6 +75,22 @@ def main():
                     expect(board).to_contain_text("Fails at 502")
                     expect(board).not_to_contain_text("Inclusive")
                     expect(board).not_to_contain_text("Two values")
+                    change_map = board.locator(".behavior")
+                    expect(change_map.locator("option")).to_have_count(2)
+                    search = change_map.get_by_label("Search checks")
+                    search.fill("502")
+                    expect(change_map.locator(".mapDetail")).to_contain_text(
+                        "Regressed"
+                    )
+                    expect(change_map.locator(".mapDetail")).to_contain_text(
+                        "Still passing"
+                    )
+                    change_map.locator("select").select_option("B")
+                    expect(change_map.locator(".mapDetail")).to_contain_text(
+                        "Input 502"
+                    )
+                    change_map.locator("summary").click()
+                    expect(change_map.locator("pre")).to_contain_text("subject(502)")
                     page.locator("#reveal").click()
                     expect(board.locator(".winner")).to_contain_text("Inclusive")
                     with page.expect_download() as md:
@@ -101,6 +117,28 @@ def main():
                 expect(page.locator("#rule")).to_have_value(
                     re.compile("pricing.ships_free")
                 )
+                if os.getenv("AKUMA_TEST_BATTLE") == "1":
+                    page.locator("#left").fill(
+                        Path("examples/lab/incorrect.diff").read_text()
+                    )
+                    click("impact")
+                    panel = page.locator("#labResult .behavior")
+                    expect(panel).to_be_visible(timeout=120000)
+                    panel.locator(".mapFilter.fixed").click()
+                    expect(panel.locator(".tiles button")).to_have_count(2)
+                    panel.locator(".mapFilter.regressed").click()
+                    panel.get_by_label("Search checks").fill("502")
+                    expect(panel.locator(".mapDetail")).to_contain_text("Input 502")
+                    expect(panel.locator(".mapDetail")).to_contain_text("Before · pass")
+                    page.set_viewport_size({"width": 390, "height": 844})
+                    assert page.locator("dialog").evaluate(
+                        "(el)=>el.scrollWidth<=el.clientWidth"
+                    )
+                    page.set_viewport_size({"width": 1400, "height": 930})
+                    print(
+                        "Behaviour map passed battle comparison, pytest detail, patch filters and mobile width",
+                        flush=True,
+                    )
                 click("jump-7")
                 expect(page.locator('[data-a="monorepo"]')).to_be_disabled()
                 expect(page.locator('[data-a="repair-module"]')).to_be_disabled()

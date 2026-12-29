@@ -20,6 +20,14 @@ Diff Lens models individual integer comparisons. A flipped result can be intenti
 
 ![Akuma Studio showing the interactive shipping demo](docs/studio.webp)
 
+## See what a patch fixes and breaks
+
+Open **Studio → Lab → Arena → Map Patch A** for the interactive [Behaviour Change Map](docs/BEHAVIOR.md). Select a check to see the before and after results. Filter regressions or search for a specific input. Rule checks include a pytest example.
+
+    akuma impact examples/python examples/lab/incorrect.diff --rules examples/lab/shipping.json --out impact.json
+
+This deliberately flawed patch fixes ₹500 and breaks ₹501. The command exits 1 and saves the evidence. Requires the local Python Docker runner.
+
 ## Which patch actually fixes the bug?
 
 [Agent Battles](docs/BATTLES.md) compares 2–8 submitted Python patches in local Docker. In Studio choose **Agent Battles → Shuffle & test patches**. The bundled fixes both pass the original shipping tests. One breaks at ₹502. Review anonymous scores, inspect the failing pytest example and reveal the names.

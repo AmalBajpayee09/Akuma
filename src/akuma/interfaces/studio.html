@@ -739,6 +739,28 @@
       .tally{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0;font-size:13px}
       .tally b{font-size:18px;margin-left:4px}
       .duel summary{cursor:pointer;font-size:14px}
+      .behavior {min-width:0;margin:16px 0;padding:16px;border:1px solid #414149;border-radius:14px;background:#101114;overflow-wrap:anywhere}
+      .behavior h3 {margin:0 0 4px}
+      .mapTools,.mapLegend,.mapPager {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0}
+      .mapTools input {flex:1;min-width:110px;margin:0;padding:9px}
+      .mapTools select {max-width:100%;color:inherit;background:#24242a;border:1px solid #414149;padding:9px 12px;border-radius:8px}
+      .tiles {display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:5px}
+      .behavior button {min-height:34px;padding:5px;border:1px solid transparent;border-radius:7px;font-size:13px}
+      .tiles button {font-size:17px}
+      .behavior .fixed {color:#76f3ba;background:#113c30}
+      .behavior .regressed {color:#ff9689;background:#4e211f}
+      .behavior .still_failing {color:#ffcf82;background:#402c16}
+      .behavior .still_passing {color:#a1caed;background:#1b3044}
+      .behavior .unverified {color:#d7d5e1;background:#35343f}
+      .behavior button[aria-pressed=true] {border-color:#fff;box-shadow:0 0 0 1px #fff}
+      .mapPager {color:var(--muted);font-size:12px}
+      .mapDetail {display:grid;gap:7px;padding:12px;background:#1c1d22;border-radius:10px;font-size:13px}
+      .mapDetail>* {min-width:0;white-space:normal}
+      .mapDetail strong {justify-self:start;padding:3px 8px;border-radius:5px}
+      .mapDetail code {color:#fff;white-space:pre-wrap;overflow-wrap:anywhere}
+      .mapDetail summary {cursor:pointer}
+      dialog:has(.behavior) {width:min(780px,95%)}
+      .lab:has(.behavior), .lab:has(.behavior) #labResult {min-width:0;grid-template-columns:minmax(0,1fr)}
     </style>
   </head>
   <body>
@@ -1172,6 +1194,94 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
         return `<div class="top"><h1>Workspace setup</h1>${btn("bot-settings","GitHub automation","git")}</div><div class="grid"><div class="card pad flow"><h2>GitHub &amp; Docker</h2><p>Install GitHub CLI and Docker on a disposable Linux x86-64 host. Run these commands from the Akuma checkout.</p><pre><span>docker build -t akuma-runner:local containers</span><span>python scripts/isolation.py</span><span>ollama pull qwen2.5-coder:1.5b</span></pre><p>Start Ollama on 127.0.0.1:11434 for repairs. Studio uses <code>${esc(state.model)}</code>. No vendor key required.</p><p>GitHub projects run offline in Docker. The default image supports self-contained Python tests. Select a repository again to fetch its latest default branch.</p>${btn("repos", "Choose repository", "git")}</div>
 <div class="card pad flow"><h2>Enable repairs</h2><p>Use one documented inclusive threshold or commit explicit examples to <code>.akuma/repair.json</code>. The failing assertion must call the imported function directly.</p><p>Review all proposals. A verified result covers the observed tests only.</p><a class="btn" target="_blank" rel="noreferrer" href="https://github.com/AmalBajpayee09/Akuma/blob/feat/akuma-v0.1/docs/STUDIO.md">Read Studio guide ↗</a>${btn("sample", "Open sample", "play")}</div></div>`;
       }
+      function behaviorPanel(host, map, heading="Behaviour Change Map") {
+        if(!map)return;
+        const states={
+          regressed:["Regressed","↓"], fixed:["Fixed","↑"],
+          still_failing:["Still failing","×"],still_passing:["Still passing","✓"],
+          unverified:["Unverified","?"]
+        };
+        const section=document.createElement("div");
+        section.className="behavior";
+        host.append(section);
+        const labels=Object.keys(map.counts);
+        section.innerHTML=`<h3>${esc(heading)}</h3>
+          <small>One tile per check · select a tile to inspect it</small>
+          <div class="mapTools">
+            <select aria-label="Comparison">${labels.map(k=>`<option>${esc(k)}</option>`).join("")}</select>
+            <input type="search" aria-label="Search checks" placeholder="Find input or test…">
+          </div>
+          <div class="mapLegend"></div><div class="tiles"></div>
+          <div class="mapPager"></div><div class="mapDetail" aria-live="polite"></div>`;
+        const get=q=>section.querySelector(q);
+        const select=get("select"), search=get("input");
+        const detail=get(".mapDetail"), legend=get(".mapLegend"), tiles=get(".tiles");
+        const text=r=>r.probe?"Input "+JSON.stringify(r.probe.input):r.case;
+        let filter="", offset=0, selected=null;
+        const size=60;
+        function draw(){
+          const key=select.value;
+          const q=search.value.trim().toLowerCase();
+          const rows=map.rows.filter(r=>(!filter||r.changes[key].state===filter)&&
+            (!q||(text(r)+" "+r.case).toLowerCase().includes(q)));
+          const counts=map.counts[key];
+          legend.replaceChildren();
+          for(const state of ["",...Object.keys(states)]){
+            const button=document.createElement("button");
+            button.className="mapFilter "+state;
+            button.textContent=state?states[state][0]+" "+counts[state]:"All "+map.total;
+            button.setAttribute("aria-pressed",String(filter===state));
+            button.onclick=()=>{filter=state;offset=0;draw()};
+            legend.append(button);
+          }
+          const visible=rows.slice(offset,offset+size);
+          tiles.replaceChildren();
+          const pager=get(".mapPager");
+          pager.replaceChildren();
+          if(!visible.length){
+            detail.textContent=map.total?"No matching checks.":"No test results available. Review the run evidence.";
+            return;
+          }
+          function inspect(r){
+            selected=r;
+            const change=r.changes[key];
+            for(const [i,button] of Array.from(tiles.children).entries()){
+              button.setAttribute("aria-pressed",String(visible[i]===r));
+            }
+            const probe=r.probe;
+            detail.innerHTML=`<strong class="${change.state}">${states[change.state][0]}</strong>
+              <span>Before · ${esc(r.before)} &nbsp; → &nbsp; ${esc(key)} · ${esc(change.after)}</span>
+              <code>${esc(text(r))}</code>
+              ${probe?`<div>Expected · ${esc(JSON.stringify(probe.expected))}</div>
+                <details><summary>Show pytest example</summary><pre>${esc(probe.pytest)}</pre></details>`:""}
+              ${labels.length>1?`<small>${labels.map(label=>esc(label)+" · "+states[r.changes[label].state][0]).join(" &nbsp; ")}</small>`:""}`;
+          }
+          for(const r of visible){
+            const state=r.changes[key].state;
+            const b=document.createElement("button");
+            b.className=state;
+            b.textContent=states[state][1];
+            b.title=text(r)+" · "+states[state][0];
+            b.setAttribute("aria-label",b.title);
+            b.onclick=()=>inspect(r);
+            tiles.append(b);
+          }
+          if(rows.length>size){
+            for(const [caption,jump] of [["Previous",-size],["Next",size]]){
+              const b=document.createElement("button");
+              b.textContent=caption;
+              b.disabled=offset+jump<0 || offset+jump>=rows.length;
+              b.onclick=()=>{offset+=jump;draw()};
+              pager.append(b);
+            }
+          }
+          pager.append(document.createTextNode((offset+1)+"–"+(offset+visible.length)+" of "+rows.length));
+          inspect(visible.includes(selected)?selected:visible[0]);
+        }
+        select.onchange=()=>{filter="";offset=0;draw()};
+        search.oninput=()=>{offset=0;draw()};
+        draw();
+      }
       function battlePanel() {
         const project = p.id;
         const rule = p.demo ? '{"target":"pricing.ships_free","kind":"at_least","boundary":500,"radius":8}' : "";
@@ -1275,9 +1385,10 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
                 </article>`;
               }).join("");
               board.innerHTML=`<small>${reveal?"Names revealed":"Blind results"} · two runs per tested snapshot</small><h2>${esc(title)}</h2>
-                ${rows}<p>Only complete passes qualify. Equal passes tie. Labels are user supplied. Downloads use anonymous letters. Inspect JSON for private inputs.</p>
+                <div class="battleMap"></div>${rows}<p>Only complete passes qualify. Equal passes tie. Labels are user supplied. Downloads use anonymous letters. Inspect JSON for private inputs.</p>
                 <div class="actions"><button class="primary" id="reveal">${reveal?"Hide names":"Reveal agents"}</button>
                 <button id="scorecard">Save scorecard</button><button id="evidence">Save JSON</button><button id="editBattle">Edit entries</button></div>`;
+              behaviorPanel(board.querySelector(".battleMap"),data.behavior);
               $("reveal").onclick=()=>{renderBoard(!reveal);modal.scrollTop=0};
               $("editBattle").onclick=edit;
               function save(ext,content){
@@ -1313,7 +1424,9 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
           ${field("rule","JSON rule · optional for Arena",3,p.demo ? '{"target":"pricing.ships_free","kind":"at_least","boundary":500,"radius":8}' : "",'{"target":"module.function","kind":"absolute"}')}
           ${btn("counterexample","Find a counterexample","play")}</section>
           <section class="card pad stack"><h2>AKUMA Arena</h2>${btn("battle-open","Agent Battles · blind review","branch")}<p>Paste two unified diffs against this project. Both face the same tests and the rule above.</p>
-          ${field("left","Patch A",5,patch(">="))}${field("right","Patch B",5,patch("=="))}
+          ${field("left","Patch A",5,patch(">="))}
+          ${btn("impact","Map Patch A","branch")}<small>Compare this patch with the baseline using the rule above.</small>
+          ${field("right","Patch B",5,patch("=="))}
           ${btn("arena","Compare patches","play","primary")}</section>
           <section class="card pad stack"><h2>Universal PR Judge</h2><p>Read a public GitHub PR independently of this project. No login or write access. Results cover the selected module only.</p>
           <label>Language <select id="language"><option>python</option><option>javascript</option><option>typescript</option><option>go</option><option>java</option></select></label>
@@ -1354,7 +1467,7 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
       }
       async function experiment(mode) {
         const result = $("labResult");
-        const inputs={"repair-module":["repairLanguage","repairSource"],monorepo:[],judge:["url","include","language"],arena:["left","right","rule"],counterexample:["rule"],mutation:["rule","left","source"],passport:["rule","left"],"replay-passport":["record"],ghost:["journey"],timeline:["test","good","bad","paths"]};
+        const inputs={"repair-module":["repairLanguage","repairSource"],monorepo:[],judge:["url","include","language"],arena:["left","right","rule"],impact:["left","rule"],counterexample:["rule"],mutation:["rule","left","source"],passport:["rule","left"],"replay-passport":["record"],ghost:["journey"],timeline:["test","good","bad","paths"]};
         const fields = Object.fromEntries(inputs[mode].map(k=>[k==="paths"?"include":k==="repairLanguage"?"language":k==="repairSource"?"source":k,$(k).value]));
         if(mode==="repair-module") fields.local_model=$("localModel").checked;
         result.innerHTML = '<p class="waiting loading">Preparing isolated runs…</p>';
@@ -1380,7 +1493,10 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
           result.innerHTML = `<section class="card pad stack"><h2>${esc(title)}</h2>
             ${lines.map(line=>"<div>"+esc(line)+"</div>").join("")}
             ${small ? "<pre>"+esc(small.pytest)+"</pre>" : ""}
-            ${btn("lab-save","Save JSON report")}<details><summary>Run evidence</summary><pre>${esc(lastLab)}</pre></details></section>`;
+            <div class="maps"></div>${btn("lab-save","Save JSON report")}<details><summary>Run evidence</summary><pre>${esc(lastLab)}</pre></details></section>`;
+          const maps=result.querySelector(".maps");
+          behaviorPanel(maps,data.behavior,data.feature==="judge"?"Original suite · Behaviour Change Map":undefined);
+          behaviorPanel(maps,data.proposed?.behavior,"Proposed suite · Behaviour Change Map");
         } catch (e) { result.textContent=e.message; }
         result.scrollIntoView({block:"nearest"});
       }
@@ -1644,7 +1760,7 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
           }
           if (a === "lab") return p ? laboratory() : toast("Select a project first.");
           if(a.startsWith("jump-")) return modal.querySelectorAll(".lab > section")[Number(a.slice(5))].scrollIntoView();
-          if (["arena","counterexample","judge","timeline","mutation","passport","replay-passport","ghost","monorepo","repair-module"].includes(a)) {
+          if (["arena","impact","counterexample","judge","timeline","mutation","passport","replay-passport","ghost","monorepo","repair-module"].includes(a)) {
             posting = true;
             return await experiment(a);
           }
