@@ -1,11 +1,12 @@
 """Read-only historical comparisons. No repository code runs on the host."""
 
+import difflib
 import json
 import tempfile
 from pathlib import Path
 
 from upstream import CASES, prepare, fetch
-from akuma.lab import engine, judge
+from akuma.lab import engine, judge, tools
 
 
 def main():
@@ -66,6 +67,22 @@ def main():
         flush=True,
     )
     assert results["winners"] == ["proposed"]
+    path = "boltons/strutils.py"
+    patch = "".join(
+        difflib.unified_diff(
+            base[path].decode().splitlines(True),
+            head[path].decode().splitlines(True),
+            "a/" + path,
+            "b/" + path,
+        )
+    ).encode()
+    passport = tools.seal(base, rule, patch)
+    replay = tools.replay(base, json.loads(json.dumps(passport)))
+    assert replay["witness"]["input"] == 1024
+    print("Boltons passport replay", replay["verdict"], flush=True)
+    mutation = tools.mutate(head, path, limit=3, rule=rule)
+    assert len(mutation["mutations"]) == 3 and mutation["score"] is not None
+    print("Boltons mutation", [m["status"] for m in mutation["mutations"]], flush=True)
     with tempfile.TemporaryDirectory() as tmp:
         root, _ = prepare(Path(tmp), CASES[1])
         original = engine.read(root)
@@ -93,7 +110,7 @@ def main():
             and abs(second["baseline"]["counterexample"]["smallest"]["input"]) == 3600
         )
     Path("lab-results.json").write_text(
-        json.dumps([review, source, bad, results, second], indent=2)
+        json.dumps([review, source, bad, results, second, replay, mutation], indent=2)
     )
 
 

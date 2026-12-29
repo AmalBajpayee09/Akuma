@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Shipping check</title>
+<label>Total <input type="number" id="total"></label>
+<button id="quote">Check shipping</button><output id="result"></output>
+<script>
+document.querySelector('#quote').onclick = () => {
+  document.querySelector('#result').textContent =
+    Number(document.querySelector('#total').value) >= 500 ? 'Free shipping' : 'Standard shipping';
+};
+</script></html>

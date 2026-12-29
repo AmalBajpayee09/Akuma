@@ -217,7 +217,12 @@ def compare(before, after):
         if after["verdict"] == "FAIL"
         else "PASS"
     )
-    return dict(verdict=verdict, fixed=fixed, regressions=broken, missing=missing)
+    return {
+        "verdict": verdict,
+        "fixed": fixed,
+        "regressions": broken,
+        "missing": missing,
+    }
 
 
 def arena(base, candidates, rule=None, repeats=2):
@@ -236,11 +241,11 @@ def arena(base, candidates, rule=None, repeats=2):
         ]
         if modified:
             rows.append(
-                dict(
-                    label=label,
-                    verdict="DISQUALIFIED",
-                    protected_changes=sorted(modified),
-                )
+                {
+                    "label": label,
+                    "verdict": "DISQUALIFIED",
+                    "protected_changes": sorted(modified),
+                }
             )
             continue
         run = trial(files, image, rule, repeats)
@@ -258,13 +263,13 @@ def arena(base, candidates, rule=None, repeats=2):
             -len(row.get("fixed", [])),
         )
     )
-    return dict(
-        feature="arena",
-        image=image,
-        baseline=before,
-        candidates=rows,
-        winners=[r["label"] for r in rows if r["verdict"] == "PASS"],
-    )
+    return {
+        "feature": "arena",
+        "image": image,
+        "baseline": before,
+        "candidates": rows,
+        "winners": [r["label"] for r in rows if r["verdict"] == "PASS"],
+    }
 
 
 def counterexample(files, rule):

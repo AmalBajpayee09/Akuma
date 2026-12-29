@@ -253,3 +253,11 @@ including invalid-URL handling, sample fix, replay and mobile navigation.
 
 Windows validation found a temporary-directory alias mismatch in Lab.
 Resolve the snapshot root before the containment check on every platform.
+
+### Four CLI experiments · 29 December 2026 IST
+
+Added first-parent regression tracing, comparison mutation testing, paired
+failure/fix passports and offline Chromium journeys. Ghost checkout passed at
+1366×768 and 390×844. A deliberately incorrect expectation failed at step 3
+in both views. Expanded historical CI to replay the Boltons passport and
+measure three comparison mutations. No release or upstream edits.

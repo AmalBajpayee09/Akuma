@@ -1,0 +1,5 @@
+[
+  {"action":"fill","selector":"#total","value":"500"},
+  {"action":"click","selector":"#quote"},
+  {"action":"expect","selector":"#result","value":"Free shipping"}
+]

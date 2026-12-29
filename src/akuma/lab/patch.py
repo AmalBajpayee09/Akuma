@@ -1,6 +1,7 @@
 """Exact-context unified diffs for existing Python files. No shell, no filesystem writes."""
 
 import re
+
 from akuma.lab.engine import protected
 
 

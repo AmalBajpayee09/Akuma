@@ -6,4 +6,4 @@ include examples/web/pytest.ini examples/web/test_checkout.py
 include scripts/linked.py
 include containers/Dockerfile containers/requirements.txt
 include requirements-linux-py312.txt SECURITY.md
-include examples/lab/*.json examples/lab/*.diff
+include examples/lab/*.html examples/lab/*.json examples/lab/*.diff

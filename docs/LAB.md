@@ -35,3 +35,24 @@ The first release covers indexed Python and pytest configuration only. Each list
 | Humanize time | 6/9 | 9/9 | The upstream fix passed the selected examples around hour boundaries. |
 
 Separately, Judge ran 16 original tests and 17 proposed tests on Boltons. The new test_bytes2human failed on the base and passed on the head. These are focused comparisons, not complete upstream CI runs.
+
+## Four additional CLI experiments
+
+**Bug Passport** records a repeatable failing input, rule, diff, snapshot fingerprint, image ID and test outcomes. Replay runs both sides again. Keep the original source and image available. The checksum detects accidental changes. It provides no publisher authentication. Inspect the JSON for private data before sharing.
+
+    akuma passport examples/python --rules examples/lab/shipping.json --patch examples/inclusive.diff --out bug.json
+    akuma replay-passport examples/python bug.json
+
+**Test the Tests** starts with a passing suite and changes one comparison at a time. A surviving change can signal a missing test or equivalent behavior. Inspect the reported line and operator. The score excludes inconclusive runs. The limit is 1–20 mutations.
+
+    akuma mutate ./passing-project --source pricing.py --limit 5
+
+**Time Machine** reads a trusted local Git repository without a checkout. Supply full 40-character commit IDs, a pytest node and the necessary source and test paths. It uses the failing endpoint's tests across up to 12 first-parent commits. All selected sources must exist throughout. The first observed failure identifies a revision to investigate.
+
+    akuma time-machine ./repo --good GOOD_SHA --bad BAD_SHA --test test_pricing.py::test_boundary --include pricing.py --include test_pricing.py
+
+**Ghost User** runs a reviewed, self-contained HTML file with inline assets in local Chromium. Only use your own trusted pages. The browser is offline and runs outside Docker. A journey has 1–20 fill, click or expect steps and ends with a visible text check. Desktop and phone-sized browser contexts start fresh. No external sites, real accounts or secrets are needed.
+
+    python -m pip install ".[browser]"
+    python -m playwright install chromium
+    akuma ghost examples/lab/checkout.html examples/lab/journey.json --trusted-local

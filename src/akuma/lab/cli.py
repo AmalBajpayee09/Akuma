@@ -1,3 +1,4 @@
+# ruff: noqa: B008 -- Typer option declarations are inspected at registration.
 import json
 import subprocess
 import tarfile
@@ -5,9 +6,11 @@ from pathlib import Path
 
 import httpx
 import typer
+
 from akuma.interfaces.github import Problem
-from akuma.lab import engine
-from akuma.lab.judge import judge as evaluate, remote
+from akuma.lab import engine, tools
+from akuma.lab.judge import judge as evaluate
+from akuma.lab.judge import remote
 from akuma.lab.patch import apply
 
 
@@ -21,6 +24,8 @@ def emit(operation, out):
         typer.echo(raw)
     except (
         OSError,
+        SyntaxError,
+        RecursionError,
         ValueError,
         TypeError,
         RuntimeError,
@@ -99,6 +104,82 @@ def judge(
     emit(run, out)
 
 
+def mutate(
+    repo: Path,
+    source: str = typer.Option(...),
+    limit: int = typer.Option(5, min=1, max=20),
+    rules: Path | None = None,
+    out: Path | None = None,
+):
+    """Change comparisons one at a time and measure which changes tests catch."""
+    emit(
+        lambda: tools.mutate(engine.read(repo), source, limit, engine.load_rule(rules)),
+        out,
+    )
+
+
+def time_machine(
+    repo: Path,
+    good: str = typer.Option(...),
+    bad: str = typer.Option(...),
+    test: str = typer.Option(...),
+    include: list[str] = typer.Option(...),
+    out: Path | None = None,
+):
+    """Locate the first observed failing revision in a trusted local Git history."""
+    emit(lambda: tools.timeline(repo, good, bad, test, include), out)
+
+
+def passport(
+    repo: Path,
+    rules: Path = typer.Option(...),
+    patch: Path = typer.Option(...),
+    out: Path = typer.Option(...),
+):
+    """Record a failing rule and verified patch. The output contains source changes."""
+
+    def run():
+        if patch.stat().st_size > 128000:
+            raise ValueError
+        return tools.seal(
+            engine.read(repo), engine.load_rule(rules), patch.read_bytes()
+        )
+
+    emit(run, out)
+
+
+def replay_passport(repo: Path, record: Path, out: Path | None = None):
+    """Reproduce both sides with the same Python snapshot and Docker image."""
+
+    def run():
+        if record.stat().st_size > 8000000:
+            raise ValueError
+        return tools.replay(engine.read(repo), json.loads(record.read_bytes()))
+
+    emit(run, out)
+
+
+def ghost(
+    page: Path,
+    journey: Path,
+    trusted_local: bool = typer.Option(False, "--trusted-local"),
+    out: Path | None = None,
+):
+    """Check a reviewed standalone HTML journey at desktop and phone viewport sizes."""
+    from akuma.lab.ghost import ghost as check
+
+    emit(lambda: check(page, journey, trusted_local), out)
+
+
 def register(app):
-    for func in (arena, counterexample, judge):
+    for func in (
+        arena,
+        counterexample,
+        judge,
+        mutate,
+        time_machine,
+        passport,
+        replay_passport,
+        ghost,
+    ):
         app.command()(func)

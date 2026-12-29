@@ -1,21 +1,23 @@
 """Read-only pull request comparison. Never check out or execute a Git ref on the host."""
 
 import ast
-from collections import Counter
 import os
-from pathlib import Path
 import re
 import tempfile
+from collections import Counter
+from pathlib import Path
+
 import httpx
-from akuma.interfaces.github import GitHub, SHA
+
+from akuma.interfaces.github import SHA, GitHub
 from akuma.lab.engine import (
-    read,
-    protected,
     CONFIG,
     compare,
-    trial,
-    image_id,
     fingerprint,
+    image_id,
+    protected,
+    read,
+    trial,
 )
 
 
@@ -90,20 +92,20 @@ def judge(base, head, rule=None):
         verdict = "REVIEW"
     else:
         verdict = "CHECKS_PASSED"
-    return dict(
-        feature="judge",
-        image=image,
-        verdict=verdict,
-        flags=flags,
-        changed=changed,
-        base=fingerprint(base),
-        head=fingerprint(head),
-        original=dict(before=baseline, after=candidate, **delta),
-        proposed=proposed,
-        median_delta_ms=round(candidate["median_ms"] - baseline["median_ms"], 2)
+    return {
+        "feature": "judge",
+        "image": image,
+        "verdict": verdict,
+        "flags": flags,
+        "changed": changed,
+        "base": fingerprint(base),
+        "head": fingerprint(head),
+        "original": dict(before=baseline, after=candidate, **delta),
+        "proposed": proposed,
+        "median_delta_ms": round(candidate["median_ms"] - baseline["median_ms"], 2)
         if "median_ms" in candidate and "median_ms" in baseline
         else None,
-    )
+    }
 
 
 def remote(url, include=(), pins=None, *, allow_token=True):
@@ -142,11 +144,11 @@ def remote(url, include=(), pins=None, *, allow_token=True):
             snapshots.append(read(dest, include))
     return (
         *snapshots,
-        dict(
-            url=url,
-            base_sha=pair[0],
-            head_sha=pair[1],
-            pr_files=meta["changed_files"],
-            scope=list(include) or "indexed Python snapshot",
-        ),
+        {
+            "url": url,
+            "base_sha": pair[0],
+            "head_sha": pair[1],
+            "pr_files": meta["changed_files"],
+            "scope": list(include) or "indexed Python snapshot",
+        },
     )

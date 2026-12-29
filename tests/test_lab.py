@@ -2,11 +2,12 @@
 
 import base64
 import json
+
 import pytest
 from typer.testing import CliRunner
 
-from akuma.interfaces.cli import app
 from akuma.core import service
+from akuma.interfaces.cli import app
 from akuma.lab import engine, judge
 from akuma.lab.patch import apply
 from akuma.runtime.runner import command, execute
@@ -109,10 +110,12 @@ def test_no_implicit_remote():
 
 
 def test_studio_lab(laboratory, tmp_path):
+    from types import SimpleNamespace
+
     from fastapi.testclient import TestClient
+
     from akuma.interfaces.api import create_app
     from akuma.interfaces.studio import Studio
-    from types import SimpleNamespace
 
     root = tmp_path / "project"
     root.mkdir()
@@ -124,13 +127,13 @@ def test_studio_lab(laboratory, tmp_path):
     with TestClient(
         create_app(studio, token, studio=True), base_url="http://127.0.0.1:8765"
     ) as c:
-        job = dict(
-            project="mine",
-            mode="arena",
-            left=FIX.decode(),
-            right=FIX.decode().replace(">= 3", "== 3"),
-            rule=RULE.model_dump_json() + " " * 1100,
-        )
+        job = {
+            "project": "mine",
+            "mode": "arena",
+            "left": FIX.decode(),
+            "right": FIX.decode().replace(">= 3", "== 3"),
+            "rule": RULE.model_dump_json() + " " * 1100,
+        }
         assert c.post("/lab", json=job).status_code == 401
         c.headers["Authorization"] = "Bearer " + token
         assert c.post("/lab", json={**job, "project": "wrong"}).status_code == 409
@@ -139,3 +142,67 @@ def test_studio_lab(laboratory, tmp_path):
         assert c.post("/lab", json=job).json()["winners"] == ["A"]
         assert c.post("/action", json=job).status_code == 413
         assert c.post("/lab", json={**job, "rule": "x" * 300001}).status_code == 413
+
+
+def test_mutants_and_passport(laboratory):
+    from akuma.lab import tools
+
+    fixed = apply(BASE, FIX)
+    assert tools.mutate(fixed, "value.py")["score"] == 0
+    assert tools.mutate(fixed, "value.py", rule=RULE)["score"] == 1
+    doc = tools.seal(BASE, RULE, FIX)
+    assert tools.replay(BASE, doc)["witness"]["input"] == 3
+    doc["payload"]["patch"] = "tampered"
+    with pytest.raises(ValueError):
+        tools.replay(BASE, doc)
+
+
+def test_history(tmp_path, laboratory):
+    import subprocess
+
+    from akuma.lab import tools
+
+    root = tmp_path / "history"
+    root.mkdir()
+
+    def git(*args):
+        return (
+            subprocess.check_output(
+                [
+                    "git",
+                    "-c",
+                    "user.name=Lab",
+                    "-c",
+                    "user.email=test@example.invalid",
+                    "-c",
+                    "core.autocrlf=false",
+                    "-c",
+                    "commit.gpgsign=false",
+                    *args,
+                ],
+                cwd=root,
+            )
+            .decode()
+            .strip()
+        )
+
+    git("init", "-q")
+    commits = []
+    for value in (False, True, True):
+        (root / "value.py").write_bytes(f"def eligible(x): return {value}\n".encode())
+        (root / "test_value.py").write_bytes(BASE["test_value.py"])
+        git("add", ".")
+        git("commit", "--allow-empty", "-qm", "revision")
+        commits.append(git("rev-parse", "HEAD"))
+    r = tools.timeline(
+        root, commits[0], commits[-1], "test_value.py::test_negative", list(BASE)
+    )
+    assert r["first_failure"] == commits[1]
+    assert git("status", "--porcelain") == ""
+
+
+def test_ghost_requires_trust():
+    from akuma.lab.ghost import ghost
+
+    with pytest.raises(ValueError):
+        ghost(None, None, False)
