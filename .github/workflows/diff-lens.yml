@@ -1,0 +1,12 @@
+name: AKUMA Diff Lens
+on: [pull_request, push]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  lens:
+    if: github.event_name == 'pull_request' || !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: AmalBajpayee09/Akuma@ccde05913b160337886ec3b8d702361890019f36

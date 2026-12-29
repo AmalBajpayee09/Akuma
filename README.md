@@ -22,6 +22,11 @@ Diff Lens models individual integer comparisons. A flipped result can be intenti
 
 ## Automatic checks
 
+**Get Diff Lens on every PR.** Copy [this workflow](.github/workflows/diff-lens.yml) into your repository at `.github/workflows/diff-lens.yml`. Open the AKUMA Diff Lens run summary to see changed inputs. It uses read-only permissions and needs no checkout of the PR, App registration, Docker or model. Push runs inspect the tip commit only. GitHub Actions usage limits apply.
+
+For an offline terminal review after installing AKUMA, run `git diff | akuma lens` or `akuma lens examples/inclusive.diff --json`.
+
+
 [Set up the local GitHub App](docs/GITHUB_APP.md) for automatic PR reviews, inline suggestions and opt-in draft fixes.
 
 [Watch local edits or enable push and pull request checks](docs/AUTOMATION.md). Use **Watch pushes** in Studio for the selected GitHub branch. See [dependency-aware workspaces](docs/WORKSPACE.md) for offline builds with prepared images.

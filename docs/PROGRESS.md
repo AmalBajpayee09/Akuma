@@ -560,3 +560,11 @@ The PR path checks the event head and base against current metadata before
 writing the job summary. Push checks inspect the tip commit only. Replayed
 the two historical diffs and GitHub revision IDs through the PR report
 function with local event data. No upstream code ran or comments were sent.
+
+### Pinned workflow · 30 December 2026 IST
+
+ccde059 passed 139 local tests. Its [hosted composite action](https://github.com/AmalBajpayee09/Akuma/actions/runs/52591931668/job/162735396672)
+read the push tip and wrote the job summary with zero findings. Moved that
+smoke job into a copyable pull_request and push workflow pinned to ccde059.
+It requires no subject checkout. PR metadata was exercised through replay,
+not a live App installation. No release or tag was created.

@@ -43,3 +43,21 @@ output to five examples within 500,000 bytes of patch text. The App checks
 the first 100 files. Binary and omitted patches, unsafe display paths,
 multi-line changes and unsupported syntax can be missed. CLI and App support
 simple ASCII paths for Python, JavaScript, TypeScript, Java and Go.
+
+## GitHub Action
+
+Copy [diff-lens.yml](../.github/workflows/diff-lens.yml) to the same path in
+your repository. Keep the full commit pin when copying. Remove push from
+the trigger list to review PRs only. On GitHub-hosted Ubuntu the action
+uses Python 3 and the GitHub CLI already on the runner. It needs a GitHub
+connection and uses the workflow token. The subject repository stays
+off the runner unless another step checks it out.
+
+Open Actions, select AKUMA Diff Lens, then open the run summary. The table
+contains at most five examples from the first 100 files and 500,000 patch
+bytes. The action exposes findings (displayed count) and limited (known
+omissions or caps). A zero count or false limited flag does not establish
+full coverage. No PR comment, merge or repair is requested. If either
+revision moved during a PR check, use the latest event. A push run examines
+only its last commit. Branch deletions are skipped. For opt-in comments and
+verified draft repairs use the [App](GITHUB_APP.md).
