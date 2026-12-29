@@ -67,7 +67,7 @@ For history and live browser journeys, grant access to a trusted checkout and a 
     python -m playwright install chromium
     akuma studio --history-repo ./my-project --app-port 3000
 
-Time Machine reads the named checkout independently of the selected GitHub snapshot. Fill in the revision pair, pytest node and all necessary Python paths. Ghost User defaults to a bundled checkout. With an app port, it loads the root of that IPv4 loopback server in two clean Chromium contexts. Only use a disposable app you own. The bridge accepts up to 80 same-origin GET requests per viewport, each up to 2 MB. Authentication is opt-in as described below. Redirects, WebSockets and writes are unsupported. Keep sensitive data out of journey fields. The browser runs locally outside Docker.
+Time Machine reads the named checkout independently of the selected GitHub snapshot. Fill in the revision pair, pytest node and all necessary Python paths. Ghost User defaults to a bundled checkout. With an app port, it loads the root of that IPv4 loopback server in two clean Chromium contexts. Only use a disposable app you own. The bridge accepts up to 80 same-origin GET requests per viewport, each up to 2 MB. Authentication is opt-in as described below. Redirects and WebSockets are unsupported. Writes require an explicit startup permission. Keep sensitive data out of journey fields. The browser runs locally outside Docker.
 
 Run scripts/check_studio.py with Playwright installed in the project environment and PLAYWRIGHT_BROWSERS_PATH=0 during Chromium installation. Run scripts/check_dynamic.py to check a disposable local app with external JavaScript and a JSON-free pricing endpoint.
 
@@ -113,7 +113,7 @@ Use a disposable session from your own test app. Set AKUMA_GHOST_AUTH privately 
     akuma ghost-app journey.json --origin https://staging.example.org --auth cookie
     akuma studio --app-port 3000 --ghost-auth bearer
 
-Studio also accepts --app-origin for an authorized HTTPS origin. Choose one target. The server bridges only GET requests from the two isolated browser contexts to that origin and adds the test session there. The report contains the origin, auth mode and outcomes. Only trusted apps should be used since they receive the credential. Redirects, third-party origins, form submissions, interactive login and session renewal are outside this mode.
+Studio also accepts --app-origin for an authorized HTTPS origin. Choose one target. The default configuration bridges only GET requests from the two isolated browser contexts to that origin and adds the test session there. The report contains the origin, auth mode and outcomes. Only trusted apps should be used since they receive the credential. Redirects, third-party origins, interactive login and session renewal are outside this mode.
 
 The Python calls rule also accepts nested JSON objects and arrays, nulls and finite numbers. Nested structures are limited to five levels and 32 entries per container. Output comparison preserves JSON types including boolean versus integer.
 
@@ -138,3 +138,12 @@ Monorepo discovers conventional pytest, Node .test and .spec, JUnit and Go test 
 The cross-language workflow runs a mixed five-package workspace with controlled faults and the complete Go x/sync repository at fe3591bd8a96873abc98bb9d2d5c62f27efca3e9. TypeScript uses the VS Code numbers module with a controlled arithmetic error. The other four repair fixtures are small shipping tests. Forward and reversed snapshot comparisons exercise acceptance and blocking.
 
 [Docker benchmark evidence for commit 076b238](https://github.com/AmalBajpayee09/Akuma/actions/runs/52500059740) records five passing repairs, five blocked reversals, 10 checks across the mixed workspace, and 31 passing Go checks with no skips. This is a bounded benchmark using four small repair fixtures and one upstream TypeScript module. The whole-repository run covers Go x/sync. Kubernetes and VS Code benchmarks cover selected modules.
+
+### Opt-in browser writes
+
+Use disposable test data. Each journey runs on two viewports, so a successful action can write twice. Keep the credential in AKUMA_GHOST_AUTH and grant the minimum route needed on startup. Only the app you name will receive it.
+
+    akuma ghost-app journey.json --port 3000 --auth bearer --allow-action "POST /profile"
+    akuma studio --app-port 3000 --ghost-auth cookie --allow-action "PATCH /settings"
+
+By default the bridge only reads. Repeat --allow-action for additional exact POST, PUT, PATCH or DELETE endpoints. Query strings, wildcard routes, redirects and uploads are blocked. Up to ten approved JSON, text or URL-encoded writes per viewport are supported. The journey must perform a successful write when permissions are supplied. Use click, check, select, press, fill and a final expect. The report records route, method and outcome without request bodies or headers.

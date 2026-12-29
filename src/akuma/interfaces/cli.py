@@ -331,6 +331,7 @@ def studio(
     module_root: Path | None = None,
     app_origin: str | None = None,
     ghost_auth: str = "none",
+    allow_action: list[str] = typer.Option(None),
     app_port: int | None = typer.Option(
         None,
         min=1024,
@@ -346,10 +347,12 @@ def studio(
     from akuma.interfaces.studio import Studio
 
     token = secrets.token_urlsafe(32)
-    from akuma.lab.ghost import target
+    from akuma.lab.ghost import target, permissions
 
     try:
         target(app_port, app_origin, ghost_auth)
+        if permissions(allow_action) and ghost_auth == "none":
+            raise ValueError
     except ValueError as exc:
         raise typer.BadParameter(
             "Check app origin, port and authentication mode."
@@ -357,7 +360,15 @@ def studio(
     if app_port == port:
         raise typer.BadParameter("Choose a different app port.")
     server = create_app(
-        Studio(model, history_repo, app_port, app_origin, ghost_auth, module_root),
+        Studio(
+            model,
+            history_repo,
+            app_port,
+            app_origin,
+            ghost_auth,
+            module_root,
+            allow_action,
+        ),
         token,
         port,
         studio=True,

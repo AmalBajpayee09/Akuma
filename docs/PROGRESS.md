@@ -326,3 +326,12 @@ The separate upstream workflow verifies full pinned Git blob inventories
 before launching Kubernetes Go packages and the VS Code Node unit suite.
 A full tree scan is not evidence that all upstream tests passed. Workload
 results and setup failures remain visible in the dedicated workflow.
+
+### Authenticated actions and checkout fidelity · 29 December 2026 IST
+
+Tested an authenticated profile form in local Chromium at desktop and phone
+sizes. Unapproved submissions were blocked. With POST /profile explicitly
+enabled both writes succeeded. Bearer and cookie read checks still passed
+without sending requests to the second origin. The VS Code checkout in
+52526803768 differed from stored Git blobs. Restore exact pinned bytes
+before comparing again and expose limited diagnostics on these public runs.

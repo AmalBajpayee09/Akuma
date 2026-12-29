@@ -184,6 +184,7 @@ def ghost_app(
     port: int | None = None,
     origin: str | None = None,
     auth: str = "none",
+    allow_action: list[str] = typer.Option(None),
     out: Path | None = None,
 ):
     """Check an authorized local port or HTTPS origin with a disposable test session."""
@@ -192,7 +193,9 @@ def ghost_app(
     def run():
         if not port and not origin:
             raise ValueError("choose an app")
-        return ghost(None, journey, True, port=port, site=origin, auth=auth)
+        return ghost(
+            None, journey, True, port=port, site=origin, auth=auth, actions=allow_action
+        )
 
     emit(run, out)
 

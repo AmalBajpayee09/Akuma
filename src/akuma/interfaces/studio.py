@@ -171,7 +171,9 @@ class Studio:
         app_origin=None,
         ghost_auth="none",
         module_root=None,
+        allow_action=None,
     ):
+        self.allow_action = allow_action or []
         self.module_root = module_root.resolve(strict=True) if module_root else None
         self.app_origin = app_origin
         self.ghost_auth = ghost_auth
@@ -350,6 +352,7 @@ def routes(app, studio):
             app_port=studio.app_port,
             app_origin=studio.app_origin,
             ghost_auth=studio.ghost_auth,
+            actions=studio.allow_action,
             login=g.login,
             code=g.code,
             connecting=g.connecting,
@@ -412,6 +415,7 @@ def routes(app, studio):
                         port=studio.app_port,
                         site=studio.app_origin,
                         auth=studio.ghost_auth,
+                        actions=studio.allow_action,
                     )
             if job.mode == "judge":
                 a, b, source = judge.remote(
@@ -457,7 +461,9 @@ def routes(app, studio):
             raise
         except (TypeError, KeyError, ValueError, AttributeError) as exc:
             if job.mode in ("monorepo", "repair-module"):
-                raise Problem("Check module root, selected language and source path.") from exc
+                raise Problem(
+                    "Check module root, selected language and source path."
+                ) from exc
             if job.mode == "timeline":
                 raise Problem(
                     "Check full hashes, first-parent distance and Python paths."

@@ -46,7 +46,7 @@ def main(profile, folder):
     assert git("rev-parse", "FETCH_HEAD").decode().strip() == sha
     git("checkout", "--detach", "-q", sha)
     rows = git("ls-tree", "-rz", sha).rstrip(b"\0").split(b"\0")
-    count = tests = submodules = 0
+    count = tests = submodules = restored = 0
     for row in rows:
         meta, name = row.split(b"\t", 1)
         mode, kind, oid = meta.split()
@@ -55,6 +55,17 @@ def main(profile, folder):
             continue
         path = root / name.decode()
         data = str(path.readlink()).encode() if mode == b"120000" else path.read_bytes()
+        if (
+            mode != b"120000"
+            and hashlib.sha1(
+                b"blob " + str(len(data)).encode() + b"\0" + data, usedforsecurity=False
+            ).hexdigest()
+            != oid.decode()
+        ):
+            # Checkout attributes may convert line endings. Restore the exact pinned bytes.
+            data = git("cat-file", "blob", oid.decode())
+            path.write_bytes(data)
+            restored += 1
         assert (
             hashlib.sha1(
                 b"blob " + str(len(data)).encode() + b"\0" + data, usedforsecurity=False
@@ -67,6 +78,7 @@ def main(profile, folder):
         "repository": repo,
         "revision": sha,
         "verified_blobs": count,
+        "restored": restored,
         "submodules": submodules,
         "test_files_in_tree": tests,
     }
@@ -86,7 +98,23 @@ def main(profile, folder):
         )
     else:
         subprocess.run(["docker", "pull", image], check=True, timeout=240)
-    result = verify(root, profile, image, 900, 11264)
+    from akuma.lab import workspace
+
+    original = workspace.execute
+
+    def public_run(*args):
+        meta, log = original(*args)
+        # Only these two public benchmark checkouts. Never emit private workspace logs.
+        print(
+            "PUBLIC SAMPLE", json.dumps(log[:1400] + " ... " + log[-1800:]), flush=True
+        )
+        return meta, log
+
+    workspace.execute = public_run
+    try:
+        result = verify(root, profile, image, 900, 11264)
+    finally:
+        workspace.execute = original
     report["execution"] = result
     print("NATIVE", result, flush=True)
     save()

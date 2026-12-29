@@ -44,3 +44,15 @@ def test_offline(tmp_path, monkeypatch, profile):
     monkeypatch.setattr(w, "execute", transport)
     result = w.verify(tmp_path, profile, "fixture:local")
     assert result["verdict"] == "INCONCLUSIVE" and "mock token" not in str(result)
+
+
+def test_browser_permissions():
+    from akuma.lab.ghost import permissions
+
+    for spec in ("GET /", "POST /a?x=1", "POST //bad", "PATCH /a/../b", "DELETE *"):
+        with pytest.raises(ValueError):
+            permissions([spec])
+    assert permissions(["POST /order", "PATCH /a"]) == {
+        ("POST", "/order"),
+        ("PATCH", "/a"),
+    }

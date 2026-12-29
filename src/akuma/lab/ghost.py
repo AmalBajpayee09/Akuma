@@ -12,7 +12,7 @@ from akuma.core.models import digest
 
 class Step(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    action: Literal["click", "fill", "expect"]
+    action: Literal["click", "fill", "expect", "check", "select", "press"]
     selector: str = Field(min_length=1, max_length=160)
     value: str = Field(default="", max_length=500)
 
@@ -34,7 +34,24 @@ def target(port=None, site=None, auth="none"):
     return f"http://127.0.0.1:{port}/" if port else None
 
 
-def ghost(page_file, journey, trusted, *, port=None, site=None, auth="none"):
+def permissions(actions):
+    allowed = set()
+    for item in actions or ():
+        if (
+            not re.fullmatch(r"(POST|PUT|PATCH|DELETE) /[A-Za-z0-9_/-]{1,200}", item)
+            or "//" in item
+        ):
+            raise ValueError("specify one method and exact path")
+        allowed.add(tuple(item.split(" ")))
+    return allowed
+
+
+def ghost(
+    page_file, journey, trusted, *, port=None, site=None, auth="none", actions=()
+):
+    allowed = permissions(actions)
+    if allowed and (not trusted or auth == "none"):
+        raise ValueError("actions need an authorized session")
     origin = target(port, site, auth)
     headers = {}
     if auth != "none":
@@ -81,26 +98,58 @@ def ghost(page_file, journey, trusted, *, port=None, site=None, auth="none"):
                 offline=True,
             )
             requests = []
+            writes = []
+            blocked = []
 
-            def serve(route, request, seen=requests):
+            def serve(route, request, seen=requests, sent=writes, denied=blocked):
                 req = route.request
-                if (
-                    not origin
-                    or not req.url.startswith(origin)
-                    or req.method != "GET"
-                    or len(seen) >= 80
-                ):
+                if not origin or not req.url.startswith(origin) or len(seen) >= 80:
                     return route.abort()
                 seen.append(req.url)
+                content = None
+                outgoing = headers.copy()
+                if req.method != "GET":
+                    key = (req.method, req.url[len(origin) - 1 :])
+                    content = req.post_data_buffer or b""
+                    kind = (
+                        req.headers.get("content-type", "")
+                        .split(";")[0]
+                        .strip()
+                        .lower()
+                    )
+                    if (
+                        key not in allowed
+                        or len(sent) >= 10
+                        or len(content) > 64000
+                        or (
+                            content
+                            and kind
+                            not in (
+                                "application/json",
+                                "application/x-www-form-urlencoded",
+                                "text/plain",
+                            )
+                        )
+                    ):
+                        denied.append(True)
+                        return route.abort()
+                    sent.append({"action": " ".join(key), "ok": False})
+                    outgoing["Origin"] = origin.rstrip("/")
+                    if kind:
+                        outgoing["Content-Type"] = kind
+
                 try:
                     with httpx.stream(
-                        "GET",
+                        req.method,
                         req.url,
-                        headers=headers,
+                        content=content,
+                        headers=outgoing,
                         trust_env=False,
                         follow_redirects=False,
                         timeout=3,
                     ) as response:
+                        if req.method != "GET":
+                            sent[-1]["ok"] = response.is_success
                         if 300 <= response.status_code < 400:
                             return route.abort()
                         data = bytearray()
@@ -139,16 +188,29 @@ def ghost(page_file, journey, trusted, *, port=None, site=None, auth="none"):
                     item = page.locator(s.selector)
                     if s.action == "click":
                         item.click()
+                    elif s.action == "select":
+                        item.select_option(s.value)
+                    elif s.action == "check":
+                        item.check()
+                    elif s.action == "press":
+                        item.press(s.value)
                     elif s.action == "fill":
                         item.fill(s.value)
                     else:
                         expect(item).to_be_visible(timeout=3000)
                         expect(item).to_contain_text(s.value, timeout=3000)
-                if not errors:
+                if (
+                    not errors
+                    and not blocked
+                    and all(x["ok"] for x in writes)
+                    and (not allowed or writes)
+                ):
                     row["verdict"] = "PASS"
             except (Error, AssertionError):
                 row["failed_step"] = i
             finally:
+                row["writes"] = writes
+                row["blocked_writes"] = len(blocked)
                 row["requests"] = len(requests)
                 row["page_errors"] = len(errors)
                 results.append(row)

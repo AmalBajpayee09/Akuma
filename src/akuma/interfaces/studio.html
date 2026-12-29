@@ -1159,6 +1159,7 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
           <p>${state.app_origin?esc(state.app_origin):state.app_port?"Your local app · 127.0.0.1:"+esc(state.app_port):"Bundled checkout · use --app-port PORT for your trusted local app"}</p>
           <p>Desktop and mobile · Auth mode ${esc(state.ghost_auth)} · Requires Playwright and Chromium</p>
           ${field("journey","Journey steps",6,(state.app_port||state.app_origin)?"":JSON.stringify([{action:"fill",selector:"#total",value:"500"},{action:"click",selector:"#quote"},{action:"expect",selector:"#result",value:"Free shipping"}],null,2),'[{"action":"expect","selector":"h1","value":"Welcome"}]')}
+          ${state.actions?.length?"<p>Enabled writes · "+esc(state.actions.join(", "))+" · Runs twice on test data</p>":""}
           ${btn("ghost","Run journey","play")}</section>
           <section class="card pad stack"><h2>Local modules</h2>
           <p>${state.module_root?"Scoped checkout · "+esc(state.module_root):"Start Studio with --module-root PATH to select your checkout."}</p>
