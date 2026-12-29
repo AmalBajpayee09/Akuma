@@ -96,6 +96,35 @@ def main():
         bad["counterexample"]["smallest"]["input"],
         flush=True,
     )
+    # A synthetic caller layered over the original, unmodified Boltons bug.
+    # The caller mishandles 1024 while the historical library fails at 1048576.
+    layered = {
+        **base,
+        "display.py": (
+            b"from boltons.strutils import bytes2human\n"
+            b"def display_size(n):\n"
+            b"    return bytes2human(n) if n > 1024 else str(n) + 'B'\n"
+        ),
+    }
+    joint = issues.describe(
+        layered,
+        'display_size should return "1K" for 1024.\n'
+        'display_size should return "1M" for 1048576.\n'
+        'display_size should return "1023B" for 1023.',
+    )
+    assert joint["attempts"] == ["FAIL", "FAIL", "PASS"], joint["attempts"]
+    assert [site["path"] for site in joint["experiments"][-1]["sites"]] == [
+        "display.py",
+        "boltons/strutils.py",
+    ]
+    print(
+        "Boltons historical module with synthetic caller",
+        joint["attempts"],
+        joint["before"]["passed"],
+        joint["after"]["passed"],
+        joint["after"]["total"],
+        flush=True,
+    )
     code_only = {**base, "boltons/strutils.py": head["boltons/strutils.py"]}
     results = engine.arena(
         base, {"original": base, "proposed": code_only, "test-edit": head}, rule

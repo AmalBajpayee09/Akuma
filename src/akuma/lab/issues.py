@@ -11,7 +11,7 @@ import httpx
 
 from akuma.core.models import digest
 from akuma.interfaces.github import SHA, GitHub, Problem
-from akuma.lab import behavior, engine, english, poly
+from akuma.lab import behavior, engine, english, links, poly
 from akuma.lab.patch import apply
 
 ADDRESS = re.compile(
@@ -111,21 +111,15 @@ def extract(body):
         raise Problem(HELP) from exc
 
 
-def proposals(files, path, function):
-    """Try individual boundary changes in the named top-level function only."""
+def proposals(files, path, fn):
+    """Try one operator at a time in this function scope."""
     old = files[path].decode()
-    matches = [
-        f
-        for f in ast.parse(old).body
-        if isinstance(f, ast.FunctionDef) and f.name == function
-    ]
-    if len(matches) != 1 or not old.endswith("\n"):
+    if not old.endswith("\n"):
         return
-    fn = matches[0]
     # AST offsets are bytes. Splice only a real, simple numerical comparison.
     lines = files[path].splitlines(keepends=True)
     flip = {b"<": b"<=", b"<=": b"<", b">": b">=", b">=": b">"}
-    for node in ast.walk(fn):
+    for node in links.body_nodes(fn):
         if not isinstance(node, ast.Compare) or len(node.ops) != 1:
             continue
         left, right = node.left, node.comparators[0]
@@ -144,15 +138,18 @@ def proposals(files, path, function):
             + line[right.col_offset :]
         )
         new = b"".join(updated).decode()
-        yield "".join(
-            difflib.unified_diff(
-                old.splitlines(True), new.splitlines(True), "a/" + path, "b/" + path
-            )
+        yield (
+            "".join(
+                difflib.unified_diff(
+                    old.splitlines(True), new.splitlines(True), "a/" + path, "b/" + path
+                )
+            ),
+            index + 1,
         )
 
 
 def reproduce(files, rule, source, *, repair=True, candidate=None):
-    module, fn = rule.target.rsplit(".", 1)
+    module, _ = rule.target.rsplit(".", 1)
     path = module.replace(".", "/") + ".py"
     if path not in files or poly.locked(path) or engine.PROBE in files:
         raise Problem(
@@ -186,25 +183,51 @@ def reproduce(files, rule, source, *, repair=True, candidate=None):
     if not (before["cases"].keys() - points.keys()):
         result["reason"] = "No independent repository tests ran. Withholding a fix."
         return result
-    patches = [candidate] if candidate is not None else proposals(files, path, fn)
-    for patch in patches:
-        if len(result["attempts"]) >= 4:
-            break
+    plans = (
+        [(candidate, [])]
+        if candidate is not None
+        else [
+            (patch, [site])
+            for patch, site in links.choices(files, rule.target, proposals)
+        ]
+    )
+    result["experiments"] = []
+    singles = []
+    while plans and len(result["attempts"]) < 4:
+        patch, sites = plans.pop(0)
         try:
             changed = apply(files, patch.encode())
         except ValueError:
             result["attempts"].append("REJECTED")
             continue
         after = engine.trial(changed, image, rule)
-        if (
-            after["cases"].keys() != before["cases"].keys()
-            or after["verdict"] != "PASS"
-        ):
-            result["attempts"].append(
-                "INCONCLUSIVE" if after["verdict"] == "PASS" else after["verdict"]
-            )
+        stable = after["cases"].keys() == before["cases"].keys() and after[
+            "verdict"
+        ] in ("PASS", "FAIL")
+        status = after["verdict"] if stable else "INCONCLUSIVE"
+        result["attempts"].append(status)
+        comparison = engine.compare(before, after)
+        result["experiments"].append(
+            {
+                "sites": sites,
+                "verdict": status,
+                "snapshot": after["snapshot"],
+                "runs": after["runs"],
+                "fixed": comparison["fixed"] if stable else [],
+                "regressions": comparison["regressions"] if stable else [],
+                "failed": sorted(k for k, v in after["cases"].items() if v == "fail")
+                if stable
+                else [],
+            }
+        )
+        if status != "PASS":
+            # Only join two stable failing controls with no newly broken checks.
+            if len(sites) == 1 and status == "FAIL" and not comparison["regressions"]:
+                if singles and singles[0][1]["path"] != sites[0]["path"]:
+                    first, site = singles[0]
+                    plans.insert(0, (first + patch, [site, sites[0]]))
+                singles.append((patch, sites[0]))
             continue
-        result["attempts"].append("PASS")
         result.update(
             verdict="PASS",
             patch=patch,

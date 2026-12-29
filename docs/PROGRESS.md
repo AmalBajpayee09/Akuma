@@ -653,3 +653,13 @@ a typed expectation for the selected Python project and shows the matched
 file, line and check count. Local Chromium smoke passed including a vague
 report rejection. The hosted browser test enters the shipping requirement,
 checks the matched file and verifies all three downloads in Docker.
+
+### Coordinated issue repairs · 30 December 2026 IST
+
+Resumed from 5857df9, verified against origin. The issue runner now follows
+simple Python calls and tests individual boundary edits before joining two
+files. It records the call paths, failing checks, snapshots and repeat runs.
+All 23 focused checks passed. A booking fixture required both edits. Other
+checks blocked a joint proposal after changed test IDs, instability or a new
+failure. The historical job now pairs Boltons PR 403's original source with
+an intentionally faulty caller to distinguish the two faults.

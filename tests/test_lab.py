@@ -606,3 +606,77 @@ def test_english_rejects_uncertain_reports(report):
 
     with pytest.raises(english.Problem):
         english.resolve(BASE, report)
+
+
+def test_issue_joint_repair(laboratory):
+    from akuma.lab import issues
+
+    files = {
+        "booking.py": b"from policy import valid as allowed\ndef book(n):\n    return n > 1 and allowed(n)\n",
+        "policy.py": b"def valid(n):\n    return n < 5\n",
+        "unrelated.py": b"def valid(n): return n > 1\n",
+        "test_booking.py": b"from booking import book\ndef test_outside(): assert not book(0) and not book(6)\ndef test_inside(): assert book(3)\n",
+    }
+    report = issues.describe(
+        files, "book should return true for 1.\nbook should return true for 5."
+    )
+    assert report["attempts"] == ["FAIL", "FAIL", "PASS"]
+    a, b, both = report["experiments"]
+    assert a["failed"] == b["fixed"] and b["failed"] == a["fixed"]
+    assert both["sites"] == a["sites"] + b["sites"]
+    assert b["sites"][0]["chain"] == ["booking.book", "policy.valid"]
+    assert all(len(x["runs"]) == 2 for x in (a, b, both))
+    patched = apply(files, report["patch"].encode())
+    assert b">= 1" in patched["booking.py"] and b"<= 5" in patched["policy.py"]
+    assert patched["unrelated.py"] == files["unrelated.py"]
+
+
+def test_linked_calls_exclude_shadowed_nested_and_tests():
+    from akuma.lab.links import paths
+
+    files = {
+        "pkg/api.py": b"from . import helper as util\nfrom .helper import invalid\nfrom tests.fake import skip\ndef run(invalid):\n def nested(): return util.other()\n return util.work(invalid()) and skip()\n",
+        "pkg/helper.py": b"from .api import run\ndef work(n): return run(n)\ndef invalid(): pass\ndef other(): pass\n",
+        "tests/fake.py": b"def skip(): pass\n",
+    }
+    assert [chain for _, _, chain in paths(files, "pkg.api.run")] == [
+        ("pkg.api.run",),
+        ("pkg.api.run", "pkg.helper.work"),
+    ]
+
+
+@pytest.mark.parametrize("bad", ["drift", "unstable", "regression"])
+def test_no_joint_repair_after_bad_control(monkeypatch, bad):
+    from akuma.lab import issues
+
+    files = {
+        "a.py": b"from b import valid\ndef check(n): return n>1 and valid(n)\n",
+        "b.py": b"def valid(n): return n<5\n",
+    }
+    monkeypatch.setattr(engine, "image_id", lambda: IMAGE)
+    calls = []
+
+    def trial(snapshot, image, rule):
+        calls.append(snapshot)
+        probe = next(iter(rule.generate(snapshot)[1]))
+        result = {
+            "cases": {probe: "fail", "test_old": "pass"},
+            "runs": [],
+            "snapshot": "test",
+            "counterexample": {"first": 1},
+            "verdict": "FAIL",
+        }
+        if len(calls) == 2:
+            if bad == "drift":
+                result["cases"]["new"] = "pass"
+            elif bad == "unstable":
+                result["verdict"] = "INCONCLUSIVE"
+            else:
+                result["cases"]["test_old"] = "fail"
+        return result
+
+    monkeypatch.setattr(engine, "trial", trial)
+    report = issues.describe(files, "check should return true for 1.")
+    assert (
+        len(calls) == 3 and report["verdict"] == "REPRODUCED" and "patch" not in report
+    )
