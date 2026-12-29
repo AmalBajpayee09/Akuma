@@ -39,7 +39,7 @@ the stated boundary and one integer on the included side. It makes no
 claim about the opposite side. AKUMA scans Python definitions without
 importing them and reports the matching file and line. If several match,
 specify the dotted function name or narrow the paths. Review the generated
-pytest expectations before trusting a result. No language model is used.
+pytest expectations before trusting a result. Parsing these expectations uses no model.
 
 ## Python assertion reports
 
@@ -108,3 +108,32 @@ or --candidate path/to/fix.diff to verify your own patch instead. Existing
 test files and settings cannot be patched. Output paths must be new. Exit 0
 means a patch passed, 1 indicates another outcome and 2 signals invalid
 input or setup. A successful reproduction alone therefore exits 1.
+
+## Optional local AI repair
+
+Start a trusted, offline Ollama server on 127.0.0.1 port 11434 with
+`qwen2.5-coder:1.5b` already installed. Build the Python Docker runner.
+In Studio choose **Reproduce issue → Ask local Ollama**. The checkbox
+starts off. On the CLI add `--model` to `issue` or `describe`, for example
+
+    akuma describe examples/python "Shipping should be free for orders of ₹500 or more." --model qwen2.5-coder:1.5b
+
+After reproducing the issue, AKUMA sends a single request with up to eight
+reachable function bodies and parameters, possible call paths, examples
+and up to six failing check IDs. Review the project first. These snippets
+can contain private data. Use a local model name without a slash or
+`cloud`. Filtering is best effort. Keep the server offline for private code.
+
+The model may replace one single-line return expression per file in up
+to two files. The new expression must use parameters and may use bounded
+integer literals, booleans, arithmetic, comparisons and conditional logic.
+It cannot add calls, imports or attribute access. Calls in the existing
+return expression make that function read-only. Only the selected test
+suite decides the verdict. Two proposed edits follow the single-edit
+controls described above.
+
+This option replaces the default boundary search. It cannot be combined
+with `--candidate` or `--reproduce-only`. If inference fails or the edit
+is invalid, the report retains the reproduction and explains why no patch
+was verified. See `inference` for the model name, selected functions,
+status and available usage counts. A proposal alone does not mean PASS.

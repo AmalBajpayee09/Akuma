@@ -681,3 +681,16 @@ each single edit failed. The first fixture used an excluded filename,
 so it was renamed to exercise filtering on an indexed but unrelated file.
 All 21 focused tests passed. Added a separate live Qwen Docker test to
 runtime validation for a caller and an arithmetic helper.
+
+### Studio local inference controls · 30 December 2026 IST
+
+Confirmed b15b5f5 on origin after 177 local tests passed. Added an
+opt-in model control and results panel for Studio issue runs, plus
+setup and privacy notes. Local Chromium checked the default-off state
+and the disclosure shown when enabled. Added API checks for model
+selection on the current project.
+
+The first hosted Qwen run returned a schema-valid but rejected proposal.
+No patch ran. For a single editable function the application now selects
+the target itself and requests only an expression. Added safe rejection
+diagnostics and a test for rejecting a call in that response.

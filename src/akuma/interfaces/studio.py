@@ -449,6 +449,7 @@ def routes(app, studio):
             if job.mode == "issue":
                 from akuma.lab import issues
 
+                model = studio.model if job.local_model else None
                 if job.booking_sample:
                     if not project.demo or any(
                         (job.expectation, job.url, job.good, job.include)
@@ -467,6 +468,7 @@ def routes(app, studio):
                             ),
                         },
                         "book should return true for 1.\nbook should return true for 5.",
+                        model=model,
                     )
                 if job.expectation.strip():
                     if job.url.strip() or job.good.strip():
@@ -476,15 +478,17 @@ def routes(app, studio):
                     return issues.describe(
                         engine.read(project.workspace.root, job.include.split()),
                         job.expectation.strip(),
+                        model=model,
                     )
                 if not job.url.strip() and project.demo:
                     return issues.reproduce(
                         engine.read(project.workspace.root),
                         issues.extract(issues.SAMPLE),
                         {"sample": "shipping"},
+                        model=model,
                     )
                 return issues.remote(
-                    job.url.strip(), job.good.strip(), job.include.split()
+                    job.url.strip(), job.good.strip(), job.include.split(), model=model
                 )
             if job.mode == "judge":
                 a, b, source = judge.remote(

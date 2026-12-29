@@ -30,6 +30,10 @@ Try it from the repository root after building the runner.
 
 AKUMA finds `pricing.py`, tests ₹500 and ₹501 and checks the proposed boundary change against the project's existing tests. The checkout stays unchanged.
 
+For arithmetic or boolean repairs, enable **Ask local Ollama** in Studio.
+AKUMA shares selected functions and failing checks with your local model
+and tests the proposed edits in Docker. [Setup and limits](docs/ISSUES.md#optional-local-ai-repair)
+
 ### Can one edit fix the whole bug?
 
 In the sample project, open **Reproduce issue → Try two-file booking fix**.

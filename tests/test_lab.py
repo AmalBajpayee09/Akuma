@@ -113,7 +113,7 @@ def test_no_implicit_remote():
         engine.Rule(target="a.b", kind="at_least")
 
 
-def test_studio_lab(laboratory, tmp_path):
+def test_studio_lab(laboratory, tmp_path, monkeypatch):
     from types import SimpleNamespace
 
     from fastapi.testclient import TestClient
@@ -175,6 +175,22 @@ def test_studio_lab(laboratory, tmp_path):
             == 1
         )
         assert c.post("/lab", json={**job, "mode": "timeline"}).status_code == 409
+        from akuma.lab import issues
+
+        def capture(files, report, model):
+            assert files == BASE and report == "eligible should return true for 3."
+            return {"selected": model}
+
+        monkeypatch.setattr(issues, "describe", capture)
+        issue_job = {
+            "mode": "issue",
+            "project": "mine",
+            "expectation": "eligible should return true for 3.",
+        }
+        assert c.post("/lab", json=issue_job).json() == {"selected": None}
+        assert c.post("/lab", json={**issue_job, "local_model": True}).json() == {
+            "selected": studio.model
+        }
         assert c.post("/action", json=job).status_code == 413
         assert c.post("/lab", json={**job, "rule": "x" * 300001}).status_code == 413
 
@@ -776,3 +792,22 @@ def test_issue_model_unavailable(laboratory, monkeypatch):
     )
     with pytest.raises(issues.Problem):
         issues.reproduce(BASE, RULE, {}, model="fixture", candidate=FIX.decode())
+
+
+def test_single_model_scope(monkeypatch):
+    from akuma.lab import context
+
+    answer = "return x >= 3"
+
+    def complete(self, request, timeout, schema):
+        assert schema is context.Single
+        return schema(expression=answer)
+
+    monkeypatch.setattr(context.Chat, "complete", complete)
+    plans, info = context.propose(BASE, RULE, {"cases": {}}, "fixture")
+    assert info["status"] == "PROPOSED" and apply(BASE, plans[0][0].encode()) == apply(
+        BASE, FIX
+    )
+    answer = "call(x)"
+    plans, info = context.propose(BASE, RULE, {"cases": {}}, "fixture")
+    assert not plans and info["reason"] == "unsupported expression"

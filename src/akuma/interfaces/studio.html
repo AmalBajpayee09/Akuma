@@ -1293,7 +1293,7 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
         const project=p.id;
         show("Reproduce an issue",`<div class="lab issueFlow">
           <div id="issueForm">
-            <p>Describe one expected Python result or paste a public GitHub issue. AKUMA builds a pytest check, repeats it twice in Docker and tries up to four boundary fixes.</p>
+            <p>Describe one expected Python result or paste a public GitHub issue. AKUMA builds a pytest check, repeats it twice in Docker and tests proposed edits. The default search tries up to four boundary fixes.</p>
             <label>English expectation · current project<textarea id="issueText" rows="3" maxlength="4096" placeholder="Shipping should be free for orders of ₹500 or more."></textarea></label>
             <label>Or use a GitHub issue URL<input id="issueURL" type="url" placeholder="https://github.com/owner/repo/issues/123" autocomplete="off"></label>
             <details><summary>Choose revision and test scope</summary>
@@ -1306,6 +1306,8 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
 assert ships_free(500) == True</pre>
             </details>
             <p>Only run repositories you trust on a dedicated Docker host. A URL selects the issue repository. English text runs against the current project. No changes are published.</p>
+            <label><input id="issueAI" type="checkbox"> Ask local Ollama · ${esc(state.model)}</label>
+            <p id="issueAIInfo" hidden>Send selected Python functions, examples and failing test names to Ollama on this machine. Use an offline model you trust. This replaces the boundary search. Docker verifies proposed changes.</p>
             <div class="actions"><button id="issueStart" class="primary">Reproduce &amp; test fixes</button>
               ${p.demo?'<button id="issueSample">Try shipping example</button><button id="issueBooking">Try two-file booking fix</button>':""}
             </div>
@@ -1336,7 +1338,7 @@ assert ships_free(500) == True</pre>
           output.innerHTML='<p class="loading">Preparing the snapshot and repeating checks in Docker…</p>';
           modal.scrollTop=0;
           try{
-            const data=await api("/lab",{project,mode:"issue",url,expectation,booking_sample:booking,good:sample?"":$("issueSHA").value.trim(),include:sample?"":$("issuePaths").value.trim()});
+            const data=await api("/lab",{project,mode:"issue",url,expectation,booking_sample:booking,local_model:$("issueAI").checked,good:sample?"":$("issueSHA").value.trim(),include:sample?"":$("issuePaths").value.trim()});
             if(!output.isConnected)return;
             const title={PASS:"Reproduced · patch passed",NOT_REPRODUCED:"Could not reproduce",REPRODUCED:"Reproduced · no passing patch",INCONCLUSIVE:"Insufficient evidence"}[data.verdict];
             const summary=v=>v.total!==undefined ? v.passed+"/"+v.total+" checks passed" : "Incomplete run";
@@ -1357,6 +1359,11 @@ assert ships_free(500) == True</pre>
                 ${data.after?"<br>After · "+esc(summary(data.after)):""}
                 ${data.counterexample?"<br>Failing arguments · <code>"+esc(JSON.stringify(data.counterexample.smallest.input))+"</code>":""}
               </div>
+              ${data.inference?`<details open id="issueContext"><summary>Local model · ${esc(data.inference.model)}</summary>
+                <p>${esc(({PROPOSED:"Proposed edits for Docker verification",REJECTED:"Edits outside the permitted scope",NO_CONTEXT:"No suitable functions in scope",LOCAL_MODEL_REQUIRED:"Select a local model name",UNAVAILABLE_OR_INVALID:"Ollama unavailable or response invalid"})[data.inference.status])}</p>
+                ${data.inference.reason?"<p>"+esc(data.inference.reason)+"</p>":""}
+                ${data.inference.functions.length?"<p>Selected functions</p><pre>"+esc(data.inference.functions.join("\n"))+"</pre>":""}
+                </details>`:""}
               ${data.reason?"<p>"+esc(data.reason)+"</p>":""}
               ${evidence?`<section id="issueExperiments"><h3>${joined?"Both edits were needed for these checks":"Repair attempts"}</h3>
                 ${booking?"<p>Bookings should allow 1 to 5 seats. The minimum and maximum are checked in separate files.</p>":""}
@@ -1382,6 +1389,7 @@ assert ships_free(500) == True</pre>
           }catch(e){edit();warning.textContent=e.message}
           finally{posting=false}
         }
+        $("issueAI").onchange=()=>{$("issueAIInfo").hidden=!$("issueAI").checked};
         $("issueStart").onclick=()=>run(false);
         if(p.demo){
           $("issueSample").onclick=()=>run(true);
