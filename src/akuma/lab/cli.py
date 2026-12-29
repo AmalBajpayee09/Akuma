@@ -276,6 +276,7 @@ def lens(
 
 def register(app):
     from akuma.lab.automation import install_checks, watch
+    from akuma.lab.battle import battle
 
     for func in (
         lens,
@@ -287,6 +288,7 @@ def register(app):
         monorepo,
         verify_module,
         arena,
+        battle,
         counterexample,
         judge,
         mutate,

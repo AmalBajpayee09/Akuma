@@ -317,3 +317,65 @@ def test_ghost_scope(monkeypatch):
     monkeypatch.delenv("AKUMA_GHOST_AUTH", raising=False)
     with pytest.raises(ValueError):
         ghost(None, None, True, port=3000, auth="bearer")
+
+
+def test_agent_battle(laboratory, tmp_path):
+    from akuma.lab.battle import compare
+
+    partial = FIX.replace(b">= 3", b"== 3")
+    contest = compare(
+        BASE, [("Partial", partial), ("Full", FIX), ("Broken", b"invalid")], RULE
+    )
+    missed, good, bad = contest["candidates"]
+    assert contest["winners"] == ["Full"] and contest["outcome"] == "WINNER"
+    assert missed["score"]["tests"] == good["score"]["tests"] == 1
+    assert missed["score"]["probes"] < good["score"]["probes"] == contest["probes"]
+    assert missed["counterexample"]["smallest"]["input"] == 4
+    assert bad["verdict"] == "REJECTED"
+    assert "value.py" not in contest["markdown"] and "Partial" in contest["markdown"]
+    assert BASE["value.py"].endswith(b"x > 3\n")
+    for name, data in BASE.items():
+        (tmp_path / name).write_bytes(data)
+    (tmp_path / "rule.json").write_text(RULE.model_dump_json())
+    (tmp_path / "a.diff").write_bytes(FIX)
+    report = tmp_path / "report.json"
+    args = [
+        "battle",
+        str(tmp_path),
+        "-c",
+        f"One={tmp_path / 'a.diff'}",
+        "-c",
+        f"Two={tmp_path / 'a.diff'}",
+        "--rules",
+        str(tmp_path / "rule.json"),
+        "--out",
+        str(report),
+    ]
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0 and "TIE" in result.output
+    assert json.loads(report.read_text())["winners"] == ["One", "Two"]
+    assert CliRunner().invoke(app, args).exit_code == 2
+
+
+def test_battle_incomplete(monkeypatch):
+    from akuma.lab.battle import compare
+
+    monkeypatch.setattr(engine, "image_id", lambda: IMAGE)
+    probes = RULE.generate(BASE)[1]
+
+    def trial(files, *args):
+        cases = dict.fromkeys(probes, "pass")
+        if b"==" in files["value.py"]:
+            cases["unexpected"] = "pass"
+        return {"cases": cases, "verdict": "PASS"}
+
+    monkeypatch.setattr(engine, "trial", trial)
+    contest = compare(BASE, [("A", FIX), ("B", FIX.replace(b">=", b"=="))], RULE)
+    assert not contest["winners"] and contest["outcome"] == "INCONCLUSIVE"
+    assert contest["candidates"][1]["verdict"] == "INCONCLUSIVE"
+    with pytest.raises(ValueError):
+        compare(BASE, [("A", FIX), ("a", FIX)], RULE)
+    monkeypatch.setattr(
+        engine, "trial", lambda *args: {"cases": {}, "verdict": "INCONCLUSIVE"}
+    )
+    assert not compare(BASE, [("A", FIX), ("B", FIX)], RULE)["winners"]

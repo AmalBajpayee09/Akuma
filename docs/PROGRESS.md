@@ -568,3 +568,12 @@ read the push tip and wrote the job summary with zero findings. Moved that
 smoke job into a copyable pull_request and push workflow pinned to ccde059.
 It requires no subject checkout. PR metadata was exercised through replay,
 not a live App installation. No release or tag was created.
+
+### Agent Battles engine · 30 December 2026 IST
+
+Resumed from 967bd90 with matching tips. Added a Python patch comparison
+command and Studio endpoint. A common rule and original cases are scored
+separately. A missing or added case prevents qualification. Two focused
+tests passed with the hand-written fixture, including a tie and a patch
+that passed the existing test but failed at 4. The hosted historical job
+compares a Boltons fix against a deliberately inert control.

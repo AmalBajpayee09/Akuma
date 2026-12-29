@@ -328,6 +328,7 @@ class Experiment(BaseModel):
     project: str
     mode: Literal[
         "arena",
+        "battle",
         "counterexample",
         "judge",
         "timeline",
@@ -347,6 +348,7 @@ class Experiment(BaseModel):
     record: str = ""
     journey: str = ""
     rule: str = ""
+    submissions: list[str] | None = None
     left: str = ""
     right: str = ""
     url: str = ""
@@ -468,6 +470,23 @@ def routes(app, studio):
                 )
             if job.mode == "passport" and rule:
                 return tools.seal(base, rule, patch)
+            if job.mode == "battle":
+                from akuma.lab.battle import compare
+
+                if (
+                    not job.submissions
+                    or not 2 <= len(job.submissions) <= 8
+                    or not rule
+                ):
+                    raise Problem("Enter a rule and two to eight Python patches.")
+                entries = [
+                    (
+                        chr(65 + i),
+                        (text.replace("\r\n", "\n").rstrip("\n") + "\n").encode(),
+                    )
+                    for i, text in enumerate(job.submissions)
+                ]
+                return compare(base, entries, rule)
             if job.mode == "arena":
                 return engine.arena(
                     base,

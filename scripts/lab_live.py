@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 from upstream import CASES, prepare, fetch
-from akuma.lab import engine, judge, tools
+from akuma.lab import battle, engine, judge, tools
 
 
 def main():
@@ -76,6 +76,20 @@ def main():
             "b/" + path,
         )
     ).encode()
+    # A comment-only control retains the historical behavior.
+    original = base[path].decode()
+    control = "".join(
+        difflib.unified_diff(
+            original.splitlines(True),
+            (original + "\n# Control patch\n").splitlines(True),
+            "a/" + path,
+            "b/" + path,
+        )
+    ).encode()
+    contest = battle.compare(base, [("upstream", patch), ("control", control)], rule)
+    assert contest["winners"] == ["upstream"], contest["outcome"]
+    assert contest["candidates"][1]["counterexample"]["smallest"]["input"] == 1024
+    print("Boltons Agent Battle", contest["markdown"], flush=True)
     passport = tools.seal(base, rule, patch)
     replay = tools.replay(base, json.loads(json.dumps(passport)))
     assert replay["witness"]["input"] == 1024
