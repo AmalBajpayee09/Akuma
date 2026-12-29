@@ -232,3 +232,12 @@ a Windows installer/launcher for a trusted checkout, a launcher CI job and
 a guide to authentication, optional sharing and publication safeguards.
 The GitHub archive smoke uses read-only permissions. Real account sign-in
 and draft submission were not performed. Resume from the remote branch tip.
+
+### Local verification lab · 29 December 2026 IST
+
+Resumed at 38e161a. Arena compares patches and directories with frozen checks.
+Counterexample sweeps use explicit finite properties or examples and report the
+smallest stable failure observed. Judge runs original and proposed suites against
+both snapshots. No provider required. Tests caught an unterminated patch being
+accepted, now refused. Historical Docker checks target Boltons PR 403 and a
+Humanize revision pair. Hosted results pending.

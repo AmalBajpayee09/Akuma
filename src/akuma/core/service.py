@@ -65,9 +65,15 @@ def run_project(
     spec: Path | None = None,
     _id=None,
     _cancel=None,
+    _image=None,
 ):
     started = time.monotonic()
     root = repo.resolve(strict=True)
+    if _image is not None:
+        import re
+
+        if not docker or not re.fullmatch(r"sha256:[a-f0-9]{64}", _image):
+            raise ValueError("invalid Docker image identity")
     if trusted_local and docker:
         raise ValueError("conflicting runners")
     if suite not in ("unit", "api", "browser", "all") or mode not in (
@@ -129,6 +135,8 @@ def run_project(
             seed=0,
         )
         run.environment = environment() if trusted_local else {}
+        if _image:
+            run.environment = {"image": _image}
         external = None
         if spec:
             external = isolated.read_spec(spec, index["files"])
@@ -233,7 +241,7 @@ def run_project(
                     if not unchanged(scratch, contract, updated, challenge):
                         raise Blocked("oracle mismatch")
                 argv = command(adapter, docker, scratch)
-                if external:
+                if external or _image:
                     argv[argv.index("akuma-runner:local")] = run.environment["image"]
                 if adapter == "pytest":
                     argv.extend(filters + selected)

@@ -1,0 +1,101 @@
+"""Read-only historical comparisons. No repository code runs on the host."""
+
+import json
+import tempfile
+from pathlib import Path
+
+from upstream import CASES, prepare, fetch
+from akuma.lab import engine, judge
+
+
+def main():
+    base, head, source = judge.remote(
+        "https://github.com/mahmoud/boltons/pull/403",
+        list(CASES[0][2]),
+        (
+            "207651ee6055aabd0d9cdeac2e00140cdc208d44",
+            "bfeca9dd304745e0faf62e78351f401bbdd7b05d",
+        ),
+    )
+    review = judge.judge(base, head)
+    print(
+        json.dumps(
+            dict(
+                source=source,
+                verdict=review["verdict"],
+                flags=review["flags"],
+                fixed=review["proposed"].get("fixed"),
+                original=review["original"]["before"].get("total"),
+                proposed=review["proposed"]["after"].get("total"),
+            )
+        ),
+        flush=True,
+    )
+    assert review["verdict"] == "CHECKS_PASSED" and any(
+        "test_bytes2human" in k for k in review["proposed"]["fixed"]
+    )
+    rule = engine.Rule(
+        target="boltons.strutils.bytes2human",
+        kind="examples",
+        examples=[
+            (1048576, "1M"),
+            (1024, "1K"),
+            (0, "0B"),
+            (1023, "1023B"),
+            (2048, "2K"),
+        ],
+    )
+    bad = engine.counterexample(base, rule)
+    assert (
+        bad["verdict"] == "FAIL" and bad["counterexample"]["smallest"]["input"] == 1024
+    )
+    print(
+        "Boltons minimized",
+        bad["counterexample"]["first"],
+        "to",
+        bad["counterexample"]["smallest"]["input"],
+        flush=True,
+    )
+    code_only = {**base, "boltons/strutils.py": head["boltons/strutils.py"]}
+    results = engine.arena(
+        base, {"original": base, "proposed": code_only, "test-edit": head}, rule
+    )
+    print(
+        "Boltons arena",
+        [(r["label"], r["verdict"], r.get("passed")) for r in results["candidates"]],
+        flush=True,
+    )
+    assert results["winners"] == ["proposed"]
+    with tempfile.TemporaryDirectory() as tmp:
+        root, _ = prepare(Path(tmp), CASES[1])
+        original = engine.read(root)
+        fixed = {
+            **original,
+            "humanize/time.py": fetch(
+                CASES[1][0],
+                "41f5ed67b46b151a69f2ae037376e312174e3334",
+                "humanize/time.py",
+            ),
+        }
+        rule = engine.Rule(
+            target="humanize.time.naturaltime",
+            kind="examples",
+            examples=CASES[1][-1] + CASES[1][-2],
+        )
+        second = engine.arena(original, {"original": original, "upstream": fixed}, rule)
+        print(
+            "Humanize arena",
+            [(r["label"], r["verdict"], r.get("passed")) for r in second["candidates"]],
+            flush=True,
+        )
+        assert (
+            second["winners"] == ["upstream"]
+            and abs(second["baseline"]["counterexample"]["smallest"]["input"]) == 3600
+        )
+    Path("lab-results.json").write_text(
+        json.dumps([review, source, bad, results, second], indent=2)
+    )
+
+
+if __name__ == "__main__":
+    main()
