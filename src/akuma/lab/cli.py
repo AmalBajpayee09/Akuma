@@ -224,10 +224,25 @@ def monorepo(repo: Path, out: Path | None = None):
     emit(lambda: mono.verify(repo), out)
 
 
+def workspace(
+    repo: Path,
+    profile: str = typer.Option(...),
+    image: str = typer.Option(...),
+    timeout: int = 900,
+    memory: int = 4096,
+    out: Path | None = None,
+):
+    """Test a complete tree with a locally prepared dependency image."""
+    from akuma.lab.workspace import verify
+
+    emit(lambda: verify(repo, profile, image, timeout, memory), out)
+
+
 def register(app):
     for func in (
         ghost_app,
         repair_module,
+        workspace,
         monorepo,
         verify_module,
         arena,

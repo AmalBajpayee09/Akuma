@@ -317,3 +317,12 @@ All packages ran together with 31 passes, zero failures and zero skips.
 These results do not cover a full Kubernetes or VS Code build. Added
 five mocked archive/pinning tests and clarified the CLI and Studio docs.
 Local suite passed 84 tests with one Starlette deprecation warning.
+
+### Whole checkout runner · 29 December 2026 IST
+
+Resumed at dd6a52c. Added offline workspace profiles for Python, Node
+workspaces, vendored Go, Maven and Gradle using prebuilt local images.
+The separate upstream workflow verifies full pinned Git blob inventories
+before launching Kubernetes Go packages and the VS Code Node unit suite.
+A full tree scan is not evidence that all upstream tests passed. Workload
+results and setup failures remain visible in the dedicated workflow.

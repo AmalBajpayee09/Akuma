@@ -1,0 +1,21 @@
+# Dependency-aware checkouts
+
+Run these checks only with clean disposable source trees and reviewed toolchain images. Build the images once using your own dependency mirrors and locks. Never put registry credentials, Docker sockets or user home directories in the image or checkout. The runner excludes several common credential files but cannot identify every secret. Image provisioning is separate from offline test execution.
+
+    akuma workspace ./repo --profile go --image golang:1.23.12-bookworm --out result.json
+    akuma workspace ./repo --profile maven --image team-java:local
+    akuma workspace ./repo --profile python --image team-python:local
+
+Every image needs /bin/sh and cp. The test process runs as UID 65534 with no network and a read-only source mount. Temporary working files and dependency copies use a disposable writable tmpfs. Supply --memory in MiB and --timeout in seconds. The defaults are 4096 and 900. Snapshot limits are 200,000 files and 2 GB. Test reports include the image ID, source fingerprint, exit code and summary indicators. Build scripts can report misleading success. Inspect the native tool results before relying on a pass.
+
+| Profile | Image preparation |
+| --- | --- |
+| python | Install Python and pytest. Preinstall dependencies or place reviewed wheels at /opt/akuma/wheels with fully hashed requirements.txt in the checkout. |
+| node | Supply Node, npm and locked workspace dependencies under /opt/akuma/node_modules. Workspace symlinks must resolve inside the container. Runs npm workspace test scripts. |
+| go | Provide Go and a compatible vendor tree in the checkout. |
+| maven | Supply Maven, JDK and the offline local repository including plugins at /opt/akuma/home/.m2/repository. |
+| gradle | Supply Gradle, JDK and compatible caches in /opt/akuma/home/.gradle. |
+| kubernetes | Use a matching Go image and the official vendored workspace. Include staging modules. |
+| vscode | Use the matching root lockfile and containers/upstream Dockerfile. Transpile core sources and run test-node. |
+
+The pinned public benchmark in scripts/whole.py needs internet for the initial checkout and image preparation. It uses no personal credentials. It does not provision clusters, Electron desktop UI, browser or operating system matrices. The offline mode cannot replace integration services required by some suites.

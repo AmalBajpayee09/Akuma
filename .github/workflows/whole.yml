@@ -1,0 +1,31 @@
+name: Whole upstream workspaces
+on:
+  push:
+    branches: [feat/akuma-v0.1]
+    paths: ['scripts/whole.py', 'containers/upstream/**', 'src/akuma/lab/workspace.py', '.github/workflows/whole.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  upstream:
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [kubernetes, vscode]
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - run: python scripts/whole.py ${{ matrix.profile }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.profile }}-full
+          path: ${{ matrix.profile }}.json
+          retention-days: 14
