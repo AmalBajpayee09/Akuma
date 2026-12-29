@@ -519,3 +519,14 @@ passed webhook metrics. Version tests no longer appeared among the failures.
 Four kubeadm init tests failed on the isolated network. API extensions hit
 Go's five-minute timeout. Preserve the isolation, record both causes and
 allow 15 minutes per focused package without raising the overall limit.
+
+### Focused retry outcome · 29 December 2026 IST
+
+af33726 passed 134 local tests with one existing TestClient warning. The
+[focused retry](https://github.com/AmalBajpayee09/Akuma/actions/runs/52582459864/job/162702641308)
+finished the stream. API extensions integration and webhook authorizer passed.
+The kubeadm CLI package failed four init tests because the isolated bridge has
+no default route and kubeadm rejected 0.0.0.0. Keep this failure visible.
+Do not add this 2/3 result to the earlier run or claim full Kubernetes coverage.
+The remaining infrastructure work needs a test network with route discovery
+and independently enforced egress isolation. No live App write was tested.
