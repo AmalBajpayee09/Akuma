@@ -481,3 +481,14 @@ rejected all three invalid controls and replayed the capsule. Clean locked
 installation also passed in the [distribution job](https://github.com/AmalBajpayee09/Akuma/actions/runs/52577883768/job/162686797012).
 Added an optional sample capsule export and a 14-day Actions artifact with its
 matching benchmark report. See BENCHMARK.md for commands and limitations.
+
+### Kubernetes failure isolation · 29 December 2026 IST
+
+Resumed at aacb39c matching origin. Inspected the downloaded JSON from run
+52574501277. Of the reported packages, 495 passed and three failed. The old
+report dropped assertion details. Keep bounded Go diagnostics, supply kubeadm
+with the pinned source revision, archive state and build timestamp, and run the
+three failing packages serially with etcd. Require the exact package set and
+stream terminator. This is a focused diagnostic, not a full-suite result.
+
+    python scripts/whole.py kubernetes --services --remaining --focused

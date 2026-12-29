@@ -25,7 +25,9 @@ PROJECTS = {
 }
 
 
-def main(profile, folder, services=False, remaining=False):
+def main(profile, folder, services=False, remaining=False, focused=False):
+    if focused and not remaining:
+        raise ValueError("focused checks require continuation")
     if remaining and (not services or profile != "kubernetes"):
         raise ValueError("continuation requires the Kubernetes services profile")
     repo, sha, image = PROJECTS[profile]
@@ -90,7 +92,9 @@ def main(profile, folder, services=False, remaining=False):
         tests += name.endswith((b"_test.go", b".test.ts", b".test.js"))
     report = {
         "repository": repo,
-        "scope": "kubeadm CLI, root from test/list and all staging modules"
+        "scope": "three previously failing packages"
+        if focused
+        else "kubeadm CLI, root from test/list and all staging modules"
         if remaining
         else "full command",
         "revision": sha,
@@ -166,7 +170,7 @@ def main(profile, folder, services=False, remaining=False):
                 "GOCACHE=/work/cache", "GOCACHE=/var/tmp/cache GOTMPDIR=/var/tmp"
             )
         if services:
-            enterprise.configure(args[0], profile, remaining)
+            enterprise.configure(args[0], profile, remaining, focused)
         meta, log = original(*args)
         if services and profile == "vscode":
             import collections
@@ -241,6 +245,8 @@ def main(profile, folder, services=False, remaining=False):
         or "k8s.io/kubernetes/cmd/kubeadm/test/cmd" not in report["packages"]
     ):
         result["verdict"] = "INCONCLUSIVE"
+    if focused and set(report.get("packages", {})) != set(enterprise.FOCUS):
+        result["verdict"] = "INCONCLUSIVE"
     report["execution"] = result
     print("NATIVE", result, flush=True)
     save()
@@ -255,4 +261,5 @@ if __name__ == "__main__":
             Path(folder),
             "--services" in sys.argv[2:],
             "--remaining" in sys.argv[2:],
+            "--focused" in sys.argv[2:],
         )

@@ -22,10 +22,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install .
-      - run: python scripts/whole.py ${{ matrix.profile }} ${{ contains(github.event.head_commit.message, '[services]') && '--services' || '' }} ${{ contains(github.event.head_commit.message, '[remaining]') && '--remaining' || '' }}
+      - run: python scripts/whole.py ${{ matrix.profile }} ${{ contains(github.event.head_commit.message, '[services]') && '--services' || '' }} ${{ contains(github.event.head_commit.message, '[remaining]') && '--remaining' || '' }} ${{ contains(github.event.head_commit.message, '[focused]') && '--focused' || '' }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.profile }}-full
+          name: ${{ matrix.profile }}-${{ contains(github.event.head_commit.message, '[focused]') && 'focused' || 'full' }}
           path: ${{ matrix.profile }}.json
           retention-days: 14

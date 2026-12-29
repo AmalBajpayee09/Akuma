@@ -49,16 +49,22 @@ def test_large_go_log_preserves_status_and_tail():
         mock = """go() {
         awk 'BEGIN { for(i=0;i<100000;i++) print "ordinary noisy output is ignored including large diffs between Kubernetes objects" }'
         echo '--- FAIL: TestRead (0.4s)'
+        echo '    read_test.go:42: missing metadata'
         echo 'FAIL k8s.io/broken 2s'
         echo 'ok k8s.io/good 1s'
         return 1
         }
         """
         run = subprocess.run(
-            ["sh", "-ec", mock + script], capture_output=True, text=True, timeout=10
+            ["sh", "-ec", mock + script],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=10,
         )
         assert run.returncode == 1 and len(run.stdout) < 500
         assert "TestRead" in run.stdout and "AKUMA_PACKAGE_STREAM_END" in run.stdout
+        assert "read_test.go:42: missing metadata" in run.stdout
         assert profile["packages"](run.stdout) == {
             "k8s.io/good": "pass",
             "k8s.io/broken": "failed",
@@ -88,3 +94,15 @@ def test_continuation_scope():
 
     if os.name != "nt":
         subprocess.run(["sh", "-n"], input=script, text=True, check=True)
+
+
+def test_focused_kubernetes_packages():
+    cmd = [PROFILES["kubernetes"]]
+    profile["configure"](cmd, "kubernetes", True, True)
+    script = cmd[-1]
+    assert "go list " not in script and "for dir in staging" not in script
+    assert "set -- " + " ".join(profile["FOCUS"]) in script
+    assert "go build -mod=vendor -p 4" in script
+    assert "go test -mod=vendor -count=1 -p 1" in script
+    assert "gitCommit=70d3cc9" in script and "buildDate=$built" in script
+    assert "gitTreeState=archive" in script

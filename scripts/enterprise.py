@@ -42,7 +42,16 @@ def prepare(profile, folder, public_fixtures):
     return image
 
 
-def configure(argv, profile, remaining=False):
+FOCUS = (
+    "k8s.io/kubernetes/cmd/kubeadm/test/cmd",
+    "k8s.io/apiextensions-apiserver/test/integration",
+    "k8s.io/apiserver/plugin/pkg/authorizer/webhook",
+)
+
+
+def configure(argv, profile, remaining=False, focused=False):
+    if focused and (not remaining or profile != "kubernetes"):
+        raise ValueError("focused checks require Kubernetes continuation")
     if profile == "kubernetes":
         # Upstream's integration framework starts local etcd for each suite.
         argv[-1] = (
@@ -55,9 +64,11 @@ def configure(argv, profile, remaining=False):
                 "set -- ./...",
                 """export KUBEADM_PATH=/var/tmp/kubeadm
 # Match hack/lib/version.sh at the verified v1.32.0 release.
+built=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 flags=""
 for pkg in k8s.io/client-go/pkg/version k8s.io/component-base/version; do
     flags="$flags -X $pkg.gitVersion=v1.32.0 -X $pkg.gitMajor=1 -X $pkg.gitMinor=32"
+    flags="$flags -X $pkg.gitCommit=70d3cc986aa8221cd1dfb1121852688902d3bf53 -X $pkg.gitTreeState=archive -X $pkg.buildDate=$built"
 done
 go build -mod=vendor -p 4 -ldflags "$flags" -o "$KUBEADM_PATH" ./cmd/kubeadm
 test "$("$KUBEADM_PATH" version -o short)" = v1.32.0
@@ -78,6 +89,19 @@ while read -r pkg; do
     if [ "${started:-}" = yes ]; then set -- "$@" "$pkg"; fi
 done </work/root-packages
 test "${started:-}" = yes""",
+            )
+        if focused:
+            # Keep the service setup but select only the previously failing packages.
+            setup, marker, rest = argv[-1].partition("go list -mod=vendor")
+            _, test, args = rest.partition("go test ")
+            if not marker or not test:
+                raise ValueError("missing continuation command")
+            argv[-1] = (
+                setup
+                + "set -- "
+                + " ".join(FOCUS)
+                + "\ngo test "
+                + args.replace("-p 4", "-p 1")
             )
         argv[-1] = compact(argv[-1])
         return
@@ -122,10 +146,13 @@ if [ -d /opt/public-fixtures ]; then cp -R /opt/public-fixtures/. /work/tree/; f
 awk '
 /^(ok|FAIL|[?])[[:space:]]+k8s[.]io\// {
     print substr($0,1,500)
-    if ($1=="FAIL") {print "DETAIL " $2 " " tests " " reason}
-    tests=""; reason=""; next
+    if ($1=="FAIL") {print "DETAIL " $2 " " tests " " detail " " reason}
+    tests=""; reason=""; detail=""; next
 }
 /^--- FAIL: / {if(length(tests)<260) tests=tests " " substr($3,1,100)}
+/^[[:space:]]+[^ ]+[.]go:[0-9]+:|^panic:|^fatal error:|^[[:space:]]*stderr / {
+    if (length(detail)<380) detail=detail " " substr($0,1,260)
+}
 /no such file|connection refused|permission denied|no space left|panic:|timed out|not found|cannot assign requested address|read-only file system/ {
     if (!reason) reason=substr($0,1,180)
 }
