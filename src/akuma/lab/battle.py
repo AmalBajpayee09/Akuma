@@ -6,7 +6,7 @@ from pathlib import Path
 import typer
 
 from akuma.core.models import digest
-from akuma.lab import engine
+from akuma.lab import behavior, engine
 from akuma.lab.patch import apply
 from akuma.testing.adapters import clean
 
@@ -103,6 +103,7 @@ def compare(base, entries, rule, repeats=2):
     )
     report = {
         "feature": "battle",
+        "behavior": behavior.build(before, {r["label"]: r for r in rows}, points),
         "outcome": outcome,
         "image": image,
         "repeats": repeats,

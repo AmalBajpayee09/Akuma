@@ -89,6 +89,10 @@ def main():
     contest = battle.compare(base, [("upstream", patch), ("control", control)], rule)
     assert contest["winners"] == ["upstream"], contest["outcome"]
     assert contest["candidates"][1]["counterexample"]["smallest"]["input"] == 1024
+    counts = contest["behavior"]["counts"]
+    assert counts["upstream"]["fixed"] == 2 and counts["control"]["still_failing"] == 2
+    assert review["proposed"]["behavior"]["counts"]["PR"]["fixed"] >= 1
+    print("Boltons Behaviour Change Map", counts, flush=True)
     print("Boltons Agent Battle", contest["markdown"], flush=True)
     passport = tools.seal(base, rule, patch)
     replay = tools.replay(base, json.loads(json.dumps(passport)))

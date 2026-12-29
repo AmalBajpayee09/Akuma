@@ -328,6 +328,7 @@ class Experiment(BaseModel):
     project: str
     mode: Literal[
         "arena",
+        "impact",
         "battle",
         "counterexample",
         "judge",
@@ -461,6 +462,8 @@ def routes(app, studio):
                 engine.Rule.model_validate_json(job.rule) if job.rule.strip() else None
             )
             patch = (job.left.rstrip("\n") + "\n").encode()
+            if job.mode == "impact":
+                return engine.impact(base, patch, rule)
             if job.mode == "mutation":
                 return tools.mutate(
                     apply(base, patch) if job.left.strip() else base,

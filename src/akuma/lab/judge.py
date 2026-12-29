@@ -10,6 +10,7 @@ from pathlib import Path
 import httpx
 
 from akuma.interfaces.github import SHA, GitHub
+from akuma.lab import behavior
 from akuma.lab.engine import (
     CONFIG,
     compare,
@@ -47,6 +48,7 @@ def judge(base, head, rule=None):
     baseline = trial(base, image, rule)
     candidate = trial(frozen, image, rule)
     delta = compare(baseline, candidate)
+    points = rule.generate(base)[1] if rule else None
     flags = []
     if not code:
         flags.append("no source change in scope")
@@ -70,6 +72,7 @@ def judge(base, head, rule=None):
         old = trial(backport, image, rule)
         new = trial(head, image, rule)
         proposed = dict(before=old, after=new, **compare(old, new))
+        proposed["behavior"] = behavior.build(old, {"PR": new}, points)
         if baseline["cases"].keys() - new["cases"].keys():
             flags.append("original test identities missing")
         if not any(
@@ -93,6 +96,7 @@ def judge(base, head, rule=None):
         verdict = "CHECKS_PASSED"
     return {
         "feature": "judge",
+        "behavior": behavior.build(baseline, {"PR": candidate}, points),
         "image": image,
         "verdict": verdict,
         "flags": flags,

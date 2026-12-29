@@ -49,6 +49,7 @@ def test_arena(laboratory):
     assert r["winners"] == ["ok"], r
     assert r["baseline"]["counterexample"]["smallest"]["input"] == 3
     assert r["candidates"][-1]["verdict"] == "DISQUALIFIED"
+    assert r["behavior"]["counts"]["cheat"]["unverified"] == r["behavior"]["total"]
     assert len(r["baseline"]["runs"]) == 2
 
 
@@ -74,6 +75,8 @@ def test_added_test_backport(laboratory):
     assert r["verdict"] == "CHECKS_PASSED", r
     assert r["proposed"]["fixed"] == ["test_value.py::test_edge"]
     assert not r["original"]["fixed"]
+    assert r["behavior"]["counts"]["PR"]["fixed"] == 0
+    assert r["proposed"]["behavior"]["counts"]["PR"]["fixed"] == 1
 
 
 def test_frozen_suite_catches_removed_test(laboratory):
@@ -141,6 +144,8 @@ def test_studio_lab(laboratory, tmp_path):
         assert c.post("/lab", json={**job, "right": "bad"}).status_code == 409
         assert not studio.busy
         assert c.post("/lab", json=job).json()["winners"] == ["A"]
+        impact = c.post("/lab", json={**job, "mode": "impact"}).json()
+        assert impact["behavior"]["counts"]["Patch"]["fixed"] == 1
         battle_job = dict(job, mode="battle", submissions=[job["left"], job["right"]])
         assert c.post("/lab", json={**battle_job, "rule": ""}).status_code == 409
         assert (
@@ -390,3 +395,71 @@ def test_battle_incomplete(monkeypatch):
         engine, "trial", lambda *args: {"cases": {}, "verdict": "INCONCLUSIVE"}
     )
     assert not compare(BASE, [("A", FIX), ("B", FIX)], RULE)["winners"]
+
+
+def test_behavior_coverage():
+    from akuma.lab.behavior import build
+
+    before = {
+        "cases": {
+            "gone": "pass",
+            "edge": "fail",
+            "old": "pass",
+            "still": "fail",
+            "same": "pass",
+        },
+        "verdict": "FAIL",
+    }
+    after = {
+        "cases": {
+            "new": "pass",
+            "edge": "pass",
+            "old": "fail",
+            "still": "fail",
+            "same": "pass",
+        },
+        "verdict": "FAIL",
+    }
+    data = build(
+        before,
+        {
+            "A": after,
+            "B": {"verdict": "REJECTED"},
+            "C": dict(after, verdict="INCONCLUSIVE"),
+        },
+    )
+    assert data["counts"]["A"] == {
+        "fixed": 1,
+        "regressed": 1,
+        "unverified": 2,
+        "still_passing": 1,
+        "still_failing": 1,
+    }
+    assert data["counts"]["B"]["unverified"] == data["counts"]["C"]["unverified"] == 6
+    assert data["rows"][0]["case"] == "old"
+    assert data["rows"][0]["changes"]["A"] == {"state": "regressed", "after": "fail"}
+
+
+def test_impact_cli(laboratory, tmp_path):
+    root = tmp_path / "source"
+    root.mkdir()
+    for name, content in BASE.items():
+        (root / name).write_bytes(content)
+    diff = tmp_path / "proposal.diff"
+    diff.write_bytes(FIX.replace(b">= 3", b"== 3"))
+    rule = tmp_path / "oracle.json"
+    rule.write_text(RULE.model_dump_json())
+    out = tmp_path / "impact.json"
+    args = ["impact", str(root), str(diff), "--rules", str(rule), "--out", str(out)]
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 1, result.output
+    data = json.loads(out.read_text())
+    assert data["verdict"] == "REGRESSION"
+    by_input = {r["probe"]["input"]: r for r in data["behavior"]["rows"] if r["probe"]}
+    assert by_input[3]["changes"]["Patch"]["state"] == "fixed"
+    assert by_input[4]["changes"]["Patch"]["state"] == "regressed"
+    assert (
+        by_input[4]["probe"]["expected"] is True
+        and "subject(4)" in by_input[4]["probe"]["pytest"]
+    )
+    assert (root / "value.py").read_bytes() == BASE["value.py"]

@@ -74,6 +74,23 @@ def arena(
     emit(run, out)
 
 
+def impact(base: Path, patch: Path, rules: Path | None = None, out: Path | None = None):
+    """Map each Python test and rule input before and after one unified diff."""
+
+    def run():
+        if not patch.is_file():
+            raise ValueError
+        with patch.open("rb") as f:
+            raw = f.read(128001)
+        if len(raw) > 128000:
+            raise ValueError
+        return engine.impact(
+            engine.read(base), raw.replace(b"\r\n", b"\n"), engine.load_rule(rules)
+        )
+
+    emit(run, out)
+
+
 def counterexample(
     repo: Path, rules: Path = typer.Option(...), out: Path | None = None
 ):
@@ -289,6 +306,7 @@ def register(app):
         verify_module,
         arena,
         battle,
+        impact,
         counterexample,
         judge,
         mutate,

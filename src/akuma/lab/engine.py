@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 from akuma.core.models import digest
 from akuma.core.service import run_project
 from akuma.intelligence.scan import inventory
+from akuma.lab import behavior
 from akuma.repair.isolated import image_id
 from akuma.testing.adapters import clean
 
@@ -265,6 +266,9 @@ def trial(files, image, rule=None, repeats=2):
                 result["reason"] = run.reason or "incomplete execution"
                 return result
             outcomes = {c.id: (c.status, c.signature, c.location) for c in run.cases}
+            if len(outcomes) != len(run.cases):
+                result["reason"] = "duplicate test IDs"
+                return result
             if previous is not None and outcomes != previous:
                 result["reason"] = "unstable outcomes"
                 return result
@@ -358,6 +362,11 @@ def arena(base, candidates, rule=None, repeats=2):
     )
     return {
         "feature": "arena",
+        "behavior": behavior.build(
+            before,
+            {r["label"]: r for r in rows},
+            rule.generate(base)[1] if rule else None,
+        ),
         "image": image,
         "baseline": before,
         "candidates": rows,
@@ -369,3 +378,27 @@ def counterexample(files, rule):
     image = image_id()
     result = trial(files, image, rule)
     return dict(feature="counterexample", image=image, rule=rule.model_dump(), **result)
+
+
+def impact(base, patch, rule=None):
+    """Run a single proposed patch against unchanged tests and an optional rule."""
+    from akuma.lab.patch import apply
+
+    changed = apply(base, patch)
+    image = image_id()
+    before = trial(base, image, rule)
+    after = trial(changed, image, rule)
+    delta = compare(before, after)
+    if before["cases"].keys() != after["cases"].keys():
+        delta["verdict"] = "INCONCLUSIVE"
+    return {
+        "feature": "impact",
+        "image": image,
+        "patch_digest": digest(patch),
+        "before": before,
+        "after": after,
+        "verdict": delta["verdict"],
+        "behavior": behavior.build(
+            before, {"Patch": after}, rule.generate(base)[1] if rule else None
+        ),
+    }

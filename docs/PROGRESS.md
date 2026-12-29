@@ -591,3 +591,11 @@ paid calls are involved. The example patches are hand-written.
 confirmed both submissions passed 16/16 original tests. The upstream repair
 passed 5/5 examples, the comment-only control 3/5. The smallest failing
 example for the control was 1024.
+
+### Behaviour Change Map engine · 30 December 2026 IST
+
+Resumed at 3d87c85 with matching tips. Added single-patch impact analysis,
+per-check transitions in Python Arena and Battles, and separate original and
+proposed PR Judge maps. The two focused tests passed. The controlled patch
+fixed input 3 and regressed at 4. Missing cases and incomplete runs remain
+unverified. Added historical Docker assertions for Boltons PR 403.
