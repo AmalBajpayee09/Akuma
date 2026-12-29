@@ -54,7 +54,21 @@ def configure(argv, profile, remaining=False):
             argv[-1] = argv[-1].replace(
                 "set -- ./...",
                 """export KUBEADM_PATH=/var/tmp/kubeadm
-go build -mod=vendor -p 4 -o "$KUBEADM_PATH" ./cmd/kubeadm
+# Match hack/lib/version.sh at the verified v1.32.0 release.
+flags=""
+for pkg in k8s.io/client-go/pkg/version k8s.io/component-base/version; do
+    flags="$flags -X $pkg.gitVersion=v1.32.0 -X $pkg.gitMajor=1 -X $pkg.gitMinor=32"
+done
+go build -mod=vendor -p 4 -ldflags "$flags" -o "$KUBEADM_PATH" ./cmd/kubeadm
+test "$("$KUBEADM_PATH" version -o short)" = v1.32.0
+# The staging API extension packages expect an already listening server.
+export KUBE_INTEGRATION_ETCD_URL=http://127.0.0.1:2379
+etcd --data-dir=/var/tmp/akuma-etcd --listen-client-urls="$KUBE_INTEGRATION_ETCD_URL" --advertise-client-urls="$KUBE_INTEGRATION_ETCD_URL" --log-level=error &
+server=$!
+trap 'kill "$server" 2>/dev/null || true' EXIT
+curl --noproxy '*' -fsS --retry-connrefused --retry 10 --retry-delay 1 --max-time 3 "$KUBE_INTEGRATION_ETCD_URL/health" > /work/health
+grep -Eq '"health":[[:space:]]*"?true' /work/health
+echo "Verified kubeadm v1.32.0 and local etcd"
 go list -mod=vendor ./... >/work/root-packages
 set -- ./cmd/kubeadm/test/cmd
 while read -r pkg; do

@@ -436,3 +436,8 @@ verified 26,242 Git blobs. The 45-minute budget expired near test/list. Captured
 ### Resumed worker checks · 29 December 2026 IST
 
 Verified local and remote fd35950 matched before resuming. The continuation kept running in GitHub Actions. Fixed single-cycle polling so worker errors and cached blocked checks cannot silently exit with success. A passing default branch now reports PASS when draft mode is enabled. All 18 focused GitHub App tests passed, including error redaction and cached results.
+
+### Staging service prerequisites · 29 December 2026 IST
+
+The [continuation](https://github.com/AmalBajpayee09/Akuma/actions/runs/52571207263/job/162663485805)
+finished without timeout with 495 passing and three failing packages. The CLI encountered an unexpanded version placeholder. Both API extension integration packages expected etcd on loopback. Match the v1.32.0 tag at 70d3cc9, verify the built version, start a disposable etcd and require a successful health check before running the same scope. All four workflows for 1da8460 passed and 126 local tests passed.

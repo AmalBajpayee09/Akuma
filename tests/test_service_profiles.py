@@ -75,3 +75,16 @@ def test_continuation_scope():
         and "staging/src/k8s.io" in cmd[-1]
     )
     assert "set -- ./..." not in cmd[-1]
+    script = cmd[-1]
+    assert "gitVersion=v1.32.0" in script and "k8s.io/component-base/version" in script
+    assert (
+        script.index("etcd --data-dir=")
+        < script.index("/health")
+        < script.index("go test ")
+    )
+    assert "http://127.0.0.1:2379" in script and "trap 'kill" in script
+    import os
+    import subprocess
+
+    if os.name != "nt":
+        subprocess.run(["sh", "-n"], input=script, text=True, check=True)
