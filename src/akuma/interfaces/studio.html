@@ -980,7 +980,7 @@
       }
       setInterval(pollBranch,45000);
       const runButtons = () =>
-        `<div class="actions">${watchedKey()?btn("watch-branch",watching===watchedKey()?"Stop watching":"Watch pushes"):""}${btn("analyze", "Run tests", "play", "", !!state.busy)}${btn("repair", p?.demo ? "Run sample fix" : "Find & fix", "repair", "primary", !!state.busy || !p?.repair)}</div>`;
+        `<div class="actions">${watchedKey()?btn("bot-settings","GitHub automation","git")+btn("watch-branch",watching===watchedKey()?"Stop watching":"Watch pushes"):""}${btn("analyze", "Run tests", "play", "", !!state.busy)}${btn("repair", p?.demo ? "Run sample fix" : "Find & fix", "repair", "primary", !!state.busy || !p?.repair)}</div>`;
       const intro =
         () => `<section class="hero">${$("art").innerHTML}<div class="copy"><div class="mini">Interactive sample</div><h1>Break it. Fix it.<br>Prove it.</h1><p>Free shipping fails at exactly ₹500. Watch Akuma reproduce the bug, test a patch and replay the result.</p>${runButtons()}</div></section>
 <div class="grid"><div class="card"><div class="row pad"><span class="badge">${icon("book")}</span><div><h3>pricing.py</h3><small>Shipping rule · Python</small></div><span class="push pill">Read only</span></div><pre><span><small>1    </small><b class="kw">def</b> ships_free(total):</span><span><small>2    </small>    <span style="display:inline;padding:0;color:#b8cda6">"""Shipping is free from 500 inclusive."""</span></span><span class="minus"><small>3    </small>    <b class="kw">return</b> total &gt; <b class="num">500</b></span></pre><div class="pad"><b>Try it without a GitHub account</b><p>This sample runs real tests against bundled code with a reviewed patch. Your files stay untouched.</p></div></div>
@@ -1123,8 +1123,37 @@ ${!r.finished_at ? act("<b>" + esc(progress) + "</b>", "…", "waiting") : ""}
 ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8)) + "</p>", "✓", "good") : ""}
 </div><div class="card pad flow"><h3>Run context</h3><p>${esc(r.runner)} · ${esc(r.model || mode(r))}</p><code>${esc((r.commit || p.sha || "").slice(0, 12))}</code><small>${stampTime(r)}</small></div></div></div>`;
       }
+      async function automationPanel() {
+        const active=p&&!p.demo?p:null;
+        const repo=active?active.name:"OWNER/REPO";
+        const status=active?await api("/automation/"+active.id):{activity:[]};
+        show("GitHub automation",`<div class="flow">
+          <p>${active?esc(repo):"Choose a GitHub project to load its recent checks."}</p>
+          <h3>1 · Choose permissions</h3>
+          <label>Module language <select id="botLang"><option>python</option><option>javascript</option><option>typescript</option><option>go</option><option>java</option></select></label>
+          <label><input type="checkbox" id="botComments"> Post reviews on same-repository PRs</label>
+          <label><input type="checkbox" id="botDrafts"> Open tested fixes as draft PRs on the default branch</label>
+          <p id="botWarning" role="status"></p>
+          <h3>2 · Run locally</h3>
+          <p>${status.configured?"A local profile exists. Skip registration if it already has the permissions above.":"Register once and select the repository on GitHub."} These controls generate commands. They do not start a worker.</p>
+          <pre id="botSetup"></pre>
+          <p>Start the worker after building the Docker images. Keep its terminal open.</p>
+          <pre id="botRun"></pre>
+          <a class="btn" href="https://github.com/AmalBajpayee09/Akuma/blob/feat/akuma-v0.1/docs/GITHUB_APP.md" target="_blank" rel="noreferrer">Installation guide ↗</a>
+          <h3>Recent local activity</h3>
+          ${status.activity.map(j=>act("<b>"+esc(j.result)+"</b><p>"+esc(j.target)+" · "+esc(j.lang)+" · "+esc(j.sha)+"</p>","·","")).join("")||"<p>No local activity recorded yet.</p>"}
+        </div>`);
+        function update(){
+          const flags=($("botComments").checked?" --comments":"")+($("botDrafts").checked?" --drafts":"");
+          $("botSetup").textContent="akuma github-setup"+flags;
+          $("botRun").textContent="akuma github-app "+repo+" --language "+$("botLang").value+flags;
+          $("botWarning").textContent=flags?"Running the worker with these options authorizes GitHub writes, including on existing revisions.":"Read only. No GitHub writes.";
+        }
+        for(const id of ["botLang","botComments","botDrafts"]) $(id).onchange=update;
+        update();
+      }
       function guide() {
-        return `<div class="top"><h1>Workspace setup</h1></div><div class="grid"><div class="card pad flow"><h2>GitHub &amp; Docker</h2><p>Install GitHub CLI and Docker on a disposable Linux x86-64 host. Run these commands from the Akuma checkout.</p><pre><span>docker build -t akuma-runner:local containers</span><span>python scripts/isolation.py</span><span>ollama pull qwen2.5-coder:1.5b</span></pre><p>Start Ollama on 127.0.0.1:11434 for repairs. Studio uses <code>${esc(state.model)}</code>. No vendor key required.</p><p>GitHub projects run offline in Docker. The default image supports self-contained Python tests. Select a repository again to fetch its latest default branch.</p>${btn("repos", "Choose repository", "git")}</div>
+        return `<div class="top"><h1>Workspace setup</h1>${btn("bot-settings","GitHub automation","git")}</div><div class="grid"><div class="card pad flow"><h2>GitHub &amp; Docker</h2><p>Install GitHub CLI and Docker on a disposable Linux x86-64 host. Run these commands from the Akuma checkout.</p><pre><span>docker build -t akuma-runner:local containers</span><span>python scripts/isolation.py</span><span>ollama pull qwen2.5-coder:1.5b</span></pre><p>Start Ollama on 127.0.0.1:11434 for repairs. Studio uses <code>${esc(state.model)}</code>. No vendor key required.</p><p>GitHub projects run offline in Docker. The default image supports self-contained Python tests. Select a repository again to fetch its latest default branch.</p>${btn("repos", "Choose repository", "git")}</div>
 <div class="card pad flow"><h2>Enable repairs</h2><p>Use one documented inclusive threshold or commit explicit examples to <code>.akuma/repair.json</code>. The failing assertion must call the imported function directly.</p><p>Review all proposals. A verified result covers the observed tests only.</p><a class="btn" target="_blank" rel="noreferrer" href="https://github.com/AmalBajpayee09/Akuma/blob/feat/akuma-v0.1/docs/STUDIO.md">Read Studio guide ↗</a>${btn("sample", "Open sample", "play")}</div></div>`;
       }
       let lastLab;
@@ -1466,6 +1495,7 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
         if (!b || posting) return;
         const a = b.dataset.a;
         try {
+          if(a==="bot-settings")return await automationPanel();
           if(a==="watch-branch"){
             watching=watching===watchedKey()?"":watchedKey();
             render();

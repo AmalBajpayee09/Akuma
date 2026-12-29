@@ -66,7 +66,10 @@ def inline(changes, files):
         if path not in changes or not re.fullmatch(r"[\w./-]+", path):
             continue
         old, new = [s.decode().splitlines() for s in changes[path]]
-        if len(old) != len(new):
+        if (
+            len(old) != len(new)
+            or sum(a != b for a, b in zip(old, new, strict=False)) != 1
+        ):
             continue
         line = None
         for row in file.get("patch", "").splitlines():
@@ -100,6 +103,10 @@ def inline(changes, files):
     return notes[:8]
 
 
+class UnknownPublication(Exception):
+    """A remote write might have completed. Never automatically replay it."""
+
+
 class Listener:
     def __init__(self, repo, language, connect, db, comments=False, drafts=False):
         if (
@@ -112,6 +119,19 @@ class Listener:
         self.comments, self.drafts = comments, drafts
         self.lock = threading.Lock()
         self.base = "/repos/" + repo
+
+    def key(self, installed, number, sha):
+        # Base branch churn must not cause repeated reviews on unchanged PRs.
+        return json.dumps(
+            [
+                installed,
+                self.repo,
+                self.lang,
+                number,
+                sha,
+                self.comments if number else self.drafts,
+            ]
+        )
 
     def process(self, number, expected, iid=None):
         with self.lock:
@@ -144,17 +164,7 @@ class Listener:
                     or (number and not SHA.fullmatch(rev[1]))
                 ):
                     return "stale"
-                key = json.dumps(
-                    [
-                        installed,
-                        self.repo,
-                        self.lang,
-                        number,
-                        rev,
-                        self.comments,
-                        self.drafts,
-                    ]
-                )
+                key = self.key(installed, number, expected)
                 with sqlite3.connect(self.db) as db:
                     db.execute(
                         "CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, result TEXT)"
@@ -165,12 +175,19 @@ class Listener:
                         return "duplicate"
                 try:
                     outcome = self.evaluate(gh, path, number, rev, current)
+                except UnknownPublication:
+                    outcome = "check GitHub before retrying"
                 except Exception:
                     with db:
                         db.execute("DELETE FROM jobs WHERE id=?", (key,))
                     raise
                 with db:
-                    db.execute("UPDATE jobs SET result=? WHERE id=?", (outcome, key))
+                    if outcome == "stale":
+                        db.execute("DELETE FROM jobs WHERE id=?", (key,))
+                    else:
+                        db.execute(
+                            "UPDATE jobs SET result=? WHERE id=?", (outcome, key)
+                        )
                 return outcome
             finally:
                 gh.close()
@@ -221,7 +238,10 @@ class Listener:
                                 payload["comments"] = notes
                     if current() != rev:
                         return "stale"
-                    gh.api("POST", path + "/reviews", json=payload)
+                    try:
+                        gh.api("POST", path + "/reviews", json=payload)
+                    except (httpx.HTTPError, Problem, ValueError) as error:
+                        raise UnknownPublication from error
                 return verdict
             if not self.drafts:
                 return poly.run(head, self.lang, poly.image_for(self.lang))["verdict"]
@@ -232,14 +252,18 @@ class Listener:
             check = poly.judge(head, patched, self.lang)
             if check["verdict"] != "CHECKS_PASSED" or current() != rev:
                 return "withheld"
-            return gh.draft(
-                {"name": self.repo, "branch": branch, "push": True},
-                sha,
-                tree,
-                changes,
-                sha,
-                f"AKUMA reproduced {result['before']['failed']} failing checks on `{sha}`. The candidate passed {result['after']['passed']} checks and a separate comparison against the original suite. Review this automated {self.lang} patch before merging.",
-            )
+            try:
+                return gh.draft(
+                    {"name": self.repo, "branch": branch, "push": True},
+                    sha,
+                    tree,
+                    changes,
+                    sha,
+                    f"AKUMA reproduced {result['before']['failed']} failing checks on `{sha}`. The candidate passed {result['after']['passed']} checks and a separate comparison against the original suite. Review this automated {self.lang} patch before merging.",
+                )
+
+            except (httpx.HTTPError, Problem, ValueError) as error:
+                raise UnknownPublication from error
 
     def safe(self, *args):
         try:
@@ -248,7 +272,7 @@ class Listener:
             print("AKUMA job failed", type(exc).__name__, flush=True)
 
     def poll(self):
-        gh, _ = self.connect()
+        gh, installed = self.connect()
         try:
             branch = gh.api("GET", self.base)["default_branch"]
             jobs = [(0, gh.head(self.repo, branch)[0])]
@@ -269,8 +293,20 @@ class Listener:
                     break
         finally:
             gh.close()
-        for job in jobs:
-            self.safe(*job)
+        # Filter completed heads before requesting a new installation token per job.
+        with sqlite3.connect(self.db) as db:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, result TEXT)"
+            )
+            remaining = [
+                job
+                for job in jobs
+                if not db.execute(
+                    "SELECT 1 FROM jobs WHERE id=?", (self.key(installed, *job),)
+                ).fetchone()
+            ]
+        for job in remaining:
+            self.safe(*job, installed)
 
 
 def server(listener, secret):
@@ -391,3 +427,42 @@ def github_app(
             if once:
                 break
             time.sleep(90)
+
+
+def activity(repo):
+    """Read only the selected project's recent outcomes. Never parse key files."""
+    from akuma.interfaces.app_setup import home_dir
+
+    home = home_dir()
+    db = home / "app.sqlite"
+    result = {
+        "configured": (home / "github-app.json").is_file()
+        or bool(
+            os.environ.get("AKUMA_APP_ID") and os.environ.get("AKUMA_APP_KEY_FILE")
+        ),
+        "activity": [],
+    }
+    if not db.is_file() or db.is_symlink():
+        return result
+    try:
+        with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True, timeout=1) as conn:
+            for key, outcome in conn.execute(
+                "SELECT id,result FROM jobs WHERE json_extract(id,'$[1]')=? ORDER BY rowid DESC LIMIT 10",
+                (repo,),
+            ):
+                data = json.loads(key)
+                if len(data) != 6:
+                    continue
+                _, name, lang, num, sha, _ = data
+                if name == repo and SHA.fullmatch(sha):
+                    result["activity"].append(
+                        {
+                            "target": f"PR #{num}" if num else "Default branch",
+                            "lang": lang,
+                            "sha": sha[:12],
+                            "result": outcome[:150],
+                        }
+                    )
+    except (sqlite3.Error, TypeError, ValueError):
+        pass
+    return result

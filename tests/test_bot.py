@@ -219,3 +219,55 @@ def test_read_profile(tmp_path, monkeypatch):
     monkeypatch.setattr(bot.Listener, "poll", lambda self: self.connect())
     bot.github_app(REPO, once=True)
     assert calls == [(REPO, "123", b"pem", False, False)]
+
+
+def test_uncertain_write_and_poll(tmp_path, monkeypatch):
+    calls = []
+    gh = SimpleNamespace(
+        api=lambda method, path, **kw: (
+            [] if path.endswith("/pulls") else {"default_branch": "main"}
+        ),
+        head=lambda *a: (SHA, "tree"),
+        close=lambda: None,
+    )
+
+    def publish(*a):
+        calls.append(1)
+        raise bot.UnknownPublication
+
+    worker = bot.Listener(REPO, "go", lambda: (gh, 5), tmp_path / "db", drafts=True)
+    monkeypatch.setattr(worker, "evaluate", publish)
+    worker.poll()
+    monkeypatch.setattr(worker, "safe", lambda *a: pytest.fail("Unexpected retry"))
+    worker.poll()
+    assert calls == [1] and worker.process(0, SHA) == "duplicate"
+    assert worker.key(5, 1, SHA) == bot.Listener(REPO, "go", None, None).key(5, 1, SHA)
+
+
+def test_skip_partial_suggestion():
+    changes = {"calc.py": (b"old\nsecond", b"new\nother")}
+    assert not bot.inline(
+        changes, [{"filename": "calc.py", "patch": "@@ -1 +1 @@\n-old\n+old"}]
+    )
+
+
+def test_activity_is_scoped(tmp_path, monkeypatch):
+    import sqlite3
+
+    monkeypatch.setenv("AKUMA_HOME", str(tmp_path))
+    db = tmp_path / "app.sqlite"
+    with sqlite3.connect(db) as conn:
+        conn.execute("CREATE TABLE jobs (id TEXT PRIMARY KEY, result TEXT)")
+        for repo in (REPO, "other/secret"):
+            key = bot.Listener(repo, "python", None, db).key(5, 9, SHA)
+            conn.execute(
+                "INSERT INTO jobs VALUES (?,?)",
+                (key, "BLOCK" if repo == REPO else "private result"),
+            )
+    (tmp_path / "github-app.json").write_text("invalid key file must not be read")
+    assert bot.activity(REPO) == {
+        "configured": True,
+        "activity": [
+            {"target": "PR #9", "sha": SHA[:12], "result": "BLOCK", "lang": "python"}
+        ],
+    }

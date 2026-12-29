@@ -91,6 +91,17 @@ def main():
                 expect(page.locator(".entry")).to_have_count(3)
                 click("guide")
                 expect(page.locator("h1")).to_have_text("Workspace setup")
+                click("bot-settings")
+                expect(page.locator("#botRun")).to_have_text(
+                    "akuma github-app OWNER/REPO --language python"
+                )
+                page.locator("#botLang").select_option("go")
+                page.locator("#botComments").check()
+                page.locator("#botDrafts").check()
+                expect(page.locator("#botRun")).to_have_text(
+                    "akuma github-app OWNER/REPO --language go --comments --drafts"
+                )
+                click("close")
                 assert not errors, errors
                 print("Studio browser smoke passed", flush=True)
                 browser.close()

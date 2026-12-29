@@ -37,3 +37,9 @@ Polling checks the default branch and up to 1,000 open PRs every 90 seconds afte
 For event delivery instead of polling, route only POST /github from a trusted HTTPS ingress to 127.0.0.1:8791. Configure application/json, Push and Pull request events, and a high-entropy secret of at least 32 bytes in both GitHub and AKUMA_WEBHOOK_SECRET. Keep that secret separate from the App key. Run the command with --webhook and your chosen write flags. The server verifies the original request body, limits deliveries to 2 MB and queues at most 12 tasks. A 202 acknowledges receipt only.
 
 Use one worker per repository. SQLite in AKUMA_HOME (default ~/.akuma) records completed revisions per policy. Avoid toggling write modes on active PRs as a new policy can reprocess a revision. A crash can leave running rows or unprocessed webhooks. Inspect GitHub for existing reviews and branches before clearing stale rows or redelivering. If the branch was created but draft creation failed, review it manually. No private key or service is bundled.
+
+## Studio
+
+Open Workspace setup → GitHub automation or use the GitHub automation button on a connected project. Choose the language and publication options to generate terminal commands. A profile indicator checks local configuration only. It does not confirm installation or connectivity. The panel shows the latest ten local App jobs for the selected repository when opened. No private key is read by this panel.
+
+A completed PR revision is deduplicated by installation, repository, language, PR number, head SHA and comment mode. Base-only pushes do not trigger repeated comments. After an uncertain publication, the worker records “check GitHub before retrying” and suppresses automatic resubmission. Inspect the PR or branch before retrying. A review suggestion is withheld if it would show only part of a multi-line change.

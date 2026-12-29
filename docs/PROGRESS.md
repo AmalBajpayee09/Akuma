@@ -417,3 +417,7 @@ Added a personal GitHub App manifest flow with a one-use local callback. Test re
 
 [All five dependency jobs](https://github.com/AmalBajpayee09/Akuma/actions/runs/52556370997)
 passed, including the authenticated private npm rehearsal. The first desktop run on the pinned VS Code tree reported 4,524 passing, 119 pending and four failures around storage initialization. Rebuild SQLite for Electron 32.2.6 and capture bounded diagnostics from this public fixture.
+
+### Studio automation controls · 29 December 2026 IST
+
+Added read-only local activity for the connected project and a permission-aware command generator. Chromium verified the read-only default and explicit Go review/draft choices. Polls filter completed heads before connecting to each PR, uncertain writes are held for inspection and partial inline changes are withheld.

@@ -510,6 +510,17 @@ def routes(app, studio):
             with studio.lock:
                 studio.busy = None
 
+    @app.get("/automation/{key}")
+    def automation(key: str):
+        from akuma.interfaces.bot import activity
+
+        with studio.lock:
+            project = studio.current(key)
+            if project.demo:
+                raise Problem("Select a connected repository.")
+            name = project.repo["name"]
+        return activity(name)
+
     @app.post("/watch/{key}")
     def watch_head(key: str):
         return studio.check_head(key)
