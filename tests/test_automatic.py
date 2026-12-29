@@ -100,3 +100,16 @@ def test_multi_model_edits():
         edits.edits[0].path = k
         with pytest.raises(ValueError):
             materialize(files, edits)
+
+
+def test_flags_and_arithmetic():
+    files = {
+        "cache.ts": b'let loaded = true; // false\nconst example = "return true";',
+        "rotation.ts": b"return (m - (i % m)) % m;",
+        "cache.test.ts": b"let test = false;",
+    }
+    variants = dict(poly.candidates(files, None))
+    assert variants == {
+        "cache.ts": 'let loaded = false; // false\nconst example = "return true";',
+        "rotation.ts": "return (m + (i % m)) % m;",
+    }

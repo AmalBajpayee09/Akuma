@@ -129,7 +129,7 @@ Install both Docker images as described above. In Studio, use Lab → Local modu
     akuma judge --language javascript --pr https://github.com/OWNER/REPO/pull/123
     akuma monorepo ./checkout --out suites.json
 
-Automatic repair needs failing tests. It tries comparison and addition/subtraction substitutions one at a time, up to eight attempts by default, with --limit 1 through 20. Source selection is optional. Inspect the proposed diff manually. The search is heuristic and can miss complex defects or overfit a weak test. It never writes to the checkout. Reports can contain source.
+Automatic repair needs failing tests. It tries comparison, boolean and arithmetic substitutions individually and together, up to eight attempts by default, with --limit 1 through 20. Source selection is optional. Inspect the proposed diff manually. The search is heuristic and can miss complex defects or overfit a weak test. It never writes to the checkout. Reports can contain source.
 
 Native review freezes conventional test files and package settings on the original code and candidate. It also runs proposed tests on both versions when those files change. Native checks now hash reported test names. Missing identities prevent automatic approval. Use --include for specific paths present on both sides. The existing GitHub archive limits still apply. A verdict only covers the selected language and indexed sources.
 
@@ -150,6 +150,8 @@ By default the bridge only reads. Repeat --allow-action for additional exact POS
 
 ## Multi-file proposals
 
-Run akuma repair-module ./module --language python --limit 12 to try single edits and combinations across up to four production files. Restricting --source to one path disables multi-file search. The deterministic engine changes one comparison or arithmetic operator per selected file. Both versions use the same test names and isolated runtime. Passing tests are evidence for review, not a proof of general correctness.
+Run akuma repair-module ./module --language python --limit 12 to try single edits and combinations across up to four production files. Restricting --source to one path disables multi-file search. The deterministic engine changes one boolean literal, comparison or arithmetic operator per selected file. Both versions use the same test names and isolated runtime. Passing tests are evidence for review, not a proof of general correctness.
 
 For changes beyond operators, add --model qwen2.5-coder:1.5b or enable the local model checkbox in Studio. Install the chosen model in Ollama first. The optional provider receives a bounded source and test sample on loopback. It may propose up to eight exact snippet substitutions in at most four files. Ambiguous snippets, unknown paths and changes to protected files are rejected. The same verification gates apply. If the model cannot produce a valid proposal, deterministic search remains available. No patch is written to the source tree.
+
+The cross-language job also injects an incorrect initial flag into VS Code's functional.ts and a sign error into numbers.ts, then exercises both modules together. It checks for both exact restored lines and all three passing tests. These are deliberately injected regressions against a pinned revision. The Whole upstream workspaces job separately runs the upstream Node suite on the clean checkout.

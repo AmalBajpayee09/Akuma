@@ -108,9 +108,13 @@ def judge(base, head, language):
 
 
 TOKENS = re.compile(
-    r"""(?s)//[^\n]*|/\*.*?\*/|\#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60[^\x60]*\x60|(?<![!<>=+\-])(?P<op>===|!==|==|!=|>=|<=|>|<|\+|-)(?![=<>+\-])"""
+    r"""(?s)//[^\n]*|/\*.*?\*/|\#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60[^\x60]*\x60|(?P<boolean>\b(?:true|false|True|False)\b)|(?<![!<>=+\-])(?P<op>===|!==|==|!=|>=|<=|>|<|\+|-)(?![=<>+\-])"""
 )
 FLIP = {
+    "true": "false",
+    "false": "true",
+    "True": "False",
+    "False": "True",
     ">": ">=",
     ">=": ">",
     "<": "<=",
@@ -130,12 +134,16 @@ def candidates(files, source):
             continue
         text = files[name].decode()
         for match in TOKENS.finditer(text):
-            op = match["op"]
+            op = match["op"] or match["boolean"]
             if not op:
                 continue
             start, end = match.span()
             line = text[text.rfind("\n", 0, start) + 1 : start]
             if not re.search(r"\b(?:if|return|while|case|for|else|yield)\b|=>|=", line):
+                continue
+            if match["boolean"] and not re.search(
+                r"(?<![=!<>])=\s*$|\breturn\s+$", line
+            ):
                 continue
             if op in ("+", "-") and not (
                 text[start - 1].isspace() and text[end : end + 1].isspace()

@@ -183,11 +183,58 @@ def test_no_discount(): assert total(701,0)==701
     return proposal
 
 
+def vscode_joint():
+    """Two independent seeded changes in unmodified upstream modules."""
+    clean = {"package.json": b'{"type":"module"}'}
+    for name in ("functional.ts", "numbers.ts"):
+        with urlopen(
+            f"https://raw.githubusercontent.com/microsoft/vscode/{VSCODE}/src/vs/base/common/{name}",
+            timeout=30,
+        ) as response:
+            clean[name] = response.read(500000)
+    clean[
+        "rotation.test.ts"
+    ] = b"""import {createSingleCallFunction} from "./functional.ts";
+import {rot} from "./numbers.ts";
+import test from "node:test";
+import assert from "node:assert/strict";
+test("negative rotation",()=>assert.equal(rot(-2,5),3));
+test("run once",()=>{
+  let calls=0;
+  const read=createSingleCallFunction(()=>++calls);
+  assert.equal(read(),1);
+  assert.equal(read(),1);
+  assert.equal(calls,1);
+});
+test("cached rotation",()=>{
+  const read=createSingleCallFunction(rot);
+  assert.equal(read(2,5),2);
+  assert.equal(read(-1,5),2);
+});
+"""
+    broken = dict(clean)
+    for name, old, new in [
+        ("functional.ts", b"let didCall = false", b"let didCall = true"),
+        ("numbers.ts", b"modulo + (index", b"modulo - (index"),
+    ]:
+        assert clean[name].count(old) == 1
+        broken[name] = clean[name].replace(old, new)
+    result = poly.repair(broken, "typescript", limit=12)
+    print("VS Code joint", VSCODE, result["verdict"], result["attempts"], flush=True)
+    assert result["verdict"] == "PASS"
+    assert result["changed"] == ["functional.ts", "numbers.ts"]
+    assert result["before"]["failed"] == 3 and result["after"]["passed"] == 3
+    assert "+\tlet didCall = false;" in result["patch"]
+    assert "+\treturn (modulo + (index % modulo)) % modulo;" in result["patch"]
+    return result
+
+
 if __name__ == "__main__":
     joint = coordinated()
     with TemporaryDirectory() as tmp:
         report = exercise(Path(tmp))
         report["joint"] = joint
+        report["vscode_joint"] = vscode_joint()
     with TemporaryDirectory() as tmp:
         report["sync"] = upstream(Path(tmp))
     Path("cross-results.json").write_text(json.dumps(report, indent=2))
