@@ -241,3 +241,15 @@ smallest stable failure observed. Judge runs original and proposed suites agains
 both snapshots. No provider required. Tests caught an unterminated patch being
 accepted, now refused. Historical Docker checks target Boltons PR 403 and a
 Humanize revision pair. Hosted results pending.
+
+### Studio Lab · 29 December 2026 IST
+
+875a0e0 passed the test matrix and Docker lab run 52487258348. Boltons PR
+403 demonstrated a new failing-then-passing test. Arena measured 19/21 to
+21/21 on Boltons and 6/9 to 9/9 on Humanize. Focused snapshots only.
+Added an authenticated Studio Lab dialog, anonymous public PR lookup,
+JSON export and narrower test-evidence checks. The Chromium smoke passed
+including invalid-URL handling, sample fix, replay and mobile navigation.
+
+Windows validation found a temporary-directory alias mismatch in Lab.
+Resolve the snapshot root before the containment check on every platform.

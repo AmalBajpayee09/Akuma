@@ -1,6 +1,6 @@
 """Installed Studio browser check. Uses only the bundled sample."""
 
-import os, socket, subprocess, tempfile
+import re, os, socket, subprocess, tempfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -42,6 +42,16 @@ def main():
 
                 expect(page.locator(".hero")).to_be_visible(timeout=12000)
                 shot("welcome")
+                click("lab")
+                expect(page.locator("#left")).to_have_value(
+                    Path("examples/inclusive.diff").read_text()
+                )
+                expect(page.locator("#rule")).to_have_value(
+                    re.compile("pricing.ships_free")
+                )
+                click("judge")
+                expect(page.locator("#labResult")).to_contain_text("Check the rule")
+                click("close")
                 click("repos")
                 expect(page.locator("dialog")).to_contain_text("Continue with GitHub")
                 click("close")

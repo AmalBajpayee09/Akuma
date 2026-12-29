@@ -71,7 +71,10 @@ def judge(base, head, rule=None):
         proposed = dict(before=old, after=new, **compare(old, new))
         if baseline["cases"].keys() - new["cases"].keys():
             flags.append("original test identities missing")
-        if not proposed["fixed"]:
+        if not any(
+            case not in baseline["cases"] or case.split("::")[0] in tests
+            for case in proposed["fixed"]
+        ):
             flags.append("changed tests do not demonstrate a fix")
     else:
         new = candidate
@@ -103,7 +106,7 @@ def judge(base, head, rule=None):
     )
 
 
-def remote(url, include=(), pins=None):
+def remote(url, include=(), pins=None, *, allow_token=True):
     match = re.fullmatch(
         r"https://github\.com/([A-Za-z0-9-]{1,39}/[A-Za-z0-9_.-]{1,100})/pull/([1-9][0-9]{0,9})/?",
         url,
@@ -113,7 +116,7 @@ def remote(url, include=(), pins=None):
     name, number = match.groups()
     gh = GitHub()
     headers = {"Accept": "application/vnd.github+json"}
-    if token := os.getenv("GH_TOKEN"):
+    if allow_token and (token := os.getenv("GH_TOKEN")):
         headers["Authorization"] = "Bearer " + token
     with (
         httpx.Client(

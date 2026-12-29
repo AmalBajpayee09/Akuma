@@ -148,7 +148,7 @@ def trial(files, image, rule=None, repeats=2):
     }
     previous = None
     with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
+        root = Path(tmp).resolve(strict=True)
         for name, data in files.items():
             path = root / name
             if not path.resolve().is_relative_to(root) or path == root:

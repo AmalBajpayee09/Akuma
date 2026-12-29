@@ -722,6 +722,10 @@
           transition: none !important;
         }
       }
+    .lab textarea {background:#101116;color:#f1f1f2;border:1px solid #46464b;border-radius:9px;padding:10px;width:100%;font:13px/1.5 monospace;resize:vertical}
+      .lab textarea:focus {outline:2px solid #ff665e}
+      .lab .card {margin:14px 0}
+      .lab pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto}
     </style>
   </head>
   <body>
@@ -738,7 +742,7 @@
       <nav>
         <button data-a="home" class="on">Overview</button
         ><button data-a="history">Run history</button
-        ><button data-a="guide">Setup</button>
+        ><button data-a="lab">Lab</button><button data-a="guide">Setup</button>
       </nav>
       <button id="github" class="push" data-a="repos">Connect GitHub</button>
     </header>
@@ -1111,6 +1115,52 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
         return `<div class="top"><h1>Workspace setup</h1></div><div class="grid"><div class="card pad flow"><h2>GitHub &amp; Docker</h2><p>Install GitHub CLI and Docker on a disposable Linux x86-64 host. Run these commands from the Akuma checkout.</p><pre><span>docker build -t akuma-runner:local containers</span><span>python scripts/isolation.py</span><span>ollama pull qwen2.5-coder:1.5b</span></pre><p>Start Ollama on 127.0.0.1:11434 for repairs. Studio uses <code>${esc(state.model)}</code>. No vendor key required.</p><p>GitHub projects run offline in Docker. The default image supports self-contained Python tests. Select a repository again to fetch its latest default branch.</p>${btn("repos", "Choose repository", "git")}</div>
 <div class="card pad flow"><h2>Enable repairs</h2><p>Use one documented inclusive threshold or commit explicit examples to <code>.akuma/repair.json</code>. The failing assertion must call the imported function directly.</p><p>Review all proposals. A verified result covers the observed tests only.</p><a class="btn" target="_blank" rel="noreferrer" href="https://github.com/AmalBajpayee09/Akuma/blob/feat/akuma-v0.1/docs/STUDIO.md">Read Studio guide ↗</a>${btn("sample", "Open sample", "play")}</div></div>`;
       }
+      let lastLab;
+      function laboratory() {
+        const patch = (op) => p.demo ? `--- a/pricing.py
++++ b/pricing.py
+@@ -3 +3 @@
+-    return total > 500
++    return total ${op} 500
+` : "";
+        const field = (id, label, rows, value, hint="") =>
+          `<label class="stack">${label}<textarea id="${id}" rows="${rows}" spellcheck="false" placeholder="${esc(hint)}">${esc(value)}</textarea></label>`;
+        show("AKUMA Lab", `<div class="flow lab">
+          <p>Python · Docker · two runs per snapshot<br>Current project · ${esc(p.name)}</p>
+          <section class="card pad stack"><h2>Counterexample Engine</h2>
+          <p>Enter an integer rule for a function. The sweep finds the smallest failing input by magnitude among the cases tested.</p>
+          ${field("rule","JSON rule · optional for Arena",3,p.demo ? '{"target":"pricing.ships_free","kind":"at_least","boundary":500,"radius":8}' : "",'{"target":"module.function","kind":"absolute"}')}
+          ${btn("counterexample","Find a counterexample","play")}</section>
+          <section class="card pad stack"><h2>AKUMA Arena</h2><p>Paste two unified diffs against this project. Both face the same tests and the rule above.</p>
+          ${field("left","Patch A",5,patch(">="))}${field("right","Patch B",5,patch("=="))}
+          ${btn("arena","Compare patches","play","primary")}</section>
+          <section class="card pad stack"><h2>Universal PR Judge</h2><p>Read a public GitHub PR independently of this project. No login or write access. Results cover selected Python files only.</p>
+          ${field("url","Public PR URL",2,"","https://github.com/owner/repo/pull/123")}
+          ${field("include","Optional paths · one per line",3,"","pkg/__init__.py\npkg/main.py\ntests/test_main.py")}
+          ${btn("judge","Check pull request","play")}</section>
+          <div id="labResult" role="status"></div></div>`);
+      }
+      async function experiment(mode) {
+        const result = $("labResult");
+        const fields = Object.fromEntries((mode === "judge" ? ["url","include"] : mode === "arena" ? ["left","right","rule"] : ["rule"]).map(k=>[k,$(k).value]));
+        result.innerHTML = '<p class="waiting loading">Preparing isolated runs…</p>';
+        result.scrollIntoView({block:"nearest"});
+        try {
+          const data = await api("/lab",{mode,project:p.id,...fields});
+          lastLab = JSON.stringify(data,null,2);
+          const title = data.winners ? (data.winners.length ? "Passing patches · "+data.winners.join(", ") : "No passing patch") : data.verdict;
+          const lines = data.candidates?.map(r=>`Patch ${r.label} · ${r.verdict} · ${r.fixed?.length ?? 0} fixed`) ||
+            data.flags || [];
+          if(data.proposed?.fixed) lines.push(data.proposed.fixed.length+" failing checks now pass");
+          if(data.reason) lines.push(data.reason);
+          const small = data.counterexample?.smallest;
+          result.innerHTML = `<section class="card pad stack"><h2>${esc(title)}</h2>
+            ${lines.map(line=>"<div>"+esc(line)+"</div>").join("")}
+            ${small ? "<pre>"+esc(small.pytest)+"</pre>" : ""}
+            ${btn("lab-save","Save JSON report")}<details><summary>Run evidence</summary><pre>${esc(lastLab)}</pre></details></section>`;
+        } catch (e) { result.textContent=e.message; }
+        result.scrollIntoView({block:"nearest"});
+      }
       function render() {
         document
           .querySelectorAll("nav button")
@@ -1360,6 +1410,19 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
         if (!b || posting) return;
         const a = b.dataset.a;
         try {
+          if (a === "lab") return p ? laboratory() : toast("Select a project first.");
+          if (["arena","counterexample","judge"].includes(a)) {
+            posting = true;
+            return await experiment(a);
+          }
+          if (a === "lab-save") {
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(new Blob([lastLab],{type:"application/json"}));
+            link.download = "akuma-lab.json";
+            link.click();
+            setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+            return;
+          }
           if (a === "close") return modal.close();
           if (a === "repos") {
             page = 1;

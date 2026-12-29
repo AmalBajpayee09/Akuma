@@ -42,8 +42,9 @@ def create_app(workspace, token, port=8765, *, studio=False):
             size = headers.get("content-length", "")
             if (
                 not size.isdecimal()
-                or len(size) > 4
-                or int(size) > 1024
+                or len(size) > 6
+                or int(size)
+                > (300000 if studio and request.url.path == "/lab" else 1024)
                 or "transfer-encoding" in headers
             ):
                 return JSONResponse({"detail": "size limit"}, status_code=413)

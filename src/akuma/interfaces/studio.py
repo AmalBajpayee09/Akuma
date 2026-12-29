@@ -288,6 +288,17 @@ class Approval(BaseModel):
     confirm: Literal["CREATE_DRAFT"]
 
 
+class Experiment(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    project: str
+    mode: Literal["arena", "counterexample", "judge"]
+    rule: str = ""
+    left: str = ""
+    right: str = ""
+    url: str = ""
+    include: str = ""
+
+
 def routes(app, studio):
     @app.exception_handler(Problem)
     async def problem(request, exc):
@@ -311,6 +322,52 @@ def routes(app, studio):
             runs=p.workspace.recent() if p else [],
             model=studio.model,
         )
+
+    @app.post("/lab")
+    def lab(job: Experiment):
+        from akuma.lab import engine, judge
+        from akuma.lab.patch import apply
+
+        with studio.lock:
+            if studio.busy:
+                raise Problem("Another run is active.")
+            project = studio.current(job.project)
+            studio.busy = dict(action=job.mode, id=uuid4().hex)
+        try:
+            if job.mode == "judge":
+                a, b, source = judge.remote(
+                    job.url, job.include.split(), allow_token=False
+                )
+                return dict(judge.judge(a, b), source=source)
+            base = engine.read(project.workspace.root)
+            rule = (
+                engine.Rule.model_validate_json(job.rule) if job.rule.strip() else None
+            )
+            if job.mode == "arena":
+                return engine.arena(
+                    base,
+                    {
+                        key: apply(base, (text.rstrip("\n") + "\n").encode())
+                        for key, text in (("A", job.left), ("B", job.right))
+                    },
+                    rule,
+                )
+            if rule is None:
+                raise Problem("Enter a JSON rule for this function.")
+            return engine.counterexample(base, rule)
+        except Problem:
+            raise
+        except ValueError as exc:
+            raise Problem(
+                "Check the rule, patch context, PR URL and selected Python paths."
+            ) from exc
+        except Exception as exc:
+            raise Problem(
+                "Check Docker, the runner image and GitHub availability."
+            ) from exc
+        finally:
+            with studio.lock:
+                studio.busy = None
 
     @app.post("/connect")
     def connect():

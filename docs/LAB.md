@@ -1,0 +1,37 @@
+# AKUMA Lab
+
+Use Python 3.11+, Git and a local Linux Docker engine. From a checkout, run
+
+    python -m pip install .
+    docker build -t akuma-runner:local containers
+    akuma studio
+
+Open **Lab**. The shipping project preloads two patches and a rule. Run **Compare patches** or **Find a counterexample**. For PR Judge, paste a public GitHub PR and optionally enter one repository-relative path per line. Save the JSON before closing the dialog. The UI runs these checks synchronously.
+
+There is no model, subscription or API key requirement. Installation and GitHub reads need connectivity. Local comparisons use an existing image, offline containers and temporary snapshots. Compute, disk and any CI charges are yours. Treat results as local evidence, never as automatic merge approval. A malicious program can misreport its own tests.
+
+## CLI
+
+    akuma arena examples/python -c inclusive=examples/inclusive.diff -c wrong=examples/lab/incorrect.diff --rules examples/lab/shipping.json
+    akuma counterexample examples/python --rules examples/lab/shipping.json --out failure.json
+    akuma judge --base ./old --head ./new
+    akuma judge --pr https://github.com/mahmoud/boltons/pull/403 --include boltons/__init__.py --include boltons/strutils.py --include tests/test_strutils.py
+
+Each command prints JSON. Use a fresh filename for --out. Exit 0 means checks passed or Arena has passing candidates. Exit 1 covers findings, review and inconclusive runs. Exit 2 signals invalid invocation or setup. The GitHub CLI mode can use GH_TOKEN. Studio Lab always requests public PRs without credentials.
+
+- **Arena** accepts 2–8 named directories or exact unified diffs against existing Python files. Use LF and a final newline. Directory candidates must keep tests and configuration identical. All passing candidates share the win. Timing is informational. Use --repeats 2 through 5.
+- **Counterexample** accepts a dotted module.function that takes one integer. Use at_least or at_most with a boundary for a boolean result, absolute or identity for an integer, or examples with ordered input and expected value pairs such as [[1024,"1K"]]. Generated sweeps cover boundary ± radius and 0, −1, 1. Only supplied examples are checked in examples mode. The smallest failure means lowest absolute value observed, with numeric order breaking ties. The report includes a pytest reproducer. Keep rules free of secrets.
+- **Universal PR Judge** accepts changes from any author or tool. It freezes the original suite on both versions and runs changed tests against both as well. It flags assertion edits, deleted tests, configuration changes and insufficient evidence. A timing delta includes runner startup. It does not establish a performance regression.
+
+The first release covers indexed Python and pytest configuration only. Each listed path must exist on both sides. Non-Python assets, ignored paths and uninstalled dependencies can affect results. Keep scope small and examine missing cases, changed files and flags before using the verdict. An unstable run is inconclusive. No checks write to upstream projects.
+
+## Historical evidence
+
+[Docker run 52487258348](https://github.com/AmalBajpayee09/Akuma/actions/runs/52487258348) exercised selected snapshots with the revisions in scripts/lab_live.py and scripts/upstream.py.
+
+| Case | Before | After | Observation |
+| --- | --- | --- | --- |
+| Boltons PR 403 | 19/21 | 21/21 | A rule narrowed the first failure from 1048576 to 1024. A candidate changing tests was disqualified. |
+| Humanize time | 6/9 | 9/9 | The upstream fix passed the selected examples around hour boundaries. |
+
+Separately, Judge ran 16 original tests and 17 proposed tests on Boltons. The new test_bytes2human failed on the base and passed on the head. These are focused comparisons, not complete upstream CI runs.

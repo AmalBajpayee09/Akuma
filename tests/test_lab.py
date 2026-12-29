@@ -106,3 +106,36 @@ def test_no_implicit_remote():
         engine.Rule(target="os.system('x')", kind="identity")
     with pytest.raises(ValueError):
         engine.Rule(target="a.b", kind="at_least")
+
+
+def test_studio_lab(laboratory, tmp_path):
+    from fastapi.testclient import TestClient
+    from akuma.interfaces.api import create_app
+    from akuma.interfaces.studio import Studio
+    from types import SimpleNamespace
+
+    root = tmp_path / "project"
+    root.mkdir()
+    for path, data in BASE.items():
+        (root / path).write_bytes(data)
+    studio = Studio()
+    studio.project = SimpleNamespace(id="mine", workspace=SimpleNamespace(root=root))
+    token = "z" * 36
+    with TestClient(
+        create_app(studio, token, studio=True), base_url="http://127.0.0.1:8765"
+    ) as c:
+        job = dict(
+            project="mine",
+            mode="arena",
+            left=FIX.decode(),
+            right=FIX.decode().replace(">= 3", "== 3"),
+            rule=RULE.model_dump_json() + " " * 1100,
+        )
+        assert c.post("/lab", json=job).status_code == 401
+        c.headers["Authorization"] = "Bearer " + token
+        assert c.post("/lab", json={**job, "project": "wrong"}).status_code == 409
+        assert c.post("/lab", json={**job, "right": "bad"}).status_code == 409
+        assert not studio.busy
+        assert c.post("/lab", json=job).json()["winners"] == ["A"]
+        assert c.post("/action", json=job).status_code == 413
+        assert c.post("/lab", json={**job, "rule": "x" * 300001}).status_code == 413
