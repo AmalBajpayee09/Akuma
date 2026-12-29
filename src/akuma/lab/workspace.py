@@ -158,6 +158,7 @@ def verify(repo, profile, image, timeout=900, memory=4096):
             ]
         )
         meta, output = execute(argv, Path(temp), timeout)
+        output = re.sub(r"\x1b\[[0-9;]*m", "", output)
         verdict = (
             "INCONCLUSIVE"
             if meta["timeout"]

@@ -344,3 +344,13 @@ bounded coordinated repair proposals and optional local Ollama snippets
 with test/config protections. The Docker benchmark now includes a three-file
 checkout fault. Studio Chromium smoke passed. No external repository
 settings, PR comments or source checkouts were changed.
+
+### Native runner retries · 29 December 2026 IST
+
+102 tests passed before pushing e8aa14f. The AKUMA review workflow started
+on that push. Kubernetes run 52526803768 verified 26,242 Git blobs but ran
+out of build space after recording 365 passing package lines. Retry with
+a separate disposable Go build volume. VS Code run 52527629729 verified
+7,795 blobs and transpiled 4,137 files but the Node runner needed version
+metadata from a filtered config. Restore only its pinned public target.
+Exercise four prebuilt dependency layouts with positive and negative controls.

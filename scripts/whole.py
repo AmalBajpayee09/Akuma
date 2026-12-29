@@ -103,6 +103,15 @@ def main(profile, folder):
     original = workspace.execute
 
     def public_run(*args):
+        if profile == "kubernetes":
+            # Only on disposable benchmark hosts. A cold full Go build exceeds
+            # the bounded in-memory scratch space. --rm drops this anonymous
+            # Docker volume. Never mount a host cache or reuse across projects.
+            argv = args[0]
+            argv.insert(argv.index("--workdir=/work"), "--volume=/var/tmp")
+            argv[-1] = argv[-1].replace(
+                "GOCACHE=/work/cache", "GOCACHE=/var/tmp/cache GOTMPDIR=/var/tmp"
+            )
         meta, log = original(*args)
         # Only these two public benchmark checkouts. Never emit private workspace logs.
         print(
@@ -112,7 +121,9 @@ def main(profile, folder):
 
     workspace.execute = public_run
     try:
-        result = verify(root, profile, image, 900, 11264)
+        result = verify(
+            root, profile, image, 1500 if profile == "kubernetes" else 900, 11264
+        )
     finally:
         workspace.execute = original
     report["execution"] = result

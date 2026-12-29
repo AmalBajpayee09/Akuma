@@ -19,3 +19,7 @@ Every image needs /bin/sh and cp. The test process runs as UID 65534 with no net
 | vscode | Use the matching root lockfile and containers/upstream Dockerfile. Transpile core sources and run test-node. |
 
 The pinned public benchmark in scripts/whole.py needs internet for the initial checkout and image preparation. It uses no personal credentials. It does not provision clusters, Electron desktop UI, browser or operating system matrices. The offline mode cannot replace integration services required by some suites.
+
+The Offline dependency profiles workflow builds four disposable sample images with public dependencies and checks that both good tests and intentionally failing tests are detected offline. See scripts/dependencies_live.py for the image layouts. Private registry login and proprietary dependencies remain the image builder's responsibility.
+
+The Kubernetes benchmark uses a fresh anonymous Docker volume at /var/tmp for Go compilation and cache files on the disposable Actions runner. It can consume substantial disk space. Use a dedicated disposable host with storage limits for this benchmark. The regular CLI keeps its memory-backed scratch area.
