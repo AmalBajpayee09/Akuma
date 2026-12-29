@@ -412,3 +412,8 @@ PR 2935 reproduced four failures. The first candidate restored the exact upstrea
 ### Guided setup · 29 December 2026 IST
 
 Added a personal GitHub App manifest flow with a one-use local callback. Test registration used a simulated GitHub conversion response and checked state, replay protection, selective secret storage and local profile loading. The real owner must create and install the App in GitHub before live publication can be tested.
+
+### Desktop runtime and registry · 29 December 2026 IST
+
+[All five dependency jobs](https://github.com/AmalBajpayee09/Akuma/actions/runs/52556370997)
+passed, including the authenticated private npm rehearsal. The first desktop run on the pinned VS Code tree reported 4,524 passing, 119 pending and four failures around storage initialization. Rebuild SQLite for Electron 32.2.6 and capture bounded diagnostics from this public fixture.

@@ -13,6 +13,7 @@ DESKTOP_IMAGE = """FROM akuma-vscode:local
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends xvfb xauth libgtk-3-0 libasound2 libnss3 libgbm1 libxss1 libxtst6 libdrm2 libxkbcommon0 libx11-xcb1 fonts-liberation && rm -rf /var/lib/apt/lists/*
 RUN node /opt/akuma/node_modules/electron/install.js
+RUN npm_config_disturl=https://electronjs.org/headers npm_config_runtime=electron npm_config_target=32.2.6 npm_config_build_from_source=true npm rebuild @vscode/sqlite3 --foreground-scripts
 USER 65534:65534
 """
 

@@ -150,6 +150,22 @@ def main(profile, folder, services=False):
         if services:
             enterprise.configure(args[0], profile)
         meta, log = original(*args)
+        if services and profile == "vscode":
+            import collections
+            import re
+
+            lines = collections.deque(
+                (
+                    row[:340]
+                    for row in log.splitlines()
+                    if re.search(
+                        r"Cannot find|Cannot load|ERR_MODULE|Error:|\d+\) ", row
+                    )
+                ),
+                maxlen=24,
+            )
+            report["desktop_diagnostics"] = list(lines)
+            print("DESKTOP", json.dumps(list(lines)), flush=True)
         if services and profile == "kubernetes":
             rows = enterprise.packages(log)
             report["packages"] = rows
