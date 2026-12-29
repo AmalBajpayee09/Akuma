@@ -5,6 +5,13 @@ trusted public repository. GitHub access is required to read the issue and
 snapshot. Repository code runs in offline containers. No model or paid API
 is required. This feature never posts comments, pushes patches or merges.
 
+## In Studio
+
+1. Run `akuma studio` and choose **Reproduce issue**. On the sample project, **Try shipping example** tests the ₹500 boundary without contacting GitHub.
+2. For a real report, paste its public issue URL. The URL determines the repository independently of the project currently open in Studio.
+3. Optionally expand **Choose revision and test scope**. Enter a full commit SHA and list source files, package initializers and tests on separate lines. Choose **Reproduce & test fixes**.
+4. Inspect the failing arguments and generated pytest. When a patch passes, review the before and after checks in the map. Save the test, JSON report and any passing diff locally.
+
 ## Supported reports
 
 AKUMA reads the issue body. Supply a fenced Python block with one direct

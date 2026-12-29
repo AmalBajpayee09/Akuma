@@ -52,6 +52,34 @@ def main():
                 expect(opened.value.locator("#pivot")).to_have_text("total = 500")
                 opened.value.close()
                 shot("welcome")
+                click("issue-open")
+                page.locator("#issueStart").click()
+                expect(page.locator("#issueError")).to_contain_text("Enter a GitHub")
+                page.locator("#issueURL").fill("https://example.org/bad")
+                page.locator("#issueStart").click()
+                expect(page.locator("#issueError")).to_contain_text(
+                    "optionally a full commit"
+                )
+                if os.getenv("AKUMA_TEST_BATTLE") == "1":
+                    page.locator("#issueSample").click()
+                    expect(page.locator("#issueResult")).to_contain_text(
+                        "Reproduced · patch passed", timeout=120000
+                    )
+                    for element, expected in [
+                        ("issueTest", "subject(500)"),
+                        ("issuePatch", "total >= 500"),
+                        ("issueProof", '"verdict": "PASS"'),
+                    ]:
+                        with page.expect_download() as saved:
+                            page.locator("#" + element).click()
+                        assert expected in saved.value.path().read_text(encoding="utf8")
+                    page.locator("#issueBack").click()
+                    expect(page.locator("#issueForm")).to_be_visible()
+                    print(
+                        "Issue reproduction, automatic repair and three downloads passed",
+                        flush=True,
+                    )
+                click("close")
                 click("battle-open")
                 page.set_viewport_size({"width": 390, "height": 844})
                 expect(page.locator(".player")).to_have_count(2)

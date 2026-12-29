@@ -761,6 +761,11 @@
       .mapDetail summary {cursor:pointer}
       dialog:has(.behavior) {width:min(780px,95%)}
       .lab:has(.behavior), .lab:has(.behavior) #labResult {min-width:0;grid-template-columns:minmax(0,1fr)}
+      .issueFlow details {margin:12px 0}
+      .issueFlow summary {cursor:pointer;font-weight:600}
+      .issueFlow {overflow-wrap:anywhere}
+      .issueFlow textarea {margin-top:8px}
+      #issueError {color:#ff9886;margin-top:10px}
     </style>
   </head>
   <body>
@@ -1015,11 +1020,11 @@
       }
       setInterval(pollBranch,45000);
       const runButtons = () =>
-        `<div class="actions">${watchedKey()?btn("battle-open","Agent Battles","branch")+btn("bot-settings","GitHub automation","git")+btn("watch-branch",watching===watchedKey()?"Stop watching":"Watch pushes"):""}${btn("analyze", "Run tests", "play", "", !!state.busy)}${btn("repair", p?.demo ? "Run sample fix" : "Find & fix", "repair", "primary", !!state.busy || !p?.repair)}</div>`;
+        `<div class="actions">${watchedKey()?btn("issue-open","Reproduce issue","replay")+btn("battle-open","Agent Battles","branch")+btn("bot-settings","GitHub automation","git")+btn("watch-branch",watching===watchedKey()?"Stop watching":"Watch pushes"):""}${btn("analyze", "Run tests", "play", "", !!state.busy)}${btn("repair", p?.demo ? "Run sample fix" : "Find & fix", "repair", "primary", !!state.busy || !p?.repair)}</div>`;
       const intro =
         () => `<section class="hero">${$("art").innerHTML}<div class="copy"><div class="mini">Interactive sample</div><h1>Break it. Fix it.<br>Prove it.</h1><p>Free shipping fails at exactly ₹500. Watch Akuma reproduce the bug, test a patch and replay the result.</p>${runButtons()}</div></section>
 <div class="grid"><div class="card"><div class="row pad"><span class="badge">${icon("book")}</span><div><h3>pricing.py</h3><small>Shipping rule · Python</small></div><span class="push pill">Read only</span></div><pre><span><small>1    </small><b class="kw">def</b> ships_free(total):</span><span><small>2    </small>    <span style="display:inline;padding:0;color:#b8cda6">"""Shipping is free from 500 inclusive."""</span></span><span class="minus"><small>3    </small>    <b class="kw">return</b> total &gt; <b class="num">500</b></span></pre><div class="pad"><b>Try it without a GitHub account</b><p>This sample runs real tests against bundled code with a reviewed patch. Your files stay untouched.</p></div></div>
-<div class="card pad"><h2>How verification works</h2><div class="actions">${btn("battle-open","Agent Battles","branch")}<a class="btn" href="/?lens=1" target="_blank" rel="noopener noreferrer">Open Diff Lens ↗</a></div>${act("<b>Reproduce</b><p>Confirm the same failure twice.</p>", "1")}${act("<b>Repair</b><p>Test the change on a fresh copy.</p>", "2")}${act("<b>Replay</b><p>Verify the patch again without AI.</p>", "3")}</div></div>`;
+<div class="card pad"><h2>How verification works</h2><div class="actions">${btn("issue-open","Reproduce issue","replay")}${btn("battle-open","Agent Battles","branch")}<a class="btn" href="/?lens=1" target="_blank" rel="noopener noreferrer">Open Diff Lens ↗</a></div>${act("<b>Reproduce</b><p>Confirm the same failure twice.</p>", "1")}${act("<b>Repair</b><p>Test the change on a fresh copy.</p>", "2")}${act("<b>Replay</b><p>Verify the patch again without AI.</p>", "3")}</div></div>`;
       function historyView() {
         return `<div class="row space top"><h1>Run history</h1>${runButtons()}</div><div class="card">${state.runs.map((r) => `<button class="entry row" data-a="view" data-id="${esc(r.run_id)}">${icon("clock")}<div>${mode(r)} · <code>${file(r)}</code><br><small>${stampTime(r)}</small></div><div class="push">${badge(status(r))}</div></button>`).join("") || '<div class="pad">No runs yet for this snapshot.</div>'}</div>`;
       }
@@ -1282,6 +1287,85 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
         search.oninput=()=>{offset=0;draw()};
         draw();
       }
+      function issuePanel(){
+        const project=p.id;
+        show("Reproduce an issue",`<div class="lab issueFlow">
+          <div id="issueForm">
+            <p>Paste a public GitHub issue with a Python assertion. AKUMA builds a pytest check, repeats it twice in Docker and tries up to four boundary fixes.</p>
+            <label>GitHub issue URL<input id="issueURL" type="url" placeholder="https://github.com/owner/repo/issues/123" autocomplete="off"></label>
+            <details><summary>Choose revision and test scope</summary>
+              <label>Full commit SHA<input id="issueSHA" placeholder="Current default branch"></label>
+              <label>Python paths · one per line<textarea id="issuePaths" rows="3" placeholder="Leave empty for the indexed snapshot"></textarea></label>
+            </details>
+            <details><summary>Supported issue format</summary>
+              <p>Use a fenced Python block with one import and literal equality checks. Reports that only describe symptoms need an example.</p>
+              <pre>from pricing import ships_free
+assert ships_free(500) == True</pre>
+            </details>
+            <p>Only run repositories you trust on a dedicated Docker host. This reads the issue repository independently of your selected project. No changes are published.</p>
+            <div class="actions"><button id="issueStart" class="primary">Reproduce &amp; test fixes</button>
+              ${p.demo?'<button id="issueSample">Try shipping example</button>':""}
+            </div>
+            <div id="issueError" role="alert"></div>
+          </div>
+          <div id="issueResult" aria-live="polite" hidden></div>
+        </div>`);
+        const form=$("issueForm"), output=$("issueResult"), warning=$("issueError");
+        function edit(){
+          form.hidden=false;
+          output.hidden=true;
+          output.replaceChildren();
+          modal.scrollTop=0;
+        }
+        async function run(sample){
+          if(posting)return;
+          const url=sample?"":$("issueURL").value.trim();
+          if(!sample&&!url){
+            warning.textContent="Enter a GitHub issue URL.";
+            return;
+          }
+          posting=true;
+          warning.textContent="";
+          form.hidden=true;
+          output.hidden=false;
+          output.innerHTML='<p class="loading">Preparing the snapshot and repeating checks in Docker…</p>';
+          modal.scrollTop=0;
+          try{
+            const data=await api("/lab",{project,mode:"issue",url,good:sample?"":$("issueSHA").value.trim(),include:sample?"":$("issuePaths").value.trim()});
+            if(!output.isConnected)return;
+            const title={PASS:"Reproduced · patch passed",NOT_REPRODUCED:"Could not reproduce",REPRODUCED:"Reproduced · no passing patch",INCONCLUSIVE:"Insufficient evidence"}[data.verdict];
+            const summary=v=>v.total!==undefined ? v.passed+"/"+v.total+" checks passed" : "Incomplete run";
+            output.innerHTML=`<h2>${esc(title)}</h2>
+              <p>${esc(data.target)} · ${esc(data.source.sha?.slice(0,12)||"Bundled example")}</p>
+              <div class="player">Before · ${esc(summary(data.before))}
+                ${data.after?"<br>After · "+esc(summary(data.after)):""}
+                ${data.counterexample?"<br>Failing arguments · <code>"+esc(JSON.stringify(data.counterexample.smallest.input))+"</code>":""}
+              </div>
+              ${data.reason?"<p>"+esc(data.reason)+"</p>":""}
+              <div class="issueMap"></div>
+              <details open><summary>Generated pytest</summary><pre>${esc(data.pytest)}</pre></details>
+              ${data.patch?"<details open><summary>Proposed source change</summary><pre>"+esc(data.patch)+"</pre></details>":""}
+              <p>Results cover the selected snapshot and reported expectations. Inspect the files before using or sharing them.</p>
+              <div class="actions"><button id="issueTest">Save pytest</button>${data.patch?'<button id="issuePatch">Save diff</button>':""}
+                <button id="issueProof">Save report</button><button id="issueBack">Another issue</button></div>`;
+            behaviorPanel(output.querySelector(".issueMap"),data.behavior);
+            function save(name,content){
+              const link=document.createElement("a");
+              link.href=URL.createObjectURL(new Blob([content],{type:"text/plain"}));
+              link.download=name;
+              link.click();
+              setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+            }
+            $("issueTest").onclick=()=>save("test_akuma_issue.py",data.pytest);
+            if(data.patch)$("issuePatch").onclick=()=>save("akuma-fix.diff",data.patch);
+            $("issueProof").onclick=()=>save("akuma-issue.json",JSON.stringify(data,null,2));
+            $("issueBack").onclick=edit;
+          }catch(e){edit();warning.textContent=e.message}
+          finally{posting=false}
+        }
+        $("issueStart").onclick=()=>run(false);
+        if(p.demo)$("issueSample").onclick=()=>run(true);
+      }
       function battlePanel() {
         const project = p.id;
         const rule = p.demo ? '{"target":"pricing.ships_free","kind":"at_least","boundary":500,"radius":8}' : "";
@@ -1417,7 +1501,7 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
         const field = (id, label, rows, value, hint="") =>
           `<label class="stack">${label}<textarea id="${id}" rows="${rows}" spellcheck="false" placeholder="${esc(hint)}">${esc(value)}</textarea></label>`;
         show("AKUMA Lab", `<div class="flow lab">
-          <div class="actions">${["Counterexample","Arena","PR Judge","Time Machine","Mutation","Passport","Ghost","Local modules"].map((name,i)=>btn("jump-"+i,name)).join("")}</div>
+          <div class="actions">${btn("issue-open","Reproduce issue","replay")}${["Counterexample","Arena","PR Judge","Time Machine","Mutation","Passport","Ghost","Local modules"].map((name,i)=>btn("jump-"+i,name)).join("")}</div>
           <p>Python · Docker · two runs per snapshot<br>Current project · ${esc(p.name)}</p>
           <section class="card pad stack"><h2>Counterexample Engine</h2>
           <p>Enter an integer rule, multi-input grid or explicit calls. See the Lab guide for JSON examples. The sweep finds the smallest failing input by magnitude among the cases tested.</p>
@@ -1750,6 +1834,7 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
         if (!b || posting) return;
         const a = b.dataset.a;
         try {
+          if(a==="issue-open")return issuePanel();
           if(a==="battle-open")return battlePanel();
           if(a==="bot-settings")return await automationPanel();
           if(a==="watch-branch"){

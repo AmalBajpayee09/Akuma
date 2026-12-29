@@ -20,6 +20,10 @@ Diff Lens models individual integer comparisons. A flipped result can be intenti
 
 ![Akuma Studio showing the interactive shipping demo](docs/studio.webp)
 
+## Turn a GitHub issue into a regression test
+
+Build the [Python Docker runner](docs/LAB.md), then open **Studio → Reproduce issue**. Try the shipping example or paste a trusted public GitHub issue containing a supported Python assertion. AKUMA runs the check twice and tries up to four comparison changes. Download the generated pytest file, the evidence and any passing diff. [See the supported format and a real Boltons example](docs/ISSUES.md).
+
 ## See what a patch fixes and breaks
 
 Open **Studio → Lab → Arena → Map Patch A** for the interactive [Behaviour Change Map](docs/BEHAVIOR.md). Select a check to see the before and after results. Filter regressions or search for a specific input. Rule checks include a pytest example.

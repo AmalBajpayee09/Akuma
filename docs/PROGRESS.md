@@ -623,3 +623,16 @@ passed. A test initially compared equivalent diff text with different context
 lines. It now compares the resulting source bytes. The historical Docker job
 reads Boltons issue 750 at a selected historical revision and tests a separate
 reviewer-written candidate. See ISSUES.md for supported input and limits.
+
+### Studio issue workflow · 30 December 2026 IST
+
+Confirmed c3d536e on origin after 151 local tests passed. Added the issue
+form, optional revision and scope, shipping demonstration, evidence map
+and separate test, diff and report downloads. Local Chromium smoke passed
+including invalid inputs. The full browser repair and download checks
+require Docker and run in the hosted lab.
+
+[Hosted Docker run](https://github.com/AmalBajpayee09/Akuma/actions/runs/52610899718/job/162800566010)
+read Boltons issue 750 and reproduced the failure for `boxes` on the
+three-file revision in ISSUES.md. The reviewer-supplied fix took the
+selected checks from 16/17 to 17/17. AKUMA did not generate this fix.
