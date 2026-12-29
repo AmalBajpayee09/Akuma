@@ -463,3 +463,79 @@ def test_impact_cli(laboratory, tmp_path):
         and "subject(4)" in by_input[4]["probe"]["pytest"]
     )
     assert (root / "value.py").read_bytes() == BASE["value.py"]
+
+
+def test_issue_cli(laboratory, monkeypatch, tmp_path):
+    from akuma.lab import issues
+
+    url = "https://github.com/org/repo/issues/3"
+    sha = "b" * 40
+
+    def fixture(self, method, path):
+        assert method == "GET" and path == "/repos/org/repo/issues/3"
+        return {
+            "body": "```python\nfrom value import eligible\nassert eligible(3) == True\n```"
+        }
+
+    def download(self, repo, root):
+        assert repo == {"name": "org/repo", "branch": sha}
+        root.mkdir()
+        for k, v in BASE.items():
+            (root / k).write_bytes(v)
+        return sha, "tree", None
+
+    monkeypatch.setattr(issues.GitHub, "api", fixture)
+    monkeypatch.setattr(issues.GitHub, "download", download)
+    result = CliRunner().invoke(app, ["issue", url, "--revision", sha])
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.output)
+    assert apply(BASE, data["patch"].encode()) == apply(BASE, FIX)
+    assert data["source"]["sha"] == sha
+    assert data["behavior"]["counts"]["Fix"]["fixed"] == 1
+    assert len(data["before"]["runs"]) == len(data["after"]["runs"]) == 2
+    assert "subject(3)" in data["pytest"]
+    wrong = issues.extract(
+        "```py\nfrom value import eligible\nassert eligible(2) == False\n```"
+    )
+    assert issues.reproduce(BASE, wrong, {})["verdict"] == "NOT_REPRODUCED"
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "assert eligible(x) == 1",
+        "assert eligible(2) == unknown()",
+        "assert eligible(3) == True\nprint(123)",
+        "assert eligible(1+1) == True",
+        "assert other(1) == 2",
+        "assert eligible(1) == 1\nassert eligible(1) == 2",
+    ],
+)
+def test_issue_requires_literals(statement):
+    from akuma.lab import issues
+
+    with pytest.raises(issues.Problem):
+        issues.extract("```python\nfrom value import eligible\n" + statement + "\n```")
+
+
+def test_issue_gates(monkeypatch):
+    from akuma.lab import issues
+
+    with pytest.raises(issues.Problem):
+        issues.remote("https://example.org/org/repo/issues/2")
+    monkeypatch.setattr(issues.GitHub, "api", lambda *a: {"pull_request": {}})
+    with pytest.raises(issues.Problem, match="PR Judge"):
+        issues.remote("https://github.com/org/repo/issues/1")
+    monkeypatch.setattr(engine, "image_id", lambda: IMAGE)
+    sample = {"pricing.py": b"def ships_free(n): return n > 500\n"}
+    rule = issues.extract(issues.SAMPLE)
+    monkeypatch.setattr(
+        engine,
+        "trial",
+        lambda *a: {"cases": {}, "verdict": "FAIL", "counterexample": {"first": 500}},
+    )
+    assert "independent" in issues.reproduce(sample, rule, {})["reason"]
+    monkeypatch.setattr(
+        engine, "trial", lambda *a: {"cases": {}, "verdict": "INCONCLUSIVE"}
+    )
+    assert issues.reproduce(sample, rule, {})["verdict"] == "INCONCLUSIVE"

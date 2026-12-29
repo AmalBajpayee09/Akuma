@@ -329,6 +329,7 @@ class Experiment(BaseModel):
     mode: Literal[
         "arena",
         "impact",
+        "issue",
         "battle",
         "counterexample",
         "judge",
@@ -443,6 +444,18 @@ def routes(app, studio):
                         auth=studio.ghost_auth,
                         actions=studio.allow_action,
                     )
+            if job.mode == "issue":
+                from akuma.lab import issues
+
+                if not job.url.strip() and project.demo:
+                    return issues.reproduce(
+                        engine.read(project.workspace.root),
+                        issues.extract(issues.SAMPLE),
+                        {"sample": "shipping"},
+                    )
+                return issues.remote(
+                    job.url.strip(), job.good.strip(), job.include.split()
+                )
             if job.mode == "judge":
                 a, b, source = judge.remote(
                     job.url,

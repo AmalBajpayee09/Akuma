@@ -1,0 +1,269 @@
+"""Extract literal examples from issue text. Only generated tests enter Docker."""
+
+import ast
+import difflib
+import os
+import re
+import tempfile
+from pathlib import Path
+
+import httpx
+
+from akuma.core.models import digest
+from akuma.interfaces.github import SHA, GitHub, Problem
+from akuma.lab import behavior, engine, poly
+from akuma.lab.patch import apply
+
+ADDRESS = re.compile(
+    r"https://github\.com/([A-Za-z0-9-]{1,39}/[A-Za-z0-9_.-]{1,100})/issues/([1-9][0-9]{0,9})/?"
+)
+SAMPLE = """```python
+from pricing import ships_free
+assert ships_free(499) == False
+assert ships_free(500) == True
+assert ships_free(501) == True
+```"""
+HELP = "Supply a Python code block with one from-import and literal assertions such as assert ships_free(500) == True."
+
+
+def literal(node):
+    if isinstance(node, ast.Constant) and type(node.value) in (
+        int,
+        str,
+        float,
+        bool,
+        type(None),
+    ):
+        return node.value
+    if (
+        isinstance(node, ast.UnaryOp)
+        and isinstance(node.op, ast.USub)
+        and isinstance(node.operand, ast.Constant)
+        and type(node.operand.value) in (int, float)
+    ):
+        return -node.operand.value
+    if isinstance(node, ast.List):
+        return [literal(value) for value in node.elts]
+    if isinstance(node, ast.Dict) and all(
+        isinstance(k, ast.Constant) and isinstance(k.value, str) for k in node.keys
+    ):
+        return {
+            k.value: literal(v) for k, v in zip(node.keys, node.values, strict=True)
+        }
+    raise ValueError("unsupported example")
+
+
+def extract(body):
+    if not isinstance(body, str) or len(body) > 65536:
+        raise Problem(HELP)
+    blocks = re.findall(
+        r"^```(?:python|py)?[ \t]*\n(.*?)^```[ \t]*$",
+        body.replace("\r\n", "\n"),
+        re.MULTILINE | re.DOTALL | re.IGNORECASE,
+    )
+    calls = []
+    targets = set()
+    try:
+        for block in blocks:
+            if not re.search(r"(?m)^\s*assert\s", block):
+                continue
+            tree = ast.parse(block.strip())
+            first = tree.body[0]
+            if (
+                not isinstance(first, ast.ImportFrom)
+                or first.level
+                or not first.module
+                or len(first.names) != 1
+            ):
+                raise ValueError
+            fn = first.names[0]
+            targets.add(first.module + "." + fn.name)
+            for stmt in tree.body[1:]:
+                if not isinstance(stmt, ast.Assert) or not isinstance(
+                    stmt.test, ast.Compare
+                ):
+                    raise TypeError
+                expr = stmt.test
+                call = expr.left
+                if not (
+                    len(expr.ops) == 1
+                    and isinstance(expr.ops[0], ast.Eq)
+                    and isinstance(call, ast.Call)
+                    and isinstance(call.func, ast.Name)
+                    and call.func.id == (fn.asname or fn.name)
+                    and not call.keywords
+                ):
+                    raise ValueError
+                calls.append(
+                    ([literal(a) for a in call.args], literal(expr.comparators[0]))
+                )
+        if len(targets) != 1 or not 1 <= len(calls) <= 32:
+            raise ValueError
+        return engine.Rule(target=targets.pop(), kind="calls", calls=calls)
+    except (
+        ValueError,
+        IndexError,
+        SyntaxError,
+        RecursionError,
+        TypeError,
+        OverflowError,
+    ) as exc:
+        raise Problem(HELP) from exc
+
+
+def proposals(files, path, function):
+    """Try individual boundary changes in the named top-level function only."""
+    old = files[path].decode()
+    matches = [
+        f
+        for f in ast.parse(old).body
+        if isinstance(f, ast.FunctionDef) and f.name == function
+    ]
+    if len(matches) != 1 or not old.endswith("\n"):
+        return
+    fn = matches[0]
+    # AST offsets are bytes. Splice only a real, simple numerical comparison.
+    lines = files[path].splitlines(keepends=True)
+    flip = {b"<": b"<=", b"<=": b"<", b">": b">=", b">=": b">"}
+    for node in ast.walk(fn):
+        if not isinstance(node, ast.Compare) or len(node.ops) != 1:
+            continue
+        left, right = node.left, node.comparators[0]
+        if left.end_lineno != right.lineno:
+            continue
+        index = right.lineno - 1
+        line = lines[index]
+        gap = line[left.end_col_offset : right.col_offset]
+        op = gap.strip()
+        if op not in flip:
+            continue
+        updated = lines.copy()
+        updated[index] = (
+            line[: left.end_col_offset]
+            + gap.replace(op, flip[op])
+            + line[right.col_offset :]
+        )
+        new = b"".join(updated).decode()
+        yield "".join(
+            difflib.unified_diff(
+                old.splitlines(True), new.splitlines(True), "a/" + path, "b/" + path
+            )
+        )
+
+
+def reproduce(files, rule, source, *, repair=True, candidate=None):
+    module, fn = rule.target.rsplit(".", 1)
+    path = module.replace(".", "/") + ".py"
+    if path not in files or poly.locked(path) or engine.PROBE in files:
+        raise Problem(
+            "Check that the imported source file is in scope and no reserved probe file exists."
+        )
+    test, points = rule.generate(files)
+    image = engine.image_id()
+    before = engine.trial(files, image, rule)
+    result = {
+        "feature": "issue",
+        "source": source,
+        "target": rule.target,
+        "image": image,
+        "pytest": test.decode(),
+        "before": before,
+        "attempts": [],
+        "verdict": "INCONCLUSIVE",
+    }
+    if before["verdict"] == "INCONCLUSIVE":
+        result["reason"] = before.get("reason", "Could not repeat the issue checks.")
+        return result
+    if not before.get("counterexample"):
+        result.update(
+            verdict="NOT_REPRODUCED",
+            reason="The reported assertions passed on this snapshot. Check the revision.",
+        )
+        return result
+    result.update(verdict="REPRODUCED", counterexample=before["counterexample"])
+    if not repair:
+        return result
+    if not (before["cases"].keys() - points.keys()):
+        result["reason"] = "No independent repository tests ran. Withholding a fix."
+        return result
+    patches = [candidate] if candidate is not None else proposals(files, path, fn)
+    for patch in patches:
+        if len(result["attempts"]) >= 4:
+            break
+        try:
+            changed = apply(files, patch.encode())
+        except ValueError:
+            result["attempts"].append("REJECTED")
+            continue
+        after = engine.trial(changed, image, rule)
+        if (
+            after["cases"].keys() != before["cases"].keys()
+            or after["verdict"] != "PASS"
+        ):
+            result["attempts"].append(
+                "INCONCLUSIVE" if after["verdict"] == "PASS" else after["verdict"]
+            )
+            continue
+        result["attempts"].append("PASS")
+        result.update(
+            verdict="PASS",
+            patch=patch,
+            after=after,
+            behavior=behavior.build(before, {"Fix": after}, points),
+        )
+        return result
+    result["reason"] = (
+        "Reproduced twice. No tested patch passed the full selected suite."
+    )
+    return result
+
+
+def remote(
+    url, revision="", include=(), *, repair=True, allow_token=False, candidate=None
+):
+    match = ADDRESS.fullmatch(url)
+    if (
+        not match
+        or match[1].split("/")[1] in {".", ".."}
+        or (revision and not SHA.fullmatch(revision))
+    ):
+        raise Problem("Enter a GitHub issue URL and optionally a full commit SHA.")
+    repo, num = match.groups()
+    headers = {"Accept": "application/vnd.github+json"}
+    if allow_token and (token := os.environ.get("GH_TOKEN")):
+        headers["Authorization"] = "Bearer " + token
+    with (
+        httpx.Client(
+            base_url="https://api.github.com",
+            headers=headers,
+            timeout=30,
+            trust_env=False,
+            follow_redirects=False,
+        ) as client,
+        tempfile.TemporaryDirectory() as tmp,
+    ):
+        gh = GitHub()
+        gh.client = client
+        issue = gh.api("GET", f"/repos/{repo}/issues/{num}")
+        if "pull_request" in issue:
+            raise Problem("Use PR Judge for pull requests.")
+        body = issue.get("body") or ""
+        rule = extract(body)
+        branch = revision or gh.api("GET", f"/repos/{repo}")["default_branch"]
+        dest = Path(tmp) / "tree"
+        sha, _, _ = gh.download({"name": repo, "branch": branch}, dest)
+        if revision and revision != sha:
+            raise Problem("Downloaded revision differs from the requested SHA.")
+        files = engine.read(dest, include)
+    return reproduce(
+        files,
+        rule,
+        {
+            "url": url,
+            "sha": sha,
+            "issue_digest": digest(body.encode()),
+            "scope": list(include) or "indexed Python snapshot",
+        },
+        repair=repair,
+        candidate=candidate,
+    )

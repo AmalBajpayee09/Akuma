@@ -22,6 +22,9 @@ def emit(operation, out):
             with out.open("x", encoding="utf8") as f:
                 f.write(raw + "\n")
         typer.echo(raw)
+    except Problem as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from None
     except (
         OSError,
         SyntaxError,
@@ -33,7 +36,6 @@ def emit(operation, out):
         tarfile.TarError,
         httpx.HTTPError,
         subprocess.SubprocessError,
-        Problem,
     ) as exc:
         typer.echo(
             "Cannot run. Check Docker, image, paths, contract, permissions and output name. "
@@ -70,6 +72,39 @@ def arena(
             else:
                 entries[label] = engine.read(path)
         return engine.arena(original, entries, engine.load_rule(rules), repeats)
+
+    emit(run, out)
+
+
+def issue(
+    url: str,
+    revision: str = "",
+    include: list[str] = typer.Option(None),
+    reproduce_only: bool = False,
+    candidate: Path | None = None,
+    out: Path | None = None,
+):
+    """Reproduce literal GitHub issue assertions in Docker. Never publish changes."""
+    from akuma.lab import issues
+
+    def run():
+        patch = None
+        if candidate:
+            if (
+                reproduce_only
+                or not candidate.is_file()
+                or candidate.stat().st_size > 128000
+            ):
+                raise ValueError
+            patch = candidate.read_text(encoding="utf8")
+        return issues.remote(
+            url,
+            revision,
+            include or (),
+            repair=not reproduce_only,
+            allow_token=True,
+            candidate=patch,
+        )
 
     emit(run, out)
 
@@ -307,6 +342,7 @@ def register(app):
         arena,
         battle,
         impact,
+        issue,
         counterexample,
         judge,
         mutate,

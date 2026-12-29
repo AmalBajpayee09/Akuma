@@ -613,3 +613,13 @@ on selected Boltons PR 403 files and five extra examples recorded two
 fixed checks, 19 still passing and zero regressions for the upstream fix.
 The control retained two failures and 19 passes. These are checks, not
 counts of distinct user journeys.
+
+### GitHub issue reproduction · 30 December 2026 IST
+
+Resumed at 0e8d876 matching the remote feature branch. Added read-only issue
+lookup, generated pytest cases, pinned revision checks, a bounded comparison
+repair search and reviewer-supplied diff verification. Eight focused tests
+passed. A test initially compared equivalent diff text with different context
+lines. It now compares the resulting source bytes. The historical Docker job
+reads Boltons issue 750 at a selected historical revision and tests a separate
+reviewer-written candidate. See ISSUES.md for supported input and limits.

@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 from upstream import CASES, prepare, fetch
-from akuma.lab import battle, engine, judge, tools
+from akuma.lab import battle, engine, issues, judge, tools
 
 
 def main():
@@ -17,6 +17,37 @@ def main():
             "207651ee6055aabd0d9cdeac2e00140cdc208d44",
             "bfeca9dd304745e0faf62e78351f401bbdd7b05d",
         ),
+    )
+    # Public issue against a pinned historical tree. Supply a reviewer-written
+    # candidate separately, never take patch code from the issue body.
+    name = "boltons/strutils.py"
+    old = base[name].decode()
+    marker = "elif word.endswith('es') and word[-3] == 's':"
+    assert old.count(marker) == 1
+    edited = old.replace(
+        marker, "elif word.endswith(('ses', 'xes', 'ches', 'shes', 'zes')):"
+    )
+    candidate = "".join(
+        difflib.unified_diff(
+            old.splitlines(True), edited.splitlines(True), "a/" + name, "b/" + name
+        )
+    )
+    issue = issues.remote(
+        "https://github.com/mahmoud/boltons/issues/750",
+        source["base_sha"],
+        list(CASES[0][2]),
+        allow_token=True,
+        candidate=candidate,
+    )
+    assert issue["verdict"] == "PASS" and issue["counterexample"]["smallest"][
+        "input"
+    ] == ["boxes"]
+    print(
+        "Issue 750, reviewer-supplied fix",
+        issue["before"]["passed"],
+        issue["after"]["passed"],
+        issue["after"]["total"],
+        flush=True,
     )
     review = judge.judge(base, head)
     print(
