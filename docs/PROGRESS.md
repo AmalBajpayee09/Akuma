@@ -279,3 +279,12 @@ The benchmark fetches pinned Kubernetes, VS Code, CPython, Lodash and
 Apache Commons Lang revisions, enumerates each tree and runs focused suites
 and failing controls. GitHub Actions executes Docker because this development
 workspace has no Docker daemon. See the Local-first lab language job for evidence.
+
+### Non-root language runner correction · 29 December 2026 IST
+
+Run 52497085149 passed 73 CPython checks and detected the added failure.
+The four new adapters returned inconclusive results. The private temporary
+root was unreadable to the container UID. Mount only the readable input
+child beneath a private parent and test these permissions and the read-only
+mount. Preserve Kubernetes package identity with a minimal local go.mod so
+its external tests can import the pinned set implementation.

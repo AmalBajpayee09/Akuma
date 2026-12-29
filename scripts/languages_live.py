@@ -77,6 +77,10 @@ def check(language, folder):
                     and "/" not in path[len(prefix) :]
                 ):
                     (root / Path(path).name).write_bytes(read(path))
+            # Keep package identity for the external sets_test package without pulling the monorepo toolchain.
+            (root / "go.mod").write_text(
+                "module k8s.io/apimachinery/pkg/util/sets\n\ngo 1.23\n"
+            )
             probe = root / "control_test.go"
             control = 'package sets\nimport "testing"\nfunc TestControl(t *testing.T){t.Fatal("negative control")}\n'
         elif language == "java":

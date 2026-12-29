@@ -2,6 +2,7 @@
 
 import base64
 import json
+import os
 
 import pytest
 from typer.testing import CliRunner
@@ -271,6 +272,11 @@ def test_language_runner(language, source, monkeypatch, tmp_path):
     def transport(argv, cwd, timeout):
         assert argv[-1] == language and IMAGE in argv and "--network=none" in argv
         assert [p.name for p in cwd.iterdir()] == [source]
+        if os.name == "posix":
+            assert cwd.parent.stat().st_mode & 0o077 == 0
+            assert cwd.stat().st_mode & 0o005 == 0o005
+            assert (cwd / source).stat().st_mode & 0o004
+        assert f"type=bind,src={cwd},dst=/input,readonly" in argv
         compile(argv[-2], "<driver>", "exec")
         calls.append(argv)
         return {"exit_code": 0, "timeout": False}, '{"verdict":"PASS","passed":2}'

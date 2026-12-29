@@ -66,7 +66,7 @@ def snapshot(repo, language):
 DRIVER = r"""
 import os,sys,subprocess,pathlib,shutil,json,re
 mode=sys.argv[1]
-shutil.copytree('/input','/tmp/module')
+shutil.copytree('/input','/tmp/module',copy_function=shutil.copyfile)
 os.chdir('/tmp/module')
 def run(*args):
     return subprocess.run(args,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace')
@@ -120,11 +120,19 @@ def verify(repo: Path, language: str):
         raise ValueError("invalid image")
     runs = []
     with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp).resolve()
+        # Keep the host parent private. Only mount a child traversable by UID 65534.
+        root = Path(tmp).resolve() / "input"
+        root.mkdir()
+        root.chmod(0o755)
         for name, data in files.items():
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
+            path.chmod(0o644)
+            for parent in path.parents:
+                if parent == root:
+                    break
+                parent.chmod(0o755)
         for _ in range(2):
             argv = command("pytest", True, root)
             argv = argv[: argv.index("akuma-runner:local")]
@@ -137,6 +145,7 @@ def verify(repo: Path, language: str):
                 runs.append(
                     {
                         "verdict": "INCONCLUSIVE",
+                        "exit_code": meta["exit_code"],
                         "reason": "timeout"
                         if meta["timeout"]
                         else "check image, compilation and test discovery",
