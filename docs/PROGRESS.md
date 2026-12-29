@@ -441,3 +441,33 @@ Verified local and remote fd35950 matched before resuming. The continuation kept
 
 The [continuation](https://github.com/AmalBajpayee09/Akuma/actions/runs/52571207263/job/162663485805)
 finished without timeout with 495 passing and three failing packages. The CLI encountered an unexpanded version placeholder. Both API extension integration packages expected etcd on loopback. Match the v1.32.0 tag at 70d3cc9, verify the built version, start a disposable etcd and require a successful health check before running the same scope. All four workflows for 1da8460 passed and 126 local tests passed.
+
+### A05–A09 evidence review · 29 December 2026 IST
+
+Resumed at 391e4d4 with a clean tree matching origin/feat/akuma-v0.1.
+The original ff73aca and its published equivalent 5b07f60 have identical trees.
+No restore was needed. The [Kubernetes continuation](https://github.com/AmalBajpayee09/Akuma/actions/runs/52574501277/job/162674959107)
+finished with 495 passing and three failing packages. Failures were kubeadm CLI,
+API extensions integration and webhook authorizer metrics. Do not combine this
+with the earlier partial run. Inspect the JSON report before retrying.
+
+The CLI now uses the same verification path as capsule export, including the
+recorded multi-target probe count. Repeated IDs cannot establish a reproduction.
+Validate the frozen oracle against the recorded run and reconstruct its challenge
+before replay. Added inconsistent-oracle tests that regenerate the outer manifest.
+The Docker scale workflow also checks the installed CLI verifier.
+
+Local checks used Linux x86_64, Python 3.12.16 and pytest 9.2.0.
+The bundled fixture at 391e4d4 with the updated verifier reproduced 4/4 times.
+The reviewed patch returned 1, 1, 0, 0 in 2,693 ms. All three invalid changes
+were rejected. Export and fresh replay verified in 1,941 ms. This is one
+synthetic case with no model calls. Chromium checked desktop actions, mobile
+width, history and equality of the dashboard download with the CLI report.
+
+    python -m pytest -q
+    python scripts/benchmark.py
+    PLAYWRIGHT_BROWSERS_PATH=0 python scripts/check_dashboard.py
+
+For the next session compare HEAD with the GitHub feature branch first.
+Use the real runtime validation job for Docker and model results. Keep the
+external installation, Windows Docker and Kubernetes limits visible.

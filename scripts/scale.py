@@ -171,6 +171,9 @@ def main():
             assert len(r.cases) >= (150 if name == "jinja" else 25)
             assert r.candidate_diff.count("--- a/") == (2 if name == "jinja" else 1)
             archive = Path(tmp) / "proof.zip"
+            subprocess.run(
+                ["akuma", "verify", "--run-id", r.run_id], check=True, timeout=30
+            )
             export(r.run_id, archive)
             again = replay(archive, root, docker=True, spec=spec)
             assert again.verdict == "VERIFIED" and again.provider == "reviewed"

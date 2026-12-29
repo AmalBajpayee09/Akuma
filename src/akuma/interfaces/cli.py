@@ -197,26 +197,16 @@ def debug(run_id: str = typer.Option(...)):
 @app.command()
 def verify(run_id: str = typer.Option(...)):
     """Re-evaluate saved evidence offline. Use capsule replay for fresh execution."""
+    from akuma.evidence.capsule import stored_evidence
     from akuma.evidence.store import Store
-    from akuma.verification.oracle import evaluate
 
     try:
         run = Store().get(run_id)
-        result = evaluate(run.cases, run.reproduction, run.regression, run.challenger)
-        if run.verdict != "VERIFIED" or run.status != "PASSED":
-            result = (
-                run.verdict
-                if run.verdict and run.verdict != "VERIFIED"
-                else "INCONCLUSIVE"
-            )
-        elif not run.candidate_diff or {x["path"] for x in run.artifacts} != {
-            "inventory.json",
-            "oracle.json",
-            "results.json",
-            "verification.json",
-        }:
-            result = "INCONCLUSIVE"
-    except (ValueError, OSError):
+        result = run.verdict or "INCONCLUSIVE"
+        if result == "VERIFIED":
+            checked, _ = stored_evidence(run_id)
+            result = checked.verdict or "INCONCLUSIVE"
+    except (ValueError, OSError, KeyError, TypeError, RecursionError):
         raise typer.BadParameter("Invalid or damaged run")
     typer.echo(
         json.dumps(dict(run_id=run_id, verdict=result, source="stored evidence"))

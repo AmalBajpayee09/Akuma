@@ -87,7 +87,7 @@ def test_retry_with_own_fixture(bundle, monkeypatch):
 
 
 def test_joint_repair_replay_and_drift(bundle, monkeypatch):
-    from akuma.evidence.capsule import replay, export, ReplayBlocked
+    from akuma.evidence.capsule import ReplayBlocked, export, replay
 
     root, spec = bundle
     (root / "cache.py").write_bytes(
@@ -134,6 +134,15 @@ def test_joint_repair_replay_and_drift(bundle, monkeypatch):
         "REJECTED",
         "VERIFIED",
     ]
+    from typer.testing import CliRunner
+
+    from akuma.interfaces.cli import app
+
+    result_cli = CliRunner().invoke(app, ["verify", "--run-id", result.run_id])
+    assert (
+        result_cli.exit_code == 0
+        and json.loads(result_cli.stdout)["verdict"] == "VERIFIED"
+    )
     archive = spec.with_suffix(".zip")
     export(result.run_id, archive)
     assert replay(archive, root, docker=True, spec=spec).verdict == "VERIFIED"
@@ -201,6 +210,7 @@ def test_incomplete_cloud_response(monkeypatch):
 def test_linked_repair_and_partial_refusal(tmp_path, monkeypatch):
     import runpy
     from pathlib import Path
+
     from akuma.intelligence.scan import inventory
 
     fixture = runpy.run_path(

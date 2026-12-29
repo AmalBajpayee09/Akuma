@@ -61,3 +61,54 @@ def test_replay(project, tmp_path, mode):
         with pytest.raises(ValueError):
             load(broken)
     assert not (tmp_path / "escape").exists()
+
+
+def test_oracle_consistency_even_with_updated_manifest(project, tmp_path):
+    import json
+
+    from akuma.core.models import digest
+
+    run = run_project(
+        project, True, mode="repair", candidate=Path("examples/inclusive.diff")
+    )
+    original = tmp_path / "original.zip"
+    export(run.run_id, original)
+    with ZipFile(original) as archive:
+        files = {n: archive.read(n) for n in archive.namelist() if n != "manifest.json"}
+    for field, value in [
+        ("commit", "1" * 40),
+        ("files", {}),
+        ("baseline", []),
+        ("environment", {}),
+        ("probe_hash", "0" * 64),
+    ]:
+        oracle = json.loads(files["oracle.json"])
+        oracle[field] = value
+        raw = json.dumps(oracle).encode()
+        recorded = json.loads(files["run.json"])
+        ref = next(a for a in recorded["artifacts"] if a["path"] == "oracle.json")
+        ref.update(sha256=digest(raw), size=len(raw))
+        changed = {
+            **files,
+            "run.json": json.dumps(recorded).encode(),
+            "oracle.json": raw,
+        }
+        altered = tmp_path / (field + ".zip")
+        with ZipFile(altered, "w") as archive:
+            for name, data in changed.items():
+                archive.writestr(name, data)
+            archive.writestr(
+                "manifest.json",
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "hashes": {k: digest(v) for k, v in changed.items()},
+                    }
+                ),
+            )
+        if field == "probe_hash":
+            with pytest.raises(ReplayBlocked, match="challenger contract"):
+                replay(altered, project, True)
+        else:
+            with pytest.raises(ValueError, match="oracle differs"):
+                load(altered)

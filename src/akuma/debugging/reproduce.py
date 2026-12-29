@@ -69,6 +69,8 @@ def outcomes(cases):
 def classify(before, again):
     if any(c.status == "error" for c in before + again):
         return "ENVIRONMENT"
+    if any(len(outcomes(cases)) != len(cases) for cases in (before, again)):
+        return "UNKNOWN"
     if outcomes(before) != outcomes(again):
         return "FLAKY"
     failures = [c for c in before if c.status == "fail"]

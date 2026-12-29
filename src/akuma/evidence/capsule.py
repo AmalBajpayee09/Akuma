@@ -1,6 +1,7 @@
 """Portable failure evidence. No extraction, command deserialization or source checkout."""
 
 import json
+import re
 import tempfile
 from pathlib import Path
 from typing import Literal
@@ -10,10 +11,10 @@ from pydantic import BaseModel, ConfigDict
 
 from akuma.core.models import Run, digest
 from akuma.core.service import config, run_project
-from akuma.debugging.reproduce import classify, environment, outcomes, pinned
+from akuma.debugging.reproduce import classify, environment, localize, outcomes, pinned
 from akuma.evidence.store import Store
 from akuma.intelligence.scan import baseline, inventory
-from akuma.verification.oracle import evaluate
+from akuma.verification.oracle import evaluate, freeze
 
 
 class Manifest(BaseModel):
@@ -40,6 +41,9 @@ def validate(run):
                 or run.environment.get("source") != "manifest"
                 or run.environment.get("probe_count") not in (3, 6, 9)
             )
+        )
+        or (
+            run.runner == "trusted-local" and run.environment.get("probe_count", 3) != 3
         )
         or not run.finished_at
         or classify(run.cases, run.reproduction) != "REPRODUCED"
@@ -98,13 +102,19 @@ def members(run):
     return names
 
 
-def export(run_id, out):
+def stored_evidence(run_id):
     store = Store()
     run = store.get(run_id)
     validate(run)
     contents = {
         name: (store.home / run_id / name).read_bytes() for name in members(run)
     }
+    check_artifacts(run, contents)
+    return run, contents
+
+
+def export(run_id, out):
+    run, contents = stored_evidence(run_id)
     contents["run.json"] = run.model_dump_json().encode()
     contents["README.txt"] = (
         b"Use akuma capsule replay ARCHIVE --repo PATH --docker --spec EXTERNAL.json"
@@ -126,7 +136,7 @@ def export(run_id, out):
             z.writestr(k, v)
 
 
-def load(path):
+def _load(path):
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 8100000:
         raise ValueError
     with ZipFile(path) as z:
@@ -168,6 +178,17 @@ def load(path):
             raise ValueError
     if names != set(contents):
         raise ValueError
+    hashes, probe = check_artifacts(run, contents)
+    return run, hashes, probe
+
+
+def load(path):
+    run, hashes, _ = _load(path)
+    return run, hashes
+
+
+def check_artifacts(run, contents):
+    """Cross-check independently recorded facts before trusting a verdict."""
     for a in run.artifacts:
         data = contents[a["path"]]
         if digest(data) != a["sha256"] or len(data) != a["size"]:
@@ -182,14 +203,44 @@ def load(path):
             challenger=[c.model_dump() for c in run.challenger],
         ):
             raise ValueError
-    return run, json.loads(contents["inventory.json"])
+    hashes = json.loads(contents["inventory.json"])
+    if (
+        not isinstance(hashes, dict)
+        or not hashes
+        or any(
+            not isinstance(v, str) or not re.fullmatch("[a-f0-9]{64}", v)
+            for pair in hashes.items()
+            for v in pair
+        )
+    ):
+        raise ValueError("invalid inventory")
+    probe = None
+    if run.mode == "repair":
+        oracle = json.loads(contents["oracle.json"])
+        if not isinstance(oracle, dict):
+            raise ValueError("invalid oracle")
+        probe = oracle.get("probe_hash")
+        if (
+            not isinstance(probe, str)
+            or not re.fullmatch("[a-f0-9]{64}", probe)
+            or oracle
+            != {
+                "commit": run.commit,
+                "environment": run.environment,
+                "files": hashes,
+                "baseline": [c.model_dump() for c in run.cases],
+                "probe_hash": probe,
+            }
+        ):
+            raise ValueError("oracle differs from run")
+    return hashes, probe
 
 
 def replay(path, repo, trusted_local=False, docker=False, spec=None):
-    expected, hashes = load(path)
+    expected, hashes, probe = _load(path)
     root = repo.resolve(strict=True)
     if docker and not trusted_local and spec and expected.runner == "docker":
-        from akuma.repair.isolated import read_spec, image_id
+        from akuma.repair.isolated import image_id, read_spec
 
         frozen = read_spec(spec, inventory(root)["files"])
         if (
@@ -216,6 +267,16 @@ def replay(path, repo, trusted_local=False, docker=False, spec=None):
         or (not docker and not pinned(root, expected.commit, index["files"]))
     ):
         raise ReplayBlocked("source mismatch")
+    if expected.mode == "repair":
+        locations = localize(root, index["files"], expected.cases)
+        if docker:
+            from akuma.repair.isolated import freeze_external
+
+            contract = freeze_external(root, frozen, locations)
+        else:
+            contract = freeze(root, index["files"], locations)
+        if not contract or digest(contract.probes()) != probe:
+            raise ReplayBlocked("challenger contract differs from recorded oracle")
     with tempfile.TemporaryDirectory() as tmp:
         patch = None
         if expected.candidate_diff:

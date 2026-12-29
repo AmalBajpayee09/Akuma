@@ -19,3 +19,11 @@ def test_classification():
     assert classify([case("fail")], [case("pass")]) == "FLAKY"
     assert classify([case("error")], [case("error")]) == "ENVIRONMENT"
     assert classify([case("fail")], [case("fail")]) == "UNKNOWN"
+
+
+def test_duplicate_assertions_do_not_reproduce():
+    failed = Case(
+        id="test", status="fail", signature="assertion:boundary", duration_ms=1
+    )
+    assert classify([failed], [failed, failed]) == "UNKNOWN"
+    assert classify([failed, failed], [failed]) == "UNKNOWN"
