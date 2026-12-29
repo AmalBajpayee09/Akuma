@@ -541,3 +541,13 @@ Chromium checked 3,136 comparison pairs, mobile width and downloads. Studio
 opened the new tab successfully. Real PR text checks identified 0 for VS Code
 246604 and 2 for Kubernetes 35274. The lab browser job checks the exported rule
 in Docker. Keep the existing kubeadm networking and live App limits open.
+
+### Automatic PR comparison evidence · 30 December 2026 IST
+
+Resumed from 9a39df1 matching origin. Added file and stdin support to akuma
+lens, bounded Markdown and JSON output, and comparison examples in the
+existing opt-in App review. Reused the files response for repair suggestions.
+Read the VS Code 246604 and Kubernetes 35274 diffs as text again. The CLI
+reported quickDiffWidget.ts line 297 at 0 and disruption.go line 72 at 2.
+The focused App and Lens suite passed 25 tests including 3,136 operator
+combinations. Publication tests use simulated GitHub writes.

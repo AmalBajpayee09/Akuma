@@ -18,7 +18,7 @@ def api(method, path, **kw):
         return [
             {
                 "filename": "shipping.py",
-                "patch": "@@ -1 +1 @@\n-def free(n): return n >= 5\n+def free(n): return n > 5",
+                "patch": "@@ -1,2 +1,2 @@\n def free(n):\n-    return n >= 5\n+    return n > 5",
             }
         ]
     elif "/pulls/" in path:
@@ -35,7 +35,7 @@ def download(project, root, language):
     root.mkdir()
     ref = project["branch"]
     op = ">" if ref == head else ">="
-    (root / "shipping.py").write_text(f"def free(n): return n {op} 5\n")
+    (root / "shipping.py").write_text(f"def free(n):\n    return n {op} 5\n")
     (root / "test_shipping.py").write_text(
         "from shipping import free\ndef test_exact(): assert free(5)\ndef test_low(): assert not free(4)\n"
     )
@@ -59,7 +59,8 @@ if __name__ == "__main__":
         assert app.process(0, head) == "draft"
         assert len(writes) == 2
         assert "return n >= 5" in writes[0]["comments"][0]["body"]
-        assert writes[1][3]["shipping.py"][1] == b"def free(n): return n >= 5\n"
+        assert "`n = 5`" in writes[0]["body"]
+        assert writes[1][3]["shipping.py"][1] == b"def free(n):\n    return n >= 5\n"
         print(
             "Docker review, inline suggestion, deduplication and verified draft payload passed. GitHub writes simulated."
         )

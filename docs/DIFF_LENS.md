@@ -23,3 +23,23 @@ For an integer comparison against a constant, truth can change only at the const
 Two historical diff checks on 29 December 2026 used [VS Code #246604](https://github.com/microsoft/vscode/pull/246604) at quickDiffWidget.ts line 297 and [Kubernetes #35274](https://github.com/kubernetes/kubernetes/pull/35274) at disruption.go line 72. They identified 0 and 2 respectively. No upstream application code was executed in either check.
 
 Run the browser checks with `python scripts/check_lens.py` after installing the browser extra and Playwright Chromium. Add `--docker` with the runner built to verify the exported shipping rule against both versions.
+
+## Terminal and automatic reviews
+
+    git diff | akuma lens
+    git diff --cached | akuma lens --json
+    akuma lens examples/inclusive.diff
+
+Use UTF-8 input. The command reads a file or standard input and only emits
+Markdown or JSON. Exit 0 means analysis completed, including when no supported
+changes were found. Empty, oversized or unreadable input exits 2. A patch
+without complete unified hunks may produce no findings.
+
+The [GitHub App](GITHUB_APP.md) includes a Diff Lens table in eligible
+COMMENT reviews when it finds a flip. No separate comment is posted and
+the table never changes the test verdict. This uses GitHub's PR patch, which
+may cover other languages than the module under test. Both interfaces limit
+output to five examples within 500,000 bytes of patch text. The App checks
+the first 100 files. Binary and omitted patches, unsafe display paths,
+multi-line changes and unsupported syntax can be missed. CLI and App support
+simple ASCII paths for Python, JavaScript, TypeScript, Java and Go.

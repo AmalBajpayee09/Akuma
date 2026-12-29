@@ -156,6 +156,7 @@ def test_events(tmp_path, monkeypatch, mode):
     if mode == "review":
         assert result == "BLOCK"
         assert calls[0]["event"] == "COMMENT" and calls[0]["comments"][0]["line"] == 1
+        assert "AKUMA Diff Lens" in calls[0]["body"] and "x = 1" in calls[0]["body"]
         assert "return x >= 1" in calls[0]["comments"][0]["body"]
     elif mode == "draft":
         assert result == "draft" and calls[0][3]["calc.py"] == (

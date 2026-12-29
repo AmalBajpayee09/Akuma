@@ -245,10 +245,40 @@ def workspace(
     emit(lambda: verify(repo, profile, image, timeout, memory), out)
 
 
+def lens(
+    patch: Path | None = typer.Argument(None),
+    as_json: bool = typer.Option(False, "--json"),
+):
+    """Read a UTF-8 unified diff from a file or stdin. No Docker or execution."""
+    import sys
+
+    from akuma.lab import lens as analyzer
+
+    try:
+        if patch is None:
+            if sys.stdin.isatty():
+                raise ValueError
+            raw = sys.stdin.buffer.read(analyzer.LIMIT + 1)
+        else:
+            with patch.open("rb") as stream:
+                raw = stream.read(analyzer.LIMIT + 1)
+        if not raw.strip() or len(raw) > analyzer.LIMIT:
+            raise ValueError
+        report = analyzer.analyze([{"patch": raw.decode("utf-8-sig")}])
+    except (OSError, ValueError):
+        typer.echo(
+            "Provide a nonempty UTF-8 diff up to 500,000 bytes by file or stdin.",
+            err=True,
+        )
+        raise typer.Exit(2) from None
+    typer.echo(json.dumps(report, indent=2) if as_json else analyzer.markdown(report))
+
+
 def register(app):
     from akuma.lab.automation import install_checks, watch
 
     for func in (
+        lens,
         install_checks,
         watch,
         ghost_app,

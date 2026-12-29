@@ -17,7 +17,7 @@ import typer
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 
 from akuma.interfaces.github import REPO, SHA, GitHub, Problem
-from akuma.lab import poly
+from akuma.lab import lens, poly
 
 
 def installation(repo, identity, key, comments, drafts):
@@ -219,6 +219,11 @@ class Listener:
                         "body": f"**AKUMA · {verdict}** on `{sha[:12]}` ({self.lang})\n\nOriginal suite on this revision — {after.get('passed', 0)} passed, {after.get('failed', 0)} failed. Only the indexed module was tested.\n\n"
                         + "\n".join("- " + s for s in report["flags"]),
                     }
+                    files = gh.api("GET", path + "/files", params={"per_page": 100})
+                    evidence = lens.analyze(files)
+                    if evidence["findings"]:
+                        evidence["limited"] |= len(files) == 100
+                        payload["body"] += "\n\n" + lens.markdown(evidence)
                     if (
                         verdict == "BLOCK"
                         and after["verdict"] == "FAIL"
@@ -226,9 +231,6 @@ class Listener:
                     ):
                         poly.repair(head, self.lang, verified=changes)
                         if changes:
-                            files = gh.api(
-                                "GET", path + "/files", params={"per_page": 100}
-                            )
                             notes = inline(changes, files)
                             if (
                                 notes
