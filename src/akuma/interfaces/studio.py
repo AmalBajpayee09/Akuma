@@ -355,6 +355,7 @@ class Experiment(BaseModel):
     right: str = ""
     url: str = ""
     expectation: str = ""
+    booking_sample: bool = False
     include: str = ""
 
 
@@ -448,6 +449,25 @@ def routes(app, studio):
             if job.mode == "issue":
                 from akuma.lab import issues
 
+                if job.booking_sample:
+                    if not project.demo or any(
+                        (job.expectation, job.url, job.good, job.include)
+                    ):
+                        raise Problem(
+                            "Open the sample project to try the booking example."
+                        )
+                    return issues.describe(
+                        {
+                            "booking.py": b"from policy import valid\n\ndef book(n):\n    return n > 1 and valid(n)\n",
+                            "policy.py": b"def valid(n):\n    return n < 5\n",
+                            "test_booking.py": (
+                                b"from booking import book\n"
+                                b"def test_outside(): assert not book(0) and not book(6)\n"
+                                b"def test_inside(): assert book(3)\n"
+                            ),
+                        },
+                        "book should return true for 1.\nbook should return true for 5.",
+                    )
                 if job.expectation.strip():
                     if job.url.strip() or job.good.strip():
                         raise Problem(

@@ -30,6 +30,14 @@ Try it from the repository root after building the runner.
 
 AKUMA finds `pricing.py`, tests ₹500 and ₹501 and checks the proposed boundary change against the project's existing tests. The checkout stays unchanged.
 
+### Can one edit fix the whole bug?
+
+In the sample project, open **Reproduce issue → Try two-file booking fix**.
+A booking should accept 1–5 seats. One file excludes 1 and a second file
+excludes 5. Studio runs each edit alone, then tests them together. Inspect
+the failing checks for each attempt and download the combined diff and
+[verification report](docs/ISSUES.md#two-file-repairs).
+
 ## See what a patch fixes and breaks
 
 Open **Studio → Lab → Arena → Map Patch A** for the interactive [Behaviour Change Map](docs/BEHAVIOR.md). Select a check to see the before and after results. Filter regressions or search for a specific input. Rule checks include a pytest example.

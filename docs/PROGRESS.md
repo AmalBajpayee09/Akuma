@@ -663,3 +663,10 @@ All 23 focused checks passed. A booking fixture required both edits. Other
 checks blocked a joint proposal after changed test IDs, instability or a new
 failure. The historical job now pairs Boltons PR 403's original source with
 an intentionally faulty caller to distinguish the two faults.
+
+### Studio two-file evidence · 30 December 2026 IST
+
+Confirmed c962d5b on origin after 166 local tests passed. Added the bundled
+booking example and a per-attempt view with possible call paths and failing
+checks. Local Chromium smoke passed. The hosted browser test checks both
+single-edit failures, the combined result and the downloaded JSON evidence.

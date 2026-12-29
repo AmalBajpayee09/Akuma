@@ -761,6 +761,8 @@
       .mapDetail summary {cursor:pointer}
       dialog:has(.behavior) {width:min(780px,95%)}
       .lab:has(.behavior), .lab:has(.behavior) #labResult {min-width:0;grid-template-columns:minmax(0,1fr)}
+      #issueExperiments li {padding:10px 0;border-bottom:1px solid var(--line)}
+      #issueExperiments p {margin:5px 0}
       .issueFlow details {margin:12px 0}
       .issueFlow summary {cursor:pointer;font-weight:600}
       .issueFlow {overflow-wrap:anywhere}
@@ -1305,7 +1307,7 @@ assert ships_free(500) == True</pre>
             </details>
             <p>Only run repositories you trust on a dedicated Docker host. A URL selects the issue repository. English text runs against the current project. No changes are published.</p>
             <div class="actions"><button id="issueStart" class="primary">Reproduce &amp; test fixes</button>
-              ${p.demo?'<button id="issueSample">Try shipping example</button>':""}
+              ${p.demo?'<button id="issueSample">Try shipping example</button><button id="issueBooking">Try two-file booking fix</button>':""}
             </div>
             <div id="issueError" role="alert"></div>
           </div>
@@ -1319,10 +1321,11 @@ assert ships_free(500) == True</pre>
           modal.scrollTop=0;
         }
         async function run(sample){
+          const booking=sample==="booking";
           if(posting)return;
           const url=sample?"":$("issueURL").value.trim();
-          const expectation=sample?"Shipping should be free for orders of ₹500 or more.":$("issueText").value.trim();
-          if(!expectation&&!url){
+          const expectation=booking?"":sample?"Shipping should be free for orders of ₹500 or more.":$("issueText").value.trim();
+          if(!booking&&!expectation&&!url){
             warning.textContent="Enter a GitHub issue URL or an English expectation.";
             return;
           }
@@ -1333,18 +1336,31 @@ assert ships_free(500) == True</pre>
           output.innerHTML='<p class="loading">Preparing the snapshot and repeating checks in Docker…</p>';
           modal.scrollTop=0;
           try{
-            const data=await api("/lab",{project,mode:"issue",url,expectation,good:sample?"":$("issueSHA").value.trim(),include:sample?"":$("issuePaths").value.trim()});
+            const data=await api("/lab",{project,mode:"issue",url,expectation,booking_sample:booking,good:sample?"":$("issueSHA").value.trim(),include:sample?"":$("issuePaths").value.trim()});
             if(!output.isConnected)return;
             const title={PASS:"Reproduced · patch passed",NOT_REPRODUCED:"Could not reproduce",REPRODUCED:"Reproduced · no passing patch",INCONCLUSIVE:"Insufficient evidence"}[data.verdict];
             const summary=v=>v.total!==undefined ? v.passed+"/"+v.total+" checks passed" : "Incomplete run";
+            const experiments=data.experiments||[];
+            const joined=experiments.find(e=>e.sites.length===2&&e.verdict==="PASS");
+            const evidence=experiments.map((e,i)=>{
+              const locations=e.sites.map(s=>`<code>${esc(s.path)}:${esc(s.line)}</code>`).join(" + ");
+              const paths=e.sites.filter(s=>s.chain.length>1).map(s=>`<p>Possible call path · ${esc(s.chain.join(" → "))}</p>`).join("");
+              return `<li><strong>${locations||"Candidate "+(i+1)}</strong> · ${esc(e.verdict)}
+                ${paths}
+                ${e.verdict==="INCONCLUSIVE"?"Checks could not be compared.":`<div>${e.fixed.length} fixed · ${e.failed.length} failing in total · ${e.regressions.length} new failures</div>`}
+                ${e.failed.length?"<details><summary>Failing checks</summary><pre>"+esc(e.failed.join("\n"))+"</pre></details>":""}</li>`;
+            }).join("");
             output.innerHTML=`<h2>${esc(title)}</h2>
-              <p>${esc(data.target)} · ${esc(data.source.sha?.slice(0,12)||"Bundled example")}</p>
+              <p>${esc(data.target)} · ${esc(data.source.sha?.slice(0,12)||(sample?"Bundled example":"Current project"))}</p>
               ${data.source.format==="english"?"<p>Matched <code>"+esc(data.source.path)+":"+esc(data.source.line)+"</code> · "+esc(data.source.examples)+" English checks</p>":""}
               <div class="player">Before · ${esc(summary(data.before))}
                 ${data.after?"<br>After · "+esc(summary(data.after)):""}
                 ${data.counterexample?"<br>Failing arguments · <code>"+esc(JSON.stringify(data.counterexample.smallest.input))+"</code>":""}
               </div>
               ${data.reason?"<p>"+esc(data.reason)+"</p>":""}
+              ${evidence?`<section id="issueExperiments"><h3>${joined?"Both edits were needed for these checks":"Repair attempts"}</h3>
+                ${booking?"<p>Bookings should allow 1 to 5 seats. The minimum and maximum are checked in separate files.</p>":""}
+                <ol>${evidence}</ol></section>`:""}
               <div class="issueMap"></div>
               <details open><summary>Generated pytest</summary><pre>${esc(data.pytest)}</pre></details>
               ${data.patch?"<details open><summary>Proposed source change</summary><pre>"+esc(data.patch)+"</pre></details>":""}
@@ -1367,7 +1383,10 @@ assert ships_free(500) == True</pre>
           finally{posting=false}
         }
         $("issueStart").onclick=()=>run(false);
-        if(p.demo)$("issueSample").onclick=()=>run(true);
+        if(p.demo){
+          $("issueSample").onclick=()=>run(true);
+          $("issueBooking").onclick=()=>run("booking");
+        }
       }
       function battlePanel() {
         const project = p.id;

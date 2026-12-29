@@ -88,6 +88,23 @@ def main():
                         "Issue reproduction, automatic repair and three downloads passed",
                         flush=True,
                     )
+                    page.locator("#issueBooking").click()
+                    panel = page.locator("#issueExperiments")
+                    expect(panel).to_contain_text(
+                        "Both edits were needed", timeout=120000
+                    )
+                    expect(panel.locator("li")).to_have_count(3)
+                    expect(panel).to_contain_text("booking.book → policy.valid")
+                    with page.expect_download() as saved:
+                        page.locator("#issueProof").click()
+                    report = json.loads(saved.value.path().read_text(encoding="utf8"))
+                    assert report["attempts"] == ["FAIL", "FAIL", "PASS"]
+                    assert report["after"]["passed"] == report["after"]["total"] == 4
+                    assert report["patch"].count("--- a/") == 2
+                    print(
+                        "Booking in Docker, both controls failed, joint patch passed 4/4",
+                        flush=True,
+                    )
                 click("close")
                 click("battle-open")
                 page.set_viewport_size({"width": 390, "height": 844})

@@ -82,8 +82,28 @@ Keep reports private until you review their contents.
   test IDs including at least one repository test. Inspect the diff and
   behavior map. This is limited evidence, not a correctness guarantee.
 
-By default AKUMA tries at most four changes to strict or inclusive comparisons
-in the named Python function. Use --reproduce-only to stop after the baseline,
+## Two-file repairs
+
+Studio, `akuma issue` and `akuma describe` can follow simple Python calls
+from the reported function into helper files. The sample project includes
+**Reproduce issue → Try two-file booking fix**. This uses a separate bundled
+example with a minimum of 1 seat in `booking.py` and a maximum of 5 in
+`policy.py`. Inspect the two failing single edits and the joint attempt.
+
+The search considers up to 12 names within three call edges. It reads
+direct calls, simple imports and aliases from source. Reported call paths
+are static possibilities, not runtime traces. Dynamic dispatch, rebindings
+and complex imports can be missed or misidentified.
+
+At most four candidates are tried. Each changes a strict or inclusive
+comparison in one or two files. Two changes are combined only after both
+individual edits still fail on a stable test set with no new failures.
+The combined version must pass twice. This establishes the effect of those
+particular edits on the selected tests. Other solutions may exist. The
+JSON report records attempted locations, run IDs, snapshots and failed
+test IDs under `experiments`. The original checkout stays unchanged.
+
+Use --reproduce-only to stop after the baseline,
 or --candidate path/to/fix.diff to verify your own patch instead. Existing
 test files and settings cannot be patched. Output paths must be new. Exit 0
 means a patch passed, 1 indicates another outcome and 2 signals invalid
