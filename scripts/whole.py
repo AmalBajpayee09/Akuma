@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import uuid
 from pathlib import Path
 
 from akuma.lab.workspace import verify
@@ -102,7 +103,35 @@ def main(profile, folder):
 
     original = workspace.execute
 
+    # Only the pinned public VS Code benchmark needs a non-loopback MAC.
+    # Use an empty, gateway-less internal bridge with no other endpoints.
+    # Fail closed if the daemon lacks isolated gateway mode.
+    bridge = "akuma-test-" + uuid.uuid4().hex
+    if profile == "vscode":
+        subprocess.run(
+            [
+                "docker",
+                "network",
+                "create",
+                "--internal",
+                "--driver=bridge",
+                "--opt=com.docker.network.bridge.gateway_mode_ipv4=isolated",
+                "--opt=com.docker.network.bridge.enable_icc=false",
+                bridge,
+            ],
+            check=True,
+            timeout=30,
+        )
+
     def public_run(*args):
+        if profile == "vscode":
+            argv = args[0]
+            index = argv.index("--network=none")
+            argv[index : index + 1] = ["--network=" + bridge, "--dns=127.0.0.1"]
+            argv[-1] = (
+                "set -eu\nif grep -q '^[^[:space:]]*[[:space:]]*00000000[[:space:]]' /proc/net/route; then exit 80; fi\n"
+                + argv[-1]
+            )
         if profile == "kubernetes":
             # Only on disposable benchmark hosts. A cold full Go build exceeds
             # the bounded in-memory scratch space. --rm drops this anonymous
@@ -126,6 +155,11 @@ def main(profile, folder):
         )
     finally:
         workspace.execute = original
+        if profile == "vscode":
+            subprocess.run(["docker", "network", "rm", bridge], check=True, timeout=30)
+            report["network"] = (
+                "dedicated internal isolated bridge without a default route"
+            )
     report["execution"] = result
     print("NATIVE", result, flush=True)
     save()

@@ -362,3 +362,13 @@ passed on a real push. The Windows, distribution and isolated runtime
 checks passed in 52528658847. Extend joint proposals to boolean state
 and arithmetic together. Add a controlled two-module VS Code experiment
 and repeat authenticated Chromium checks on ephemeral runners.
+
+### Offline controls and upstream environment · 29 December 2026 IST
+
+[All four offline controls](https://github.com/AmalBajpayee09/Akuma/actions/runs/52529140487)
+detected both working and failing fixtures. The [three-file checkout test](https://github.com/AmalBajpayee09/Akuma/actions/runs/52528658883)
+passed only when all three changes were applied in the temporary candidate.
+The first full Node run in 52529140347 reported 3,883 passing, 110 pending
+and 2 failing. Match the pinned build's UTF-8 resource handling and supply a
+disconnected adapter in the public benchmark. Playwright rejected the
+Ubuntu 26 host during setup, so pin its job to Ubuntu 24.04.
