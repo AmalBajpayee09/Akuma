@@ -492,3 +492,18 @@ three failing packages serially with etcd. Require the exact package set and
 stream terminator. This is a focused diagnostic, not a full-suite result.
 
     python scripts/whole.py kubernetes --services --remaining --focused
+
+### GitHub App access check · 29 December 2026 IST
+
+494ee30 passed 129 local tests and matched origin. Track the three-package
+[focused job](https://github.com/AmalBajpayee09/Akuma/actions/runs/52580289067/job/162695151588)
+separately from full workspace runs.
+
+Added a read-only installation check before starting the worker. Studio's
+Chromium smoke test confirmed the command stays read-only when both publication
+options are selected. The GitHub read job uses the workflow token to exercise
+the same three API reads. App authentication is covered by test doubles here.
+No local installation profile or App key was available for a live App run.
+
+    akuma github-app OWNER/REPO --check
+    python scripts/check_studio.py

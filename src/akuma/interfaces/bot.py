@@ -394,6 +394,25 @@ def server(listener, secret):
     return app
 
 
+def check_access(gh, repo):
+    """Check the same metadata, contents and pull reads used by polling."""
+    base = "/repos/" + repo
+    metadata = gh.api("GET", base)
+    if metadata["full_name"] != repo:
+        raise Problem("Use the exact owner/repository spelling from GitHub.")
+    branch = metadata["default_branch"]
+    sha, _ = gh.head(repo, branch)
+    pulls = gh.api("GET", base + "/pulls", params={"state": "open", "per_page": 1})
+    if not isinstance(pulls, list):
+        raise Problem("Unexpected pull request response.")
+    return {
+        "repository": repo,
+        "default_branch": branch,
+        "sha": sha,
+        "pulls_read": True,
+    }
+
+
 def github_app(
     repo: str,
     language: str = "python",
@@ -402,12 +421,17 @@ def github_app(
     webhook: bool = False,
     port: int = typer.Option(8791, min=1024, max=65535),
     once: bool = False,
+    check: bool = False,
 ):
     """Monitor one installed repository. Writes require explicit flags."""
     import uvicorn
 
     from akuma.interfaces.app_setup import home_dir
 
+    if check and (once or webhook or drafts or comments):
+        raise typer.BadParameter(
+            "--check runs alone without polling or publication flags"
+        )
     if once and webhook:
         raise typer.BadParameter("--once applies only to polling")
     home = home_dir()
@@ -415,16 +439,21 @@ def github_app(
     identity = os.environ.get("AKUMA_APP_ID")
     pem = os.environ.get("AKUMA_APP_KEY_FILE")
     secret = os.environ.get("AKUMA_WEBHOOK_SECRET", "")
-    if identity and pem:
-        key = Path(pem).read_bytes()
-    elif not identity and not pem and (home / "github-app.json").is_file():
-        profile = json.loads((home / "github-app.json").read_text(encoding="utf8"))
-        identity, key = profile["id"], profile["pem"].encode()
-        secret = secret or profile.get("secret", "")
-    else:
+    try:
+        if identity and pem:
+            key = Path(pem).read_bytes()
+        elif not identity and not pem and (home / "github-app.json").is_file():
+            profile = json.loads((home / "github-app.json").read_text(encoding="utf8"))
+            identity, key = profile["id"], profile["pem"].encode()
+            secret = secret or profile.get("secret", "")
+        else:
+            raise typer.BadParameter(
+                "Run akuma github-setup or set AKUMA_APP_ID and AKUMA_APP_KEY_FILE"
+            )
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
         raise typer.BadParameter(
-            "Run akuma github-setup or set AKUMA_APP_ID and AKUMA_APP_KEY_FILE"
-        )
+            "Cannot read GitHub App credentials. Check the local profile or key file."
+        ) from None
     if webhook and len(secret.encode()) < 32:
         raise typer.BadParameter("A webhook secret of at least 32 bytes is required")
 
@@ -432,6 +461,26 @@ def github_app(
         return installation(repo, identity, key, comments, drafts)
 
     listener = Listener(repo, language, connect, home / "app.sqlite", comments, drafts)
+    if check:
+        try:
+            gh, _ = connect()
+            try:
+                typer.echo(json.dumps(check_access(gh, repo)))
+            finally:
+                gh.close()
+        except httpx.HTTPStatusError as exc:
+            typer.echo(
+                f"GitHub App authentication failed (HTTP {exc.response.status_code}). Check installation and permissions.",
+                err=True,
+            )
+            raise typer.Exit(2) from None
+        except Problem as exc:
+            typer.echo(str(exc), err=True)
+            raise typer.Exit(2) from None
+        except Exception as exc:  # noqa: BLE001 - redact transport and key details
+            typer.echo("GitHub App check failed " + type(exc).__name__, err=True)
+            raise typer.Exit(2) from None
+        return
     if webhook:
         uvicorn.run(
             server(listener, secret.encode()),

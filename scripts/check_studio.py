@@ -1,8 +1,13 @@
 """Installed Studio browser check. Uses only the bundled sample."""
 
-import re, os, socket, subprocess, tempfile
+import os
+import re
+import socket
+import subprocess
+import tempfile
 from pathlib import Path
-from playwright.sync_api import sync_playwright, expect
+
+from playwright.sync_api import expect, sync_playwright
 
 
 def main():
@@ -98,6 +103,9 @@ def main():
                 page.locator("#botLang").select_option("go")
                 page.locator("#botComments").check()
                 page.locator("#botDrafts").check()
+                expect(page.locator("#botCheck")).to_have_text(
+                    "akuma github-app OWNER/REPO --check"
+                )
                 expect(page.locator("#botRun")).to_have_text(
                     "akuma github-app OWNER/REPO --language go --comments --drafts"
                 )

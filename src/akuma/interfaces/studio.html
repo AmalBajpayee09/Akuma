@@ -1137,6 +1137,8 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
           <h3>2 · Run locally</h3>
           <p>${status.configured?"A local profile exists. Skip registration if it already has the permissions above.":"Register once and select the repository on GitHub."} These controls generate commands. They do not start a worker.</p>
           <pre id="botSetup"></pre>
+          <p>Verify read access first. This checks the default branch and pull requests without running code or posting comments.</p>
+          <pre id="botCheck"></pre>
           <p>Start the worker after building the Docker images. Keep its terminal open.</p>
           <pre id="botRun"></pre>
           <a class="btn" href="https://github.com/AmalBajpayee09/Akuma/blob/feat/akuma-v0.1/docs/GITHUB_APP.md" target="_blank" rel="noreferrer">Installation guide ↗</a>
@@ -1146,6 +1148,7 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
         function update(){
           const flags=($("botComments").checked?" --comments":"")+($("botDrafts").checked?" --drafts":"");
           $("botSetup").textContent="akuma github-setup"+flags;
+          $("botCheck").textContent="akuma github-app "+repo+" --check";
           $("botRun").textContent="akuma github-app "+repo+" --language "+$("botLang").value+flags;
           $("botWarning").textContent=flags?"Running the worker with these options authorizes GitHub writes, including on existing revisions.":"Read only. No GitHub writes.";
         }

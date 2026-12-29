@@ -10,6 +10,12 @@ Install the checkout and build the [lab images](LAB.md). From a normal local ter
 
 Use the private browser link within ten minutes. Review the requested permissions on GitHub, create the private App and select only the desired repositories. Keep AKUMA_HOME outside Git. The callback stores a local plaintext private key in ~/.akuma/github-app.json, with owner-only file permissions on Unix. On Windows keep the directory under your private user profile with restrictive ACLs. Never share it. The setup refuses to overwrite an existing profile. Revoke the App key on GitHub before disposing of the file.
 
+First verify that the installation can read the selected repository. Use the exact spelling shown by GitHub.
+
+    akuma github-app OWNER/REPO --check
+
+A successful check prints the repository, default branch, commit and pull request read status as JSON. It requests a read-only installation token. No checkout, Docker run, job record or publication occurs. Run it separately from --once, --webhook, --comments and --drafts. Exit code 2 indicates a setup or access problem. This check does not confirm write access or webhook delivery.
+
     akuma github-app OWNER/REPO --once
     akuma github-app OWNER/REPO --comments --drafts
 

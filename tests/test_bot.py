@@ -325,3 +325,66 @@ def test_once_worker_failure(tmp_path, monkeypatch):
         and "job failed" in result.output
         and "private details" not in result.output
     )
+
+
+@pytest.mark.parametrize("failure", [None, "api", "transport"])
+def test_check_only(monkeypatch, tmp_path, failure):
+    from typer.testing import CliRunner
+
+    from akuma.interfaces.cli import app
+
+    monkeypatch.setenv("AKUMA_HOME", str(tmp_path))
+    monkeypatch.setenv("AKUMA_APP_ID", "123")
+    key = tmp_path / "app.pem"
+    key.write_bytes(b"local-test")
+    monkeypatch.setenv("AKUMA_APP_KEY_FILE", str(key))
+    calls = []
+
+    def api(method, path, **kw):
+        assert method == "GET"
+        calls.append(path)
+        if failure == "api":
+            raise bot.Problem("GitHub returned 403.")
+        if failure:
+            raise RuntimeError("private details")
+        if path.endswith("/pulls"):
+            assert kw["params"]["per_page"] == 1
+            return []
+        return {"default_branch": "main", "full_name": REPO}
+
+    def connect(repo, identity, pem, comments, drafts):
+        assert repo == REPO and not comments and not drafts
+        return SimpleNamespace(
+            api=api, head=lambda *a: (SHA, "tree"), close=lambda: calls.append("closed")
+        ), 42
+
+    monkeypatch.setattr(bot, "installation", connect)
+    runner = CliRunner()
+    for flag in ["--comments", "--drafts", "--webhook", "--once"]:
+        assert runner.invoke(app, ["github-app", REPO, "--check", flag]).exit_code == 2
+    assert not calls
+    result = runner.invoke(app, ["github-app", REPO, "--check"])
+    assert result.exit_code == (2 if failure else 0)
+    assert calls[-1] == "closed" and "private details" not in result.output
+    assert not (tmp_path / "app.sqlite").exists()
+    if not failure:
+        assert json.loads(result.output) == {
+            "repository": REPO,
+            "default_branch": "main",
+            "sha": SHA,
+            "pulls_read": True,
+        }
+        assert calls == ["/repos/" + REPO, "/repos/" + REPO + "/pulls", "closed"]
+
+
+def test_check_missing_key_is_redacted(monkeypatch, tmp_path):
+    from typer.testing import CliRunner
+
+    from akuma.interfaces.cli import app
+
+    monkeypatch.setenv("AKUMA_HOME", str(tmp_path))
+    monkeypatch.setenv("AKUMA_APP_ID", "123")
+    monkeypatch.setenv("AKUMA_APP_KEY_FILE", str(tmp_path / "private-location.pem"))
+    result = CliRunner().invoke(app, ["github-app", REPO, "--check"])
+    assert result.exit_code == 2 and "private-location" not in result.output
+    assert "Cannot read" in result.output
