@@ -20,8 +20,8 @@ class Problem(Exception):
     """Messages safe to show to the local operator."""
 
 
-def snapshot(data, root):
-    """Copy regular Python inputs only. Never extract archive paths directly."""
+def snapshot(data, root, language="python"):
+    """Copy scoped regular inputs only. Never extract archive paths directly."""
     root.mkdir(mode=0o700)
     total = 0
     oracle = None
@@ -41,7 +41,15 @@ def snapshot(data, root):
                     raise Problem("Invalid repair settings.")
                 oracle = archive.extractfile(entry).read()
                 continue
-            if not (
+            if language != "python":
+                from akuma.lab.languages import SUFFIXES
+
+                if not path.endswith(SUFFIXES[language]) and parts[-1] not in (
+                    "go.mod",
+                    "package.json",
+                ):
+                    continue
+            elif not (
                 path.endswith(".py")
                 or path in ("pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini")
             ):
@@ -208,7 +216,7 @@ class GitHub:
             raise Problem("Invalid commit identity.")
         return obj["sha"], obj["commit"]["tree"]["sha"]
 
-    def download(self, repo, root):
+    def download(self, repo, root, language="python"):
         name, branch = repo["name"], repo["branch"]
         if not REPO.fullmatch(name) or name.split("/")[1] in (".", ".."):
             raise Problem("Invalid repository.")
@@ -231,7 +239,7 @@ class GitHub:
                 data.extend(block)
                 if len(data) > 32_000_000:
                     raise Problem("Archive exceeds 32 MB.")
-        return sha, tree, snapshot(data, root)
+        return sha, tree, snapshot(data, root, language)
 
     def draft(self, repo, sha, tree, changes, run_id, proof):
         name, branch = repo["name"], repo["branch"]

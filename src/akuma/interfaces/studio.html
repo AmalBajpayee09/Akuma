@@ -1126,7 +1126,7 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
         const field = (id, label, rows, value, hint="") =>
           `<label class="stack">${label}<textarea id="${id}" rows="${rows}" spellcheck="false" placeholder="${esc(hint)}">${esc(value)}</textarea></label>`;
         show("AKUMA Lab", `<div class="flow lab">
-          <div class="actions">${["Counterexample","Arena","PR Judge","Time Machine","Mutation","Passport","Ghost"].map((name,i)=>btn("jump-"+i,name)).join("")}</div>
+          <div class="actions">${["Counterexample","Arena","PR Judge","Time Machine","Mutation","Passport","Ghost","Local modules"].map((name,i)=>btn("jump-"+i,name)).join("")}</div>
           <p>Python · Docker · two runs per snapshot<br>Current project · ${esc(p.name)}</p>
           <section class="card pad stack"><h2>Counterexample Engine</h2>
           <p>Enter an integer rule, multi-input grid or explicit calls. See the Lab guide for JSON examples. The sweep finds the smallest failing input by magnitude among the cases tested.</p>
@@ -1135,7 +1135,8 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
           <section class="card pad stack"><h2>AKUMA Arena</h2><p>Paste two unified diffs against this project. Both face the same tests and the rule above.</p>
           ${field("left","Patch A",5,patch(">="))}${field("right","Patch B",5,patch("=="))}
           ${btn("arena","Compare patches","play","primary")}</section>
-          <section class="card pad stack"><h2>Universal PR Judge</h2><p>Read a public GitHub PR independently of this project. No login or write access. Results cover selected Python files only.</p>
+          <section class="card pad stack"><h2>Universal PR Judge</h2><p>Read a public GitHub PR independently of this project. No login or write access. Results cover the selected module only.</p>
+          <label>Language <select id="language"><option>python</option><option>javascript</option><option>typescript</option><option>go</option><option>java</option></select></label>
           ${field("url","Public PR URL",2,"","https://github.com/owner/repo/pull/123")}
           ${field("include","Optional paths · one per line",3,"","pkg/__init__.py\npkg/main.py\ntests/test_main.py")}
           ${btn("judge","Check pull request","play")}</section>
@@ -1159,12 +1160,20 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
           <p>Desktop and mobile · Auth mode ${esc(state.ghost_auth)} · Requires Playwright and Chromium</p>
           ${field("journey","Journey steps",6,(state.app_port||state.app_origin)?"":JSON.stringify([{action:"fill",selector:"#total",value:"500"},{action:"click",selector:"#quote"},{action:"expect",selector:"#result",value:"Free shipping"}],null,2),'[{"action":"expect","selector":"h1","value":"Welcome"}]')}
           ${btn("ghost","Run journey","play")}</section>
+          <section class="card pad stack"><h2>Local modules</h2>
+          <p>${state.module_root?"Scoped checkout · "+esc(state.module_root):"Start Studio with --module-root PATH to select your checkout."}</p>
+          <label>Repair language <select id="repairLanguage"><option>python</option><option>javascript</option><option>typescript</option><option>go</option><option>java</option></select></label>
+          ${field("repairSource","Optional module-relative file",1,"","src/cart.ts")}
+          <p>Try up to eight edits against failing tests. Review the resulting diff before applying it.</p>
+          ${btn("repair-module","Find a patch","play","",!state.module_root)}
+          <p>Discover and test all supported modules in this checkout.</p>
+          ${btn("monorepo","Test monorepo","play","",!state.module_root)}</section>
           <div id="labResult" role="status"></div></div>`);
       }
       async function experiment(mode) {
         const result = $("labResult");
-        const inputs={judge:["url","include"],arena:["left","right","rule"],counterexample:["rule"],mutation:["rule","left","source"],passport:["rule","left"],"replay-passport":["record"],ghost:["journey"],timeline:["test","good","bad","paths"]};
-        const fields = Object.fromEntries(inputs[mode].map(k=>[k==="paths"?"include":k,$(k).value]));
+        const inputs={"repair-module":["repairLanguage","repairSource"],monorepo:[],judge:["url","include","language"],arena:["left","right","rule"],counterexample:["rule"],mutation:["rule","left","source"],passport:["rule","left"],"replay-passport":["record"],ghost:["journey"],timeline:["test","good","bad","paths"]};
+        const fields = Object.fromEntries(inputs[mode].map(k=>[k==="paths"?"include":k==="repairLanguage"?"language":k==="repairSource"?"source":k,$(k).value]));
         result.innerHTML = '<p class="waiting loading">Preparing isolated runs…</p>';
         result.scrollIntoView({block:"nearest"});
         try {
@@ -1174,6 +1183,8 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
           const lines = data.candidates?.map(r=>`Patch ${r.label} · ${r.verdict} · ${r.fixed?.length ?? 0} fixed`) ||
             data.flags || [];
           if(data.proposed?.fixed) lines.push(data.proposed.fixed.length+" failing checks now pass");
+          if(data.patch) lines.push(data.patch);
+          if(data.modules) lines.push(...data.modules.map(m=>m.path+" · "+m.language+" · "+m.verdict+" · "+m.test_files+" test files"),data.unsupported_count+" unsupported test paths");
           if(data.first_failure) lines.push("First failure · "+data.first_failure);
           if(data.history) lines.push(...data.history.map(r=>r.commit.slice(0,10)+" · "+(r.status||"inconclusive")));
           if(data.mutations) lines.push(...data.mutations.map(r=>"Line "+r.line+" · "+r.original+" → "+r.replacement+" · "+r.status));
@@ -1441,7 +1452,7 @@ ${replay ? act("<b>Fresh replay</b><p>No AI call · " + esc(replay.id.slice(0, 8
         try {
           if (a === "lab") return p ? laboratory() : toast("Select a project first.");
           if(a.startsWith("jump-")) return modal.querySelectorAll(".lab > section")[Number(a.slice(5))].scrollIntoView();
-          if (["arena","counterexample","judge","timeline","mutation","passport","replay-passport","ghost"].includes(a)) {
+          if (["arena","counterexample","judge","timeline","mutation","passport","replay-passport","ghost","monorepo","repair-module"].includes(a)) {
             posting = true;
             return await experiment(a);
           }

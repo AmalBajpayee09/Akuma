@@ -16,7 +16,6 @@ from akuma.lab.engine import (
     fingerprint,
     image_id,
     protected,
-    read,
     trial,
 )
 
@@ -108,7 +107,11 @@ def judge(base, head, rule=None):
     }
 
 
-def remote(url, include=(), pins=None, *, allow_token=True):
+def remote(url, include=(), pins=None, *, allow_token=True, language="python"):
+    from akuma.lab import poly
+
+    if language not in poly.LANGS:
+        raise ValueError("unknown language")
     match = re.fullmatch(
         r"https://github\.com/([A-Za-z0-9-]{1,39}/[A-Za-z0-9_.-]{1,100})/pull/([1-9][0-9]{0,9})/?",
         url,
@@ -138,10 +141,10 @@ def remote(url, include=(), pins=None, *, allow_token=True):
         snapshots = []
         for sha in pair:
             dest = Path(tmp) / str(len(snapshots))
-            actual, _, _ = gh.download({"name": name, "branch": sha}, dest)
+            actual, _, _ = gh.download({"name": name, "branch": sha}, dest, language)
             if actual != sha:
                 raise ValueError("unexpected archive revision")
-            snapshots.append(read(dest, include))
+            snapshots.append(poly.read(dest, language, include))
     return (
         *snapshots,
         {
@@ -149,6 +152,6 @@ def remote(url, include=(), pins=None, *, allow_token=True):
             "base_sha": pair[0],
             "head_sha": pair[1],
             "pr_files": meta["changed_files"],
-            "scope": list(include) or "indexed Python snapshot",
+            "scope": list(include) or f"indexed {language} snapshot",
         },
     )

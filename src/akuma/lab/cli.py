@@ -8,7 +8,7 @@ import httpx
 import typer
 
 from akuma.interfaces.github import Problem
-from akuma.lab import engine, tools
+from akuma.lab import engine, poly, tools
 from akuma.lab.judge import judge as evaluate
 from akuma.lab.judge import remote
 from akuma.lab.patch import apply
@@ -85,6 +85,7 @@ def judge(
     base: Path | None = None,
     head: Path | None = None,
     pr: str | None = None,
+    language: str = "python",
     include: list[str] = typer.Option(None),
     rules: Path | None = None,
     out: Path | None = None,
@@ -93,12 +94,19 @@ def judge(
 
     def run():
         if pr and not (base or head):
-            before, after, source = remote(pr, include)
+            before, after, source = remote(pr, include, language=language)
         elif base and head and not pr:
-            before, after = engine.read(base, include), engine.read(head, include)
-            source = {"scope": include or "indexed Python snapshot"}
+            before, after = (
+                poly.read(base, language, include),
+                poly.read(head, language, include),
+            )
+            source = {"scope": include or f"indexed {language} snapshot"}
         else:
             raise ValueError
+        if language != "python":
+            if rules:
+                raise ValueError("rules require Python")
+            return dict(poly.judge(before, after, language), source=source)
         return dict(evaluate(before, after, engine.load_rule(rules)), source=source)
 
     emit(run, out)
@@ -198,9 +206,29 @@ def verify_module(
     emit(lambda: check(repo, language), out)
 
 
+def repair_module(
+    repo: Path,
+    language: str = typer.Option(...),
+    source: str | None = None,
+    limit: int = typer.Option(8, min=1, max=20),
+    out: Path | None = None,
+):
+    """Search comparison and arithmetic fixes. Return a diff without changing the checkout."""
+    emit(lambda: poly.repair(poly.read(repo, language), language, limit, source), out)
+
+
+def monorepo(repo: Path, out: Path | None = None):
+    """Run every detected test module and report incomplete coverage."""
+    from akuma.lab import mono
+
+    emit(lambda: mono.verify(repo), out)
+
+
 def register(app):
     for func in (
         ghost_app,
+        repair_module,
+        monorepo,
         verify_module,
         arena,
         counterexample,

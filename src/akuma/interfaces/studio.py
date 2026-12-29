@@ -170,7 +170,9 @@ class Studio:
         app_port=None,
         app_origin=None,
         ghost_auth="none",
+        module_root=None,
     ):
+        self.module_root = module_root.resolve(strict=True) if module_root else None
         self.app_origin = app_origin
         self.ghost_auth = ghost_auth
         self.history_repo = history_repo.resolve(strict=True) if history_repo else None
@@ -308,11 +310,14 @@ class Experiment(BaseModel):
         "counterexample",
         "judge",
         "timeline",
+        "repair-module",
+        "monorepo",
         "mutation",
         "passport",
         "replay-passport",
         "ghost",
     ]
+    language: Literal["python", "javascript", "typescript", "go", "java"] = "python"
     source: str = ""
     good: str = ""
     bad: str = ""
@@ -341,6 +346,7 @@ def routes(app, studio):
         p = studio.project
         return dict(
             history_repo=studio.history_repo.name if studio.history_repo else None,
+            module_root=studio.module_root.name if studio.module_root else None,
             app_port=studio.app_port,
             app_origin=studio.app_origin,
             ghost_auth=studio.ghost_auth,
@@ -365,6 +371,18 @@ def routes(app, studio):
             project = studio.current(job.project)
             studio.busy = dict(action=job.mode, id=uuid4().hex)
         try:
+            if job.mode in ("monorepo", "repair-module"):
+                from akuma.lab import mono, poly
+
+                if not studio.module_root:
+                    raise Problem("Choose a local checkout with --module-root.")
+                if job.mode == "monorepo":
+                    return mono.verify(studio.module_root)
+                return poly.repair(
+                    poly.read(studio.module_root, job.language),
+                    job.language,
+                    source=job.source.strip() or None,
+                )
             if job.mode == "timeline":
                 if not studio.history_repo:
                     raise Problem(
@@ -397,8 +415,15 @@ def routes(app, studio):
                     )
             if job.mode == "judge":
                 a, b, source = judge.remote(
-                    job.url, job.include.split(), allow_token=False
+                    job.url,
+                    job.include.split(),
+                    allow_token=False,
+                    language=job.language,
                 )
+                if job.language != "python":
+                    from akuma.lab import poly
+
+                    return dict(poly.judge(a, b, job.language), source=source)
                 return dict(judge.judge(a, b), source=source)
             base = engine.read(project.workspace.root)
             if job.mode == "replay-passport":
@@ -431,6 +456,8 @@ def routes(app, studio):
         except Problem:
             raise
         except (TypeError, KeyError, ValueError, AttributeError) as exc:
+            if job.mode in ("monorepo", "repair-module"):
+                raise Problem("Check module root, selected language and source path.") from exc
             if job.mode == "timeline":
                 raise Problem(
                     "Check full hashes, first-parent distance and Python paths."

@@ -297,3 +297,12 @@ Added opt-in single-origin bearer and cookie sessions and nested JSON
 counterexamples. Local Chromium checks required authentication, passed
 with both disposable sessions and recorded zero requests at a second origin.
 No personal accounts, persistent browser profiles or external tokens used.
+
+### Module repair, review and repository discovery · 29 December 2026 IST
+
+Added language selection for Studio and CLI Judge, test-identity-aware
+repair with a bounded local search, a scoped local checkout and monorepo
+discovery. Added Docker checks for fixes and regressions in five languages,
+a mixed workspace and all packages of Go x/sync. Results are recorded by
+the cross-language job. The tests use controlled defects and do not submit
+changes to any upstream project.

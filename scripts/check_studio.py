@@ -49,6 +49,11 @@ def main():
                 expect(page.locator("#rule")).to_have_value(
                     re.compile("pricing.ships_free")
                 )
+                click("jump-7")
+                expect(page.locator('[data-a="monorepo"]')).to_be_disabled()
+                expect(page.locator('[data-a="repair-module"]')).to_be_disabled()
+                page.locator("#repairLanguage").select_option("go")
+                page.locator("#language").select_option("typescript")
                 click("jump-6")
                 expect(page.locator('[data-a="timeline"]')).to_be_disabled()
                 expect(page.locator("#source")).to_have_value("pricing.py")

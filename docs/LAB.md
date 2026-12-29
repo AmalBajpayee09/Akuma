@@ -118,3 +118,21 @@ Studio also accepts --app-origin for an authorized HTTPS origin. Choose one targ
 The Python calls rule also accepts nested JSON objects and arrays, nulls and finite numbers. Nested structures are limited to five levels and 32 entries per container. Output comparison preserves JSON types including boolean versus integer.
 
     {"target":"cart.lookup","kind":"calls","calls":[[[{"items":[true,null]},0],true],[[{"items":[true,null]},1],null]]}
+
+## Automatic repair, PR review and repository-wide runs
+
+Install both Docker images as described above. In Studio, use Lab → Local modules for a checkout selected at startup. PR Judge has a separate language selector. The command line accepts the same five language names.
+
+    akuma studio --module-root ./checkout
+    akuma repair-module ./module --language typescript --source numbers.ts --out repair.json
+    akuma judge --language go --base ./before --head ./after
+    akuma judge --language javascript --pr https://github.com/OWNER/REPO/pull/123
+    akuma monorepo ./checkout --out suites.json
+
+Automatic repair needs failing tests. It tries comparison and addition/subtraction substitutions one at a time, up to eight attempts by default, with --limit 1 through 20. Source selection is optional. Inspect the proposed diff manually. The search is heuristic and can miss complex defects or overfit a weak test. It never writes to the checkout. Reports can contain source.
+
+Native review freezes conventional test files and package settings on the original code and candidate. It also runs proposed tests on both versions when those files change. Native checks now hash reported test names. Missing identities prevent automatic approval. Use --include for specific paths present on both sides. The existing GitHub archive limits still apply. A verdict only covers the selected language and indexed sources.
+
+Monorepo discovers conventional pytest, Node .test and .spec, JUnit and Go test files and groups them by nearest package manifest. Each module runs separately with the same offline adapters. It continues after a failing module. Review all module rows and unsupported paths. Discovery is capped at 200,000 files and 64 suites. Hidden, vendor, generated output and dependency directories are excluded. Custom build pipelines, cross-package dependency installation, nonstandard naming and non-source fixture files can require additional setup. A pass covers discovered suites and does not guarantee parity with custom upstream CI.
+
+The cross-language workflow runs a mixed five-package workspace with controlled faults and the complete Go x/sync repository at fe3591bd8a96873abc98bb9d2d5c62f27efca3e9. TypeScript uses the VS Code numbers module with a controlled arithmetic error. The other four repair fixtures are small shipping tests. Forward and reversed snapshot comparisons exercise acceptance and blocking.

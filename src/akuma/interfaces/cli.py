@@ -328,6 +328,7 @@ def studio(
     model: str = "qwen2.5-coder:1.5b",
     open_browser: bool = True,
     history_repo: Path | None = None,
+    module_root: Path | None = None,
     app_origin: str | None = None,
     ghost_auth: str = "none",
     app_port: int | None = typer.Option(
@@ -356,7 +357,7 @@ def studio(
     if app_port == port:
         raise typer.BadParameter("Choose a different app port.")
     server = create_app(
-        Studio(model, history_repo, app_port, app_origin, ghost_auth),
+        Studio(model, history_repo, app_port, app_origin, ghost_auth, module_root),
         token,
         port,
         studio=True,
