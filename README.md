@@ -1,5 +1,13 @@
 # AKUMA Studio
 
+**Two fixes pass the same examples. Which one breaks at ₹501?**
+
+Try [Patch Duel](docs/PATCH_DUEL.md) from this checkout. Compare two integer predicates against your own rule, explore the smallest disagreement by absolute value and save a regression test, a PR note or a replay. The browser works offline after loading.
+
+    python scripts/build_duel.py
+
+Open the printed HTML file. For source patches and real test runs, see [Agent Battles](docs/BATTLES.md).
+
 **Which input changes the result of your pull request?**
 
 [Download Diff Lens](https://github.com/AmalBajpayee09/Akuma/raw/refs/heads/feat/akuma-v0.1/src/akuma/interfaces/lens.html) · [How it works](docs/DIFF_LENS.md)

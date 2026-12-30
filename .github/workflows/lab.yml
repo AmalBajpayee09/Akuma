@@ -2,7 +2,7 @@ name: Local-first lab
 on:
   push:
     branches: [feat/akuma-v0.1]
-    paths: ['src/**', 'scripts/lab_live.py', 'scripts/languages_live.py', 'scripts/cross_live.py', '.github/workflows/lab.yml', 'containers/**']
+    paths: ['web/**', 'scripts/build_duel.py', 'scripts/check_duel.py', 'src/**', 'scripts/lab_live.py', 'scripts/languages_live.py', 'scripts/cross_live.py', '.github/workflows/lab.yml', 'containers/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -86,3 +86,5 @@ jobs:
       - run: docker build -t akuma-runner:local containers
       - run: AKUMA_TEST_BATTLE=1 python scripts/check_studio.py
       - run: python scripts/check_lens.py --docker
+      - run: node web/duel.test.cjs
+      - run: python scripts/check_duel.py --docker

@@ -730,3 +730,13 @@ are skipped. Six focused tests passed, including renamed parameters,
 changed constants, different repositories and clearing templates.
 Added a hosted Docker replay with renamed modules and new tests. That
 replay blocks model calls to detect accidental inference.
+
+### First release focus · 30 December 2026 IST
+
+Verified 494d0d3 against origin. Built Patch Duel as a browser-local
+comparison of two candidate predicates against a reviewer-defined rule.
+Added replay import/export, review notes, pytest and AKUMA rule export.
+The standalone bundle includes Diff Lens. Checked 3,136 compound examples,
+offline Chromium interactions and the narrow layout. Deployed an owner-only
+static preview. No public release, tag or package publication. The hosted
+browser job also runs the generated checks against two controlled patches.
