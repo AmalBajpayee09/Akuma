@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.1.0.dev1 · unreleased
+## 0.1.0b1 · Public beta 1 · unreleased
+
+- Added the Studio sample, replayable proof cards and capsules, Diff Lens, Patch Duel and anonymous Python patch comparisons.
+- Added five-language impact planning, targeted Docker checks and comparisons with full indexed runs.
+- Added joint workspace diagnosis with per-file rollback evidence, an opt-in background worker and 20 local reports per workspace and language.
+- Added GitHub App review automation, optional local model repair, a VS Code integration and command-line workflows.
+- Added a Linux and macOS launcher, dependency checks on both launchers and `akuma --version`.
+- See [beta notes](docs/BETA.md) for installation and known limits.
+
+### Earlier development milestones
 
 - Added inventory, bounded local pytest and Node workflows, JSON records and reports.
 - Added pinned failure reproduction, narrowly scoped scratch edits, challenger

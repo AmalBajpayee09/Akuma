@@ -16,6 +16,8 @@ if errorlevel 1 goto :failed
 "%PY%" -c "import sys;sys.exit(sys.version_info < (3,11))" || goto :failed
 echo Installing AKUMA from this checkout...
 "%PY%" -m pip install --disable-pip-version-check . || goto :failed
+"%PY%" -m pip check || goto :failed
+".venv-studio\Scripts\akuma.exe" --version || goto :failed
 if /i "%~1"=="--check" (
   ".venv-studio\Scripts\akuma.exe" studio --help || exit /b 1
   exit /b 0

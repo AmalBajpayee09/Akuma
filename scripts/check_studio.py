@@ -265,6 +265,7 @@ def main():
                 click("close")
                 click("repair")
                 expect(page.locator("h1")).to_have_text("Fix verified", timeout=45000)
+                shot("candidate")
                 click("replay")
                 expect(page.locator("#content")).to_contain_text(
                     "Replay passed", timeout=45000
@@ -279,6 +280,9 @@ def main():
                 assert page.evaluate("document.body.scrollWidth<=innerWidth")
                 click("analyze")
                 expect(page.locator("h1")).to_have_text("Tests failed", timeout=30000)
+                page.set_viewport_size({"width": 1400, "height": 930})
+                shot("failure")
+                page.set_viewport_size({"width": 390, "height": 844})
                 click("history")
                 expect(page.locator(".entry")).to_have_count(3)
                 click("guide")

@@ -5,6 +5,8 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
+VERSION = "0.1.0b1"
+
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -47,7 +49,7 @@ class Run(BaseModel):
     repo_id: str
     commit: str | None = None
     dirty: bool | None = None
-    version: str = "0.1.0.dev1"
+    version: str = VERSION
     mode: Literal["analyze", "repair"] = "analyze"
     runner: str
     provider: str | None = None

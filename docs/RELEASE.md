@@ -1,6 +1,6 @@
 # Development release checklist
 
-Current version 0.1.0.dev1. No release tag or package publication.
+Current version 0.1.0b1. No release tag or package publication.
 
 | Gate | Evidence | Status |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ From a fresh clone and an activated build environment run the following.
 
 Install the wheel in a separate environment. On Windows use the equivalent path.
 
-    python -m pip install dist/akuma-0.1.0.dev1-py3-none-any.whl
+    python -m pip install dist/akuma-0.1.0b1-py3-none-any.whl
     python -m pip check
     akuma doctor
     python -m pytest -q
@@ -67,4 +67,4 @@ projects using a common runner. Show the original failure and the scratch
 proposal separately. Do not claim automatic deployment, universal dependency
 resolution or enterprise isolation. The PyPI JSON lookup for akuma returned
 HTTP 404 during this check. Availability and ownership remain unconfirmed.
-Use the Git checkout installation for a preview. Version remains 0.1.0.dev1.
+Use the Git checkout installation for a preview. Package version is 0.1.0b1.

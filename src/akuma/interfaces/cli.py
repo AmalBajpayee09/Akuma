@@ -5,7 +5,7 @@ from pathlib import Path
 
 import typer
 
-from akuma.core.models import Budget
+from akuma.core.models import VERSION, Budget
 from akuma.intelligence.scan import baseline, inventory
 from akuma.interfaces.app_setup import github_setup
 from akuma.interfaces.bot import github_app
@@ -17,11 +17,24 @@ app.command()(github_app)
 app.command()(github_setup)
 
 
+@app.callback(invoke_without_command=True)
+def main(
+    version: bool = typer.Option(
+        False, "--version", is_eager=True, help="Show the AKUMA version and exit."
+    ),
+):
+    """Review changes, reproduce failures and verify fixes locally."""
+    if version:
+        typer.echo(f"AKUMA {VERSION}")
+        raise typer.Exit()
+
+
 @app.command()
 def doctor():
     typer.echo(
         json.dumps(
             {
+                "akuma": VERSION,
                 "python": platform.python_version(),
                 **{
                     name: bool(shutil.which(name))

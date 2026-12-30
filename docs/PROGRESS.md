@@ -836,3 +836,15 @@ smoke passed and pip check was clean. Hosted browser coverage adds Docker
 verification of two linked Python packages, history and worker recovery.
 Local Docker unavailable. Preview scope is documented in GUARD.md.
 No tag, deployment, publication or release.
+
+### Public beta preparation · 30 December 2026 IST
+
+Resumed at 729a80c matching origin. Prepared version 0.1.0b1 with a CLI
+version check, matching evidence and Studio label, launcher checks,
+a workflow comparison, beta notes and changelog. Captured the bundled
+Studio failure, reviewed patch and replay in a five-frame GIF.
+
+Local results include 231 passing tests with the existing TestClient
+warning, Chromium sample replay and downloads, a clean Linux launcher
+installation, dependency check and wheel/sdist builds. The archive includes
+both launchers and beta notes. No public release, deployment or tag.
