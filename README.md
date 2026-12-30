@@ -1,5 +1,7 @@
 # AKUMA Studio
 
+**[Open AKUMA in your browser](https://rawcdn.githack.com/AmalBajpayee09/Akuma/6fb1b7b89eedf7c451da7534436ab823383c6fd5/web/index.html)** · Free static demo, no sign-in. The host may show an external content notice on first visit. Choose **Open the page** to continue.
+
 [Start here](docs/FIRST_REVIEW.md) · [VS Code extension](editor/README.md) · [Public benchmarks](https://github.com/AmalBajpayee09/Akuma/actions/workflows/evidence.yml)
 
 **Two fixes pass the same examples. Which one breaks at ₹501?**

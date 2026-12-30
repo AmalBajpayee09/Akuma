@@ -770,3 +770,14 @@ Vercel configuration. Offline Chromium passed the folder picker,
 checklist, benchmark, mobile and export checks. Local Node passed at
 100,000 paths and the editor scanner found total = 500. The workspace
 benchmark reads upstream trees only. No tag or package release.
+
+### Website verification · 30 December 2026 IST
+
+6fb1b7b matched origin. All seven static files matched the deployed free
+GitHack CDN responses in job 163254211290. In a live browser, confirmed
+the host's first-visit notice, four sample checks and 3,136/3,136 cases.
+Verified the VS Code development host diagnostic and VSIX contents in
+job 163254211202. Recorded both tree scans and PR examples in FIRST_REVIEW.
+The first local run had one npm process killed, then the isolated check
+and full rerun passed (193 tests, one existing Starlette warning). No
+hosted repair service, Vercel deployment, tag or release.

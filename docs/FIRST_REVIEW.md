@@ -44,3 +44,20 @@ and [GitHub Action](DIFF_LENS.md). Compute and hosting limits still apply.
   and `node scripts/bench_workspace.cjs`. See [public workflow logs](https://github.com/AmalBajpayee09/Akuma/actions/workflows/evidence.yml)
   for real PRs and path inventories. The latter record tree IDs and exclude
   network time. Neither benchmark runs the full upstream test suites.
+
+## Recorded run on 30 December 2026
+
+[GitHub Actions log](https://github.com/AmalBajpayee09/Akuma/actions/runs/52747021406/job/163254211809)
+for commit 6fb1b7b. These are single-run observations.
+
+| Workload | Result |
+| --- | --- |
+| VS Code #246604 | Comparison flipped at i = 0 |
+| Kubernetes #35274 | Comparison flipped at i = 2 |
+| VS Code tree 19d8695 | 21,775 file paths, 143 suggestions, 20 ms |
+| Kubernetes tree 9480e99 | 32,133 file paths, 57 suggestions, 29 ms |
+| 3,000 simulated changed files | Final comparison found in 22.09 ms |
+
+The [editor job](https://github.com/AmalBajpayee09/Akuma/actions/runs/52747021364)
+packaged the extension and checked the source in a VS Code development host.
+It detected the sample shipping change on line 2.
