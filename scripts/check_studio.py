@@ -57,6 +57,7 @@ def main():
                 expect(ai).not_to_be_checked()
                 ai.check()
                 expect(page.locator("#issueAIInfo")).to_be_visible()
+                expect(page.locator("#issueAIInfo")).to_contain_text("three rounds")
                 ai.uncheck()
                 expect(page.locator("#issueAIInfo")).to_be_hidden()
                 page.locator("#issueStart").click()

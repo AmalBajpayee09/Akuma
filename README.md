@@ -32,7 +32,7 @@ AKUMA finds `pricing.py`, tests ₹500 and ₹501 and checks the proposed bounda
 
 For arithmetic or boolean repairs, enable **Ask local Ollama** in Studio.
 AKUMA shares selected functions and failing checks with your local model
-and tests the proposed edits in Docker. [Setup and limits](docs/ISSUES.md#optional-local-ai-repair)
+and tests the proposed edits in Docker. If a patch fails, AKUMA can ask for a revised fix using the failed checks, up to three model rounds. [Setup and limits](docs/ISSUES.md#optional-local-ai-repair)
 
 ### Can one edit fix the whole bug?
 

@@ -834,3 +834,75 @@ def test_local_operator_selection(monkeypatch):
         apply(files, plans[0][0].encode())["value.py"]
         == b"def eligible(x): return x * 3\n"
     )
+
+
+def test_ai_retry_after_regression(laboratory, monkeypatch):
+    from akuma.lab import context, issues
+
+    requests = []
+
+    def complete(self, request, timeout, schema):
+        payload = json.loads(request["messages"][1]["content"])
+        requests.append(payload)
+        if len(requests) == 1:
+            assert "previous_attempts" not in payload
+            return schema(expression="x >= 2")
+        feedback = payload["previous_attempts"][0]
+        assert feedback["fixed_count"] == 1
+        assert feedback["regressions"] == ["test_value.py::test_negative"]
+        assert feedback["edits"] == [
+            {"function": "value.eligible", "expression": "x >= 2"}
+        ]
+        return schema(expression="x >= 3")
+
+    monkeypatch.setattr(context.Chat, "complete", complete)
+    result = issues.describe(
+        BASE, "eligible should return true for 3.", model="fixture"
+    )
+    assert result["attempts"] == ["FAIL", "PASS"]
+    assert [e["round"] for e in result["experiments"]] == [1, 2]
+    assert len(result["inference"]["rounds"]) == len(requests) == 2
+    assert apply(BASE, result["patch"].encode()) == apply(BASE, FIX)
+    assert all(len(e["runs"]) == 2 for e in result["experiments"])
+
+
+@pytest.mark.parametrize(
+    "mode,count", [("duplicate", 1), ("unstable", 1), ("drift", 1), ("budget", 3)]
+)
+def test_ai_retry_stops(monkeypatch, mode, count):
+    from akuma.lab import context, issues
+
+    calls = []
+
+    def complete(self, request, timeout, schema):
+        payload = json.loads(request["messages"][1]["content"])
+        if calls:
+            assert payload["previous_attempts"][-1]["failed_examples"] == [1]
+        calls.append(payload)
+        return schema(
+            expression="x > 9" if mode == "duplicate" else f"x > {4 + len(calls)}"
+        )
+
+    def trial(files, image, rule):
+        key = next(iter(rule.generate(files)[1]))
+        cases = {key: "fail", "test_old": "pass"}
+        changed = files != BASE
+        if changed and mode == "drift":
+            cases["extra"] = "pass"
+        return {
+            "cases": cases,
+            "verdict": "INCONCLUSIVE" if changed and mode == "unstable" else "FAIL",
+            "counterexample": {"first": 3},
+            "snapshot": "test",
+            "runs": [],
+        }
+
+    monkeypatch.setattr(context.Chat, "complete", complete)
+    monkeypatch.setattr(engine, "image_id", lambda: IMAGE)
+    monkeypatch.setattr(engine, "trial", trial)
+    report = issues.describe(
+        BASE, "eligible should return true for 3.", model="fixture"
+    )
+    assert len(report["attempts"]) == count
+    assert len(calls) == (2 if mode == "duplicate" else count)
+    assert report["verdict"] == "REPRODUCED" and "patch" not in report

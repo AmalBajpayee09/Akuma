@@ -1307,7 +1307,7 @@ assert ships_free(500) == True</pre>
             </details>
             <p>Only run repositories you trust on a dedicated Docker host. A URL selects the issue repository. English text runs against the current project. No changes are published.</p>
             <label><input id="issueAI" type="checkbox"> Ask local Ollama · ${esc(state.model)}</label>
-            <p id="issueAIInfo" hidden>Send selected Python functions, examples and failing test names to Ollama on this machine. Use an offline model you trust. This replaces the boundary search. Docker verifies proposed changes.</p>
+            <p id="issueAIInfo" hidden>Send selected Python functions, examples and failing test names to Ollama on this machine. Use an offline model you trust. This replaces the boundary search. Docker verifies proposed changes. If checks fail, AKUMA shares failure summaries with Ollama for up to three rounds total.</p>
             <div class="actions"><button id="issueStart" class="primary">Reproduce &amp; test fixes</button>
               ${p.demo?'<button id="issueSample">Try shipping example</button><button id="issueBooking">Try two-file booking fix</button>':""}
             </div>
@@ -1347,7 +1347,7 @@ assert ships_free(500) == True</pre>
             const evidence=experiments.map((e,i)=>{
               const locations=e.sites.map(s=>`<code>${esc(s.path)}:${esc(s.line)}</code>`).join(" + ");
               const paths=e.sites.filter(s=>s.chain.length>1).map(s=>`<p>Possible call path · ${esc(s.chain.join(" → "))}</p>`).join("");
-              return `<li><strong>${locations||"Candidate "+(i+1)}</strong> · ${esc(e.verdict)}
+              return `<li>${e.round?"Round "+esc(e.round)+" · ":""}<strong>${locations||"Candidate "+(i+1)}</strong> · ${esc(e.verdict)}
                 ${paths}
                 ${e.verdict==="INCONCLUSIVE"?"Checks could not be compared.":`<div>${e.fixed.length} fixed · ${e.failed.length} failing in total · ${e.regressions.length} new failures</div>`}
                 ${e.failed.length?"<details><summary>Failing checks</summary><pre>"+esc(e.failed.join("\n"))+"</pre></details>":""}</li>`;
@@ -1361,6 +1361,7 @@ assert ships_free(500) == True</pre>
               </div>
               ${data.inference?`<details open id="issueContext"><summary>Local model · ${esc(data.inference.model)}</summary>
                 <p>${esc(({PROPOSED:"Proposed edits for Docker verification",REJECTED:"Edits outside the permitted scope",NO_CONTEXT:"No suitable functions in scope",LOCAL_MODEL_REQUIRED:"Select a local model name",UNAVAILABLE_OR_INVALID:"Ollama unavailable or response invalid"})[data.inference.status])}</p>
+                ${data.inference.rounds?.length?"<p>Model rounds · "+esc(data.inference.rounds.length)+" / 3</p>":""}
                 ${data.inference.reason?"<p>"+esc(data.inference.reason)+"</p>":""}
                 ${data.inference.functions.length?"<p>Selected functions</p><pre>"+esc(data.inference.functions.join("\n"))+"</pre>":""}
                 </details>`:""}

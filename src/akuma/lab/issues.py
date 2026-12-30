@@ -187,16 +187,8 @@ def reproduce(files, rule, source, *, repair=True, candidate=None, model=None):
     if not (before["cases"].keys() - points.keys()):
         result["reason"] = "No independent repository tests ran. Withholding a fix."
         return result
-    if model is not None:
-        from akuma.lab import context
-
-        plans, result["inference"] = context.propose(files, rule, before, model)
-        if not plans:
-            result["reason"] = (
-                "No usable local proposal. Check context, model availability and expression limits."
-            )
-            return result
-    else:
+    plans = []
+    if model is None:
         plans = (
             [(candidate, [])]
             if candidate is not None
@@ -207,12 +199,36 @@ def reproduce(files, rule, source, *, repair=True, candidate=None, model=None):
         )
     result["experiments"] = []
     singles = []
-    while plans and len(result["attempts"]) < 4:
+    rounds = []
+    seen = set()
+    while len(result["attempts"]) < 4:
+        if not plans:
+            if model is None or len(rounds) >= 3:
+                break
+            from akuma.lab import context
+
+            history = context.feedback(result["experiments"], points)
+            plans, info = context.propose(files, rule, before, model, history)
+            rounds.append(info)
+            result["inference"] = {**info, "rounds": rounds}
+            singles = []
+            if not plans:
+                result["reason"] = (
+                    "No usable local proposal. Check context, model availability and expression limits."
+                )
+                return result
         patch, sites = plans.pop(0)
+        if patch in seen:
+            result["reason"] = "Stopped because the model repeated a tested edit."
+            return result
+        seen.add(patch)
         try:
             changed = apply(files, patch.encode())
         except ValueError:
             result["attempts"].append("REJECTED")
+            if model is not None:
+                result["reason"] = "Model patch failed the snapshot checks."
+                return result
             continue
         after = engine.trial(changed, image, rule)
         stable = after["cases"].keys() == before["cases"].keys() and after[
@@ -224,6 +240,7 @@ def reproduce(files, rule, source, *, repair=True, candidate=None, model=None):
         result["experiments"].append(
             {
                 "sites": sites,
+                "round": len(rounds) or None,
                 "verdict": status,
                 "snapshot": after["snapshot"],
                 "runs": after["runs"],
@@ -234,6 +251,11 @@ def reproduce(files, rule, source, *, repair=True, candidate=None, model=None):
                 else [],
             }
         )
+        if model is not None and not stable:
+            result["reason"] = (
+                "Stopped local retries because the suite or results changed unexpectedly."
+            )
+            return result
         if status != "PASS":
             # Only join two stable failing controls with no newly broken checks.
             if len(sites) == 1 and status == "FAIL" and not comparison["regressions"]:

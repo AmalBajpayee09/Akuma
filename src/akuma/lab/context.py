@@ -154,7 +154,9 @@ def patch(files, scope, edit):
             "b/" + path,
         )
     )
-    return diff, [{"path": path, "line": i + 1, "chain": chain}]
+    return diff, [
+        {"path": path, "line": i + 1, "chain": chain, "expression": ast.unparse(expr)}
+    ]
 
 
 def arithmetic_choices(value, args):
@@ -181,7 +183,26 @@ def arithmetic_choices(value, args):
     ]
 
 
-def propose(files, rule, before, model):
+def feedback(experiments, points):
+    """Send bounded diagnostics, never process output or test source."""
+    return [
+        {
+            "edits": [
+                {"function": site["chain"][-1], "expression": site["expression"]}
+                for site in trial["sites"]
+            ],
+            "failed": [clean(k)[:90] for k in trial["failed"][:3]],
+            "regressions": [clean(k)[:90] for k in trial["regressions"][:2]],
+            "failed_examples": [
+                i for i, k in enumerate(points, 1) if k in trial["failed"]
+            ],
+            "fixed_count": len(trial["fixed"]),
+        }
+        for trial in experiments
+    ]
+
+
+def propose(files, rule, before, model, history=()):
     info = {"model": model, "status": "NO_CONTEXT", "functions": []}
     if "cloud" in model.lower() or "/" in model:
         info["status"] = "LOCAL_MODEL_REQUIRED"
@@ -203,6 +224,9 @@ def propose(files, rule, before, model):
         if single:
             _, value, args, _ = scope[single]
             choices = arithmetic_choices(value, args)
+            if choices and history:
+                tried = {trial["edits"][0]["expression"] for trial in history}
+                choices = [option for option in choices if option not in tried]
             if choices:
                 schema = create_model(
                     "OperatorChoice",
@@ -212,6 +236,11 @@ def propose(files, rule, before, model):
                 request["choices"] = choices
                 info["strategy"] = "operator_selection"
                 task = f"Choose the expression for {single} from choices that satisfies every example. Preserve both operands."
+        if history:
+            task += " Previous attempts failed. Correct the failing examples (numbered from 1) and regressions. Propose a different fix against the original code."
+            request["previous_attempts"] = list(history)
+            if len(json.dumps(request)) > 8500:
+                raise InvalidEdit("feedback exceeds context budget")
         answer = client.complete(
             {
                 "messages": [

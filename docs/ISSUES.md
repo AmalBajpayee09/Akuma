@@ -118,7 +118,7 @@ starts off. On the CLI add `--model` to `issue` or `describe`, for example
 
     akuma describe examples/python "Shipping should be free for orders of ₹500 or more." --model qwen2.5-coder:1.5b
 
-After reproducing the issue, AKUMA sends a single request with up to eight
+After reproducing the issue, each local request includes up to eight
 reachable function bodies and parameters, possible call paths, examples
 and up to six failing check IDs. Review the project first. These snippets
 can contain private data. Use a local model name without a slash or
@@ -140,5 +140,21 @@ status and available usage counts. A proposal alone does not mean PASS.
 
 For a single supported binary calculation, the model chooses among
 alternative arithmetic operators on the same operands. The report marks
-this as `operator_selection`. A wrong choice fails verification. There
-is no automatic search through the remaining operators.
+this as `operator_selection`. After a stable failure, previously tried operators
+are removed from the next model request.
+
+### Automatic retries
+
+Local AI runs allow up to three model requests and four patch trials
+in total. Each trial runs twice against a fresh copy of the original
+snapshot. An unsuccessful round sends the next request a summary of
+previous edits, failed examples, fixed counts and failing or newly broken
+test IDs. Raw test output stays out of this feedback. Two-file controls
+are scoped to one round. A repeated patch, rejected response, changed
+test IDs or unstable result stops the loop. Passing all checks stops it
+immediately. No changes are written to the project.
+
+Studio labels each trial by round. The JSON report includes model usage
+under `inference.rounds` and outcomes under `experiments`. Several trials
+can belong to the same round. A failed retry keeps the reproduction
+evidence and withholds the patch.

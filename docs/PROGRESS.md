@@ -701,3 +701,12 @@ The live run for 4d7bb32 rejected an unsupported expression before execution.
 For one eligible binary calculation, Ollama now selects among alternative
 operators with unchanged operands. The schema and validation both restrict
 the output. All selected proposals still require repeated Docker trials.
+
+### Automatic local AI retries · 30 December 2026 IST
+
+Resumed at c06fb7a matching origin. Added bounded failure feedback, per-round
+evidence, duplicate detection and a shared four-trial limit. Seven focused
+tests passed, including a simulated proposal fixing the reported example
+but breaking an existing test, followed by a passing correction. The
+runtime job now injects one wrong answer before live inference so a
+first-round success cannot skip retry validation.

@@ -54,3 +54,37 @@ if __name__ == "__main__":
     ]
     assert evidence["verdict"] == "PASS" and evidence["after"]["passed"] == 5
     print("Local AI repair across caller and helper verified 5/5", flush=True)
+
+    # Force a known bad first answer so the retry path runs even when the
+    # real model solves the example immediately. Only round two uses Ollama.
+    from unittest.mock import patch
+
+    from akuma.providers.http import Chat
+
+    original = Chat.complete
+    requests = []
+
+    def inject_failure(self, request, timeout, schema):
+        data = json.loads(request["messages"][1]["content"])
+        requests.append(data)
+        if len(requests) == 1:
+            return schema(expression="price - 2")
+        assert "price - 2" not in data["choices"]
+        assert data["previous_attempts"][0]["failed_examples"] == [1, 2, 3]
+        return original(self, request, timeout, schema=schema)
+
+    with patch.object(Chat, "complete", inject_failure):
+        retry = issues.describe(
+            files,
+            "total should return 10 for 5.\ntotal should return 16 for 8.\ntotal should return 6 for 3.",
+            model="qwen2.5-coder:1.5b",
+        )
+    print(
+        "Injected first error, live Qwen retry",
+        retry["attempts"],
+        retry["inference"]["rounds"],
+        flush=True,
+    )
+    assert retry["attempts"] == ["FAIL", "PASS"]
+    assert retry["inference"]["rounds"][1]["usage"]["eval_count"] > 0
+    assert retry["after"]["passed"] == retry["after"]["total"] == 5
