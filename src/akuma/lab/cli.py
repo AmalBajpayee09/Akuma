@@ -76,11 +76,30 @@ def arena(
     emit(run, out)
 
 
+def repair_memory(
+    clear: bool = typer.Option(
+        False, "--clear", help="Erase all local AI proposal history."
+    ),
+):
+    """Count or clear the local proposal store for all repositories."""
+    import sqlite3
+
+    from akuma.lab.memory import manage
+
+    try:
+        typer.echo(json.dumps(manage(clear)))
+    except (OSError, sqlite3.Error) as exc:
+        raise typer.BadParameter("Cannot access local repair memory.") from exc
+
+
 def describe(
     base: Path,
     report: str,
     include: list[str] = typer.Option(None),
     reproduce_only: bool = False,
+    memory: bool = typer.Option(
+        False, "--memory", help="Remember local AI proposals for this repository."
+    ),
     model: str | None = typer.Option(
         None, help="Use this local Ollama model for issue repairs."
     ),
@@ -89,10 +108,13 @@ def describe(
     """Test an English expectation against a local Python snapshot in Docker."""
     from akuma.lab import issues
 
+    if memory and not model:
+        raise typer.BadParameter("--memory requires --model")
     emit(
         lambda: issues.describe(
             engine.read(base, include or ()),
             report,
+            repository="local:" + str(base.resolve()) if memory else None,
             repair=not reproduce_only,
             model=model,
         ),
@@ -105,6 +127,9 @@ def issue(
     revision: str = "",
     include: list[str] = typer.Option(None),
     reproduce_only: bool = False,
+    memory: bool = typer.Option(
+        False, "--memory", help="Remember local AI proposals for this repository."
+    ),
     model: str | None = typer.Option(
         None, help="Use this local Ollama model for issue repairs."
     ),
@@ -115,6 +140,8 @@ def issue(
     from akuma.lab import issues
 
     def run():
+        if memory and not model:
+            raise Problem("--memory requires --model")
         patch = None
         if candidate:
             if (
@@ -131,6 +158,7 @@ def issue(
             repair=not reproduce_only,
             allow_token=True,
             candidate=patch,
+            remember=memory,
             model=model,
         )
 
@@ -372,6 +400,7 @@ def register(app):
         impact,
         issue,
         describe,
+        repair_memory,
         counterexample,
         judge,
         mutate,

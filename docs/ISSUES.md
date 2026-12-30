@@ -158,3 +158,39 @@ Studio labels each trial by round. The JSON report includes model usage
 under `inference.rounds` and outcomes under `experiments`. Several trials
 can belong to the same round. A failed retry keeps the reproduction
 evidence and withholds the patch.
+
+### Local repair memory
+
+This optional feature starts off. In Studio, enable **Ask local Ollama**,
+then **Remember fixes and failed edits on this machine**. Turning off
+Ollama also unchecks memory. For a CLI run, add `--memory` to either
+`akuma describe` or `akuma issue` with `--model`. Try the same command twice.
+
+    akuma describe examples/python "Shipping should be free for orders of ₹500 or more." --model qwen2.5-coder:1.5b --memory
+
+A fresh failing baseline is required on every run. The lookup key includes
+the repository (resolved local directory or GitHub owner and name), selected
+snapshot, rule, runner image and baseline case outcomes. Equivalent reports
+on the same inputs can share history, even when the selected model changes.
+Changes outside the selected snapshot are invisible to this lookup.
+
+A matching proposal is rebuilt through the same restricted expression
+validator, then tested in Docker. A verified replay can finish without
+Ollama inference. A two-file proposal repeats the individual controls.
+When no winner is available, up to three previous single-edit failures
+inform the first model request. Repeating a known failed standalone edit
+stops that run. Omit `--memory` to retry independently. The JSON report
+includes lookup status, save and skip counts, and marks recalled trials.
+
+The local SQLite file `repair-memory.sqlite3` lives under `AKUMA_HOME`
+(default `~/.akuma`). It retains up to 256 entries across projects.
+It stores hashed lookup keys, function identifiers, replacement expressions
+and pass flags in plaintext. Keep it private. It does not store full patches,
+issue bodies or test output. Normal run evidence has separate storage.
+A database error leaves verification available and is reported in the result.
+
+    akuma repair-memory
+    akuma repair-memory --clear
+
+The first command counts entries. The second deletes proposal history
+for all repositories under this AKUMA home. It leaves run evidence intact.

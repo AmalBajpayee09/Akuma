@@ -356,6 +356,7 @@ class Experiment(BaseModel):
     url: str = ""
     expectation: str = ""
     booking_sample: bool = False
+    remember: bool = False
     include: str = ""
 
 
@@ -450,6 +451,15 @@ def routes(app, studio):
                 from akuma.lab import issues
 
                 model = studio.model if job.local_model else None
+                if job.remember and not model:
+                    raise Problem("Enable local Ollama to use repair memory.")
+                repository = None
+                if job.remember and not job.url.strip():
+                    repository = (
+                        ("sample:booking" if job.booking_sample else "sample:shipping")
+                        if project.demo
+                        else "github:" + project.repo["name"].lower()
+                    )
                 if job.booking_sample:
                     if not project.demo or any(
                         (job.expectation, job.url, job.good, job.include)
@@ -469,6 +479,7 @@ def routes(app, studio):
                         },
                         "book should return true for 1.\nbook should return true for 5.",
                         model=model,
+                        repository=repository,
                     )
                 if job.expectation.strip():
                     if job.url.strip() or job.good.strip():
@@ -479,6 +490,7 @@ def routes(app, studio):
                         engine.read(project.workspace.root, job.include.split()),
                         job.expectation.strip(),
                         model=model,
+                        repository=repository,
                     )
                 if not job.url.strip() and project.demo:
                     return issues.reproduce(
@@ -486,9 +498,14 @@ def routes(app, studio):
                         issues.extract(issues.SAMPLE),
                         {"sample": "shipping"},
                         model=model,
+                        repository=repository,
                     )
                 return issues.remote(
-                    job.url.strip(), job.good.strip(), job.include.split(), model=model
+                    job.url.strip(),
+                    job.good.strip(),
+                    job.include.split(),
+                    model=model,
+                    remember=job.remember,
                 )
             if job.mode == "judge":
                 a, b, source = judge.remote(

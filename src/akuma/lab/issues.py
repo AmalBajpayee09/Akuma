@@ -148,7 +148,9 @@ def proposals(files, path, fn):
         )
 
 
-def reproduce(files, rule, source, *, repair=True, candidate=None, model=None):
+def reproduce(
+    files, rule, source, *, repair=True, candidate=None, model=None, repository=None
+):
     if model is not None and (not repair or candidate is not None):
         raise Problem(
             "Choose local inference, a supplied candidate or reproduction only."
@@ -188,6 +190,13 @@ def reproduce(files, rule, source, *, repair=True, candidate=None, model=None):
         result["reason"] = "No independent repository tests ran. Withholding a fix."
         return result
     plans = []
+    memory = None
+    if repository and model:
+        from akuma.lab.memory import History
+
+        memory = History(repository, rule, image, before)
+        plans = memory.recall(files, rule, before)
+        result["memory"] = memory.report
     if model is None:
         plans = (
             [(candidate, [])]
@@ -208,10 +217,18 @@ def reproduce(files, rule, source, *, repair=True, candidate=None, model=None):
             from akuma.lab import context
 
             history = context.feedback(result["experiments"], points)
+            if memory and not history:
+                history = memory.failures[:3]
             plans, info = context.propose(files, rule, before, model, history)
             rounds.append(info)
             result["inference"] = {**info, "rounds": rounds}
             singles = []
+            if memory and len(plans) == 1 and plans[0][0] in memory.failed:
+                memory.report["skipped"] += 1
+                result["reason"] = (
+                    "This edit previously failed on the same snapshot. Disable memory to retry it."
+                )
+                return result
             if not plans:
                 result["reason"] = (
                     "No usable local proposal. Check context, model availability and expression limits."
@@ -251,6 +268,10 @@ def reproduce(files, rule, source, *, repair=True, candidate=None, model=None):
                 else [],
             }
         )
+        if memory and stable:
+            memory.save(sites, status == "PASS")
+        if memory and not rounds:
+            result["experiments"][-1]["recalled"] = True
         if model is not None and not stable:
             result["reason"] = (
                 "Stopped local retries because the suite or results changed unexpectedly."
@@ -293,6 +314,7 @@ def remote(
     allow_token=False,
     candidate=None,
     model=None,
+    remember=False,
 ):
     match = ADDRESS.fullmatch(url)
     if (
@@ -346,4 +368,5 @@ def remote(
         repair=repair,
         candidate=candidate,
         model=model,
+        repository="github:" + repo.lower() if remember else None,
     )

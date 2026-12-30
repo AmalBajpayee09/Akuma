@@ -177,9 +177,9 @@ def test_studio_lab(laboratory, tmp_path, monkeypatch):
         assert c.post("/lab", json={**job, "mode": "timeline"}).status_code == 409
         from akuma.lab import issues
 
-        def capture(files, report, model):
+        def capture(files, report, model, repository=None):
             assert files == BASE and report == "eligible should return true for 3."
-            return {"selected": model}
+            return {"selected": model, **({"repo": repository} if repository else {})}
 
         monkeypatch.setattr(issues, "describe", capture)
         issue_job = {
@@ -191,6 +191,15 @@ def test_studio_lab(laboratory, tmp_path, monkeypatch):
         assert c.post("/lab", json={**issue_job, "local_model": True}).json() == {
             "selected": studio.model
         }
+        studio.project.demo = False
+        studio.project.repo = {"name": "Org/Repo"}
+        assert c.post("/lab", json={**issue_job, "remember": True}).status_code == 409
+        assert (
+            c.post(
+                "/lab", json={**issue_job, "remember": True, "local_model": True}
+            ).json()["repo"]
+            == "github:org/repo"
+        )
         assert c.post("/action", json=job).status_code == 413
         assert c.post("/lab", json={**job, "rule": "x" * 300001}).status_code == 413
 
@@ -906,3 +915,95 @@ def test_ai_retry_stops(monkeypatch, mode, count):
     assert len(report["attempts"]) == count
     assert len(calls) == (2 if mode == "duplicate" else count)
     assert report["verdict"] == "REPRODUCED" and "patch" not in report
+
+
+def test_local_memory_cli(laboratory, monkeypatch, tmp_path):
+    from akuma.lab import context
+
+    root = tmp_path / "repo"
+    root.mkdir()
+    for path, data in BASE.items():
+        (root / path).write_bytes(data)
+    calls = []
+
+    def complete(self, request, timeout, schema):
+        calls.append(request)
+        return schema(expression="x >= 3")
+
+    monkeypatch.setattr(context.Chat, "complete", complete)
+    args = [
+        "describe",
+        str(root),
+        "eligible should return true for 3.",
+        "--model",
+        "fixture",
+        "--memory",
+    ]
+    first, second = [json.loads(CliRunner().invoke(app, args).output) for _ in range(2)]
+    assert len(calls) == 1 and first["memory"]["lookup"] == "miss"
+    assert second["memory"]["lookup"] == "candidate" and "inference" not in second
+    assert second["verdict"] == "PASS" and first["patch"] == second["patch"]
+    assert second["experiments"][0]["recalled"]
+    assert first["after"]["runs"][0]["id"] != second["after"]["runs"][0]["id"]
+    for extra, key, count in [
+        ([], "stored", 1),
+        (["--clear"], "cleared", 1),
+        ([], "stored", 0),
+    ]:
+        assert json.loads(
+            CliRunner().invoke(app, ["repair-memory", *extra]).output
+        ) == {key: count}
+    assert (root / "value.py").read_bytes() == BASE["value.py"]
+
+
+def test_memory_scope_validation_and_failure(monkeypatch, tmp_path):
+    from akuma.lab import memory
+
+    monkeypatch.setenv("AKUMA_HOME", str(tmp_path))
+    before = {"snapshot": "original", "cases": {"test_old": "pass"}}
+    store = memory.History("repo", RULE, IMAGE, before)
+    site = {"chain": ["value.eligible"], "expression": "x >= 3"}
+    store.save([site], False)
+    assert not store.recall(BASE, RULE, before)
+    assert store.report["prior_failures"] == 1
+    for other in [
+        memory.History("different", RULE, IMAGE, before),
+        memory.History("repo", RULE, IMAGE, {**before, "snapshot": "modified"}),
+        memory.History("repo", RULE, IMAGE, {**before, "cases": {"test_old": "fail"}}),
+        memory.History("repo", RULE, "other", before),
+        memory.History("repo", RULE.model_copy(update={"boundary": 4}), IMAGE, before),
+    ]:
+        assert not other.recall(BASE, RULE, before) and not other.failed
+    with memory.database() as db:
+        db.execute(
+            "UPDATE proposals SET passed=1,recipe=?",
+            ('{"edits":[{"function":"value.eligible","expression":"bad(x)"}]}',),
+        )
+    assert not memory.History("repo", RULE, IMAGE, before).recall(BASE, RULE, before)
+
+
+def test_memory_never_trusts_prior_success(monkeypatch, tmp_path):
+    from akuma.lab import context, issues, memory
+
+    monkeypatch.setenv("AKUMA_HOME", str(tmp_path))
+    rule = engine.Rule(target="value.eligible", kind="calls", calls=[([3], True)])
+    probe = next(iter(rule.generate(BASE)[1]))
+    before = {
+        "snapshot": "same",
+        "cases": {probe: "fail", "old": "pass"},
+        "counterexample": {"first": 3},
+        "verdict": "FAIL",
+        "runs": [],
+    }
+    history = memory.History("repo", rule, IMAGE, before)
+    history.save([{"chain": ["value.eligible"], "expression": "x >= 3"}], True)
+    monkeypatch.setattr(engine, "image_id", lambda: IMAGE)
+    monkeypatch.setattr(engine, "trial", lambda *args: before)
+    monkeypatch.setattr(
+        context.Chat, "complete", lambda *a, **kw: kw["schema"](expression="x >= 3")
+    )
+    result = issues.reproduce(BASE, rule, {}, model="fixture", repository="repo")
+    assert result["verdict"] == "REPRODUCED" and result["attempts"] == ["FAIL"]
+    assert "patch" not in result
+    again = issues.reproduce(BASE, rule, {}, model="fixture", repository="repo")
+    assert again["memory"]["skipped"] == 1 and not again["attempts"]

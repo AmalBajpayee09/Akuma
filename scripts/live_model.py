@@ -1,6 +1,8 @@
 """Smoke-check actual Ollama inference on the bundled, reviewed fixture."""
 
 import json
+import os
+import tempfile
 from pathlib import Path
 
 from akuma import run_project
@@ -35,10 +37,13 @@ if __name__ == "__main__":
         "pricing.py": b"def double_price(price):\n    return price + 2\n",
         "test_checkout.py": b"from checkout import total\ndef test_zero(): assert total(0)==0\ndef test_other(): assert total(17)==34\n",
     }
+    memory_dir = tempfile.TemporaryDirectory()
+    os.environ["AKUMA_HOME"] = memory_dir.name
     evidence = issues.describe(
         files,
         "total should return 10 for 5.\ntotal should return 16 for 8.\ntotal should return 6 for 3.",
         model="qwen2.5-coder:1.5b",
+        repository="fixture:checkout",
     )
     print(
         "Repository context live inference",
@@ -60,6 +65,34 @@ if __name__ == "__main__":
     from unittest.mock import patch
 
     from akuma.providers.http import Chat
+
+    with patch.object(
+        Chat, "complete", side_effect=AssertionError("unexpected inference")
+    ):
+        replay = issues.describe(
+            files,
+            "total should return 10 for 5.\ntotal should return 16 for 8.\ntotal should return 6 for 3.",
+            model="qwen2.5-coder:1.5b",
+            repository="fixture:checkout",
+        )
+    assert replay["memory"]["lookup"] == "candidate" and "inference" not in replay
+    assert replay["verdict"] == "PASS" and replay["patch"] == evidence["patch"]
+    assert replay["after"]["passed"] == 5
+    for phase in ("before", "after"):
+        assert (
+            len(
+                {
+                    run["id"]
+                    for result in (evidence, replay)
+                    for run in result[phase]["runs"]
+                }
+            )
+            == 4
+        )
+    print(
+        "Memory replay 5/5, fresh Docker baseline and verification, zero inference",
+        flush=True,
+    )
 
     original = Chat.complete
     requests = []

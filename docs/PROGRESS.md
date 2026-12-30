@@ -710,3 +710,13 @@ tests passed, including a simulated proposal fixing the reported example
 but breaking an existing test, followed by a passing correction. The
 runtime job now injects one wrong answer before live inference so a
 first-round success cannot skip retry validation.
+
+### Opt-in repository memory · 30 December 2026 IST
+
+Verified 6f74840 against origin before editing. Added
+local proposal history for Ollama issue and describe workflows. Repeated
+runs require a fresh baseline, validated edits and independent verification.
+Three focused tests passed for replay and deletion, isolation and malformed
+data, and refusing a previously successful edit that now fails. Added
+Studio controls and a hosted Docker replay check that denies inference
+on the second run.
