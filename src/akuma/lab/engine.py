@@ -227,7 +227,9 @@ def load_rule(path):
     return Rule.model_validate_json(path.read_bytes())
 
 
-def trial(files, image, rule=None, repeats=2):
+def trial(files, image, rule=None, repeats=2, *, targets=None):
+    if rule and targets:
+        raise ValueError("full suite required for rules")
     if not 2 <= repeats <= 5:
         raise ValueError("choose 2 to 5 repetitions")
     files = files.copy()
@@ -252,7 +254,12 @@ def trial(files, image, rule=None, repeats=2):
         if read_index(root) != files:
             raise ValueError("incomplete snapshot")
         for _ in range(repeats):
-            run = run_project(root, docker=True, _image=image)
+            run = run_project(
+                root,
+                docker=True,
+                _image=image,
+                **({"_targets": targets} if targets else {}),
+            )
             result["runs"].append(
                 {
                     "id": run.run_id,

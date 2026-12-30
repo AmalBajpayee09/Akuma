@@ -175,6 +175,7 @@ class Studio:
     ):
         self.allow_action = allow_action or []
         self.checks = None
+        self.marked_files = None
         self.module_root = module_root.resolve(strict=True) if module_root else None
         self.app_origin = app_origin
         self.ghost_auth = ghost_auth
@@ -338,6 +339,7 @@ class Experiment(BaseModel):
         "timeline",
         "repair-module",
         "check-suites",
+        "dependencies",
         "monorepo",
         "mutation",
         "passport",
@@ -345,6 +347,7 @@ class Experiment(BaseModel):
         "ghost",
     ]
     language: Literal["python", "javascript", "typescript", "go", "java"] = "python"
+    dependency_action: Literal["mark", "diff", "plan", "run", "compare"] = "plan"
     check_mode: Literal["scan", "all", "changed", "selected", "watch", "fix"] = "scan"
     selected: list[str] | None = None
     local_model: bool = False
@@ -408,6 +411,52 @@ def routes(app, studio):
             project = studio.current(job.project)
             studio.busy = dict(action=job.mode, id=uuid4().hex)
         try:
+            if job.mode == "dependencies":
+                from akuma.core.models import digest
+                from akuma.lab.affected import review
+
+                root = studio.module_root or project.workspace.root
+                action = job.dependency_action
+                try:
+                    files = engine.read(root)
+                    changed = job.selected or []
+                    if action in ("mark", "diff"):
+                        if not studio.module_root:
+                            raise Problem("Start Studio with --module-root PATH.")
+                        now = {k: digest(v) for k, v in files.items()}
+                        if action == "mark":
+                            studio.marked_files = now
+                            return {
+                                "message": f"Remembered {len(now)} indexed files. Save an edit and choose Find saved edits."
+                            }
+                        before = studio.marked_files
+                        if before is None:
+                            raise Problem("Remember current files before editing.")
+                        changed = sorted(
+                            k
+                            for k in now.keys() | before.keys()
+                            if now.get(k) != before.get(k)
+                        )
+                        if not changed:
+                            return {
+                                "message": "No indexed changes since the last baseline."
+                            }
+                    execute = action in ("run", "compare")
+                    if execute and job.source != engine.fingerprint(files):
+                        raise Problem(
+                            "Files changed. Trace impact again before running."
+                        )
+                    return review(
+                        root,
+                        changed,
+                        run=execute,
+                        compare=action == "compare",
+                        files=files,
+                    )
+                except (ValueError, OSError, RecursionError) as exc:
+                    raise Problem(
+                        "Check the Python checkout, graph limits and Docker image. Use 1–128 relative changes."
+                    ) from exc
             if job.mode == "check-suites":
                 from akuma.lab.mono import Session
 

@@ -382,12 +382,38 @@ def lens(
     typer.echo(json.dumps(report, indent=2) if as_json else analyzer.markdown(report))
 
 
+def affected(
+    repo: Path,
+    changed: list[str] = typer.Option(..., "--changed", "-c"),
+    run: bool = False,
+    compare: bool = False,
+    out: Path | None = None,
+):
+    """Explain Python import paths. --run tests in Docker. --compare also checks the full snapshot."""
+    from akuma.lab.affected import review
+
+    if run or compare:
+        emit(lambda: review(repo, changed, run, compare), out)
+        return
+    try:
+        data = json.dumps(review(repo, changed), indent=2)
+        if out:
+            with out.open("x", encoding="utf8") as stream:
+                stream.write(data + "\n")
+        typer.echo(data)
+    except (OSError, ValueError, RecursionError) as exc:
+        raise typer.BadParameter(
+            "Check Python checkout, paths, output and graph limits"
+        ) from exc
+
+
 def register(app):
     from akuma.lab.automation import install_checks, watch
     from akuma.lab.battle import battle
     from akuma.lab.duel import duel
 
     for func in (
+        affected,
         lens,
         install_checks,
         watch,

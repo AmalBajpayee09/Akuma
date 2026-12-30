@@ -103,6 +103,61 @@ def main():
                     )
                 else:
                     assert evidence()["modules"][1]["execution"] == "skipped"
+                # Reuse the same trusted checkout for a shared Python package.
+                for name in ("cart", "offers"):
+                    (root / name / "__init__.py").write_text("")
+                    (root / name / "pricing.py").write_text("from shared import free\n")
+                    (root / name / "test_pricing.py").write_text(
+                        f"from {name}.pricing import free\ndef test_edge(): assert free(500)\n"
+                    )
+                helper = root / "shared.py"
+                helper.write_text("def free(x): return x >= 500\n")
+                (root / "test_unrelated.py").write_text(
+                    "def test_outside(): assert True\n"
+                )
+                page.click("#depOpen")
+                page.click("#depMark")
+                expect(page.locator("#depStatus")).to_contain_text("Remembered")
+                helper.write_text("def free(x): return x > 500\n")
+                page.click("#depDiff")
+                expect(page.locator("#depStatus")).to_contain_text(
+                    "2/3 test files linked"
+                )
+                expect(page.locator("#depResults")).to_contain_text(
+                    "shared.py → cart/pricing.py → cart/test_pricing.py"
+                )
+                assert page.locator("#modal").evaluate(
+                    "e=>e.scrollWidth <= e.clientWidth"
+                )
+                with page.expect_download() as event:
+                    page.get_by_text("Export evidence", exact=True).click()
+                plan = json.loads(event.value.path().read_text())
+                assert plan["selection"] == [
+                    "cart/test_pricing.py",
+                    "offers/test_pricing.py",
+                ]
+                if "--docker" in sys.argv:
+                    page.get_by_text("Compare with full", exact=True).click()
+                    expect(page.locator("#depResults")).to_contain_text(
+                        "Only failing in full run · 0", timeout=60000
+                    )
+                    with page.expect_download() as event:
+                        page.get_by_text("Export evidence", exact=True).click()
+                    audit = json.loads(event.value.path().read_text())
+                    assert (
+                        len(audit["quick"]["failures"]) == 2
+                        and not audit["drift"]
+                        and audit["full"]["passed"] == 1
+                    )
+                    print(
+                        "Shared helper triggered both package failures. Full suite matched, one unrelated test passed."
+                    )
+                helper.write_text("def free(x): return True\n")
+                page.get_by_text("Run linked tests", exact=True).click()
+                expect(page.locator("#depStatus")).to_contain_text("Files changed")
+                print(
+                    "Dependency paths, mobile layout, JSON and stale execution guard passed"
+                )
                 assert not errors, errors
                 browser.close()
                 print("Test center mobile scan, selection and evidence passed")

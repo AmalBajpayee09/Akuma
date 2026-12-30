@@ -792,3 +792,15 @@ Local Chromium passed the Test center, Studio and website checks. Docker
 is unavailable locally. Added hosted browser coverage for a changed
 checkout and a mixed-language cache check using an injected VS Code error.
 No tag, release or edits to upstream sources.
+
+### Transitive Python test selection · 30 December 2026 IST
+
+Resumed at 05ad438, matching origin. Added local import traversal,
+changed-file baselines and explanations in Studio, plus akuma affected.
+Snapshot checks guard execution. The optional Docker comparison reports
+missed failures and drift against the full indexed Python suite. Git base
+selection uses the graph for trusted analysis only. Thirteen focused
+checks passed, including a nested Git regression and 1,000-test fanout.
+Local Chromium checked two linked suites, export and a stale plan.
+Hosted checks cover the shared-helper case, Boltons PR 403 with a control,
+Django static analysis and a controlled Django subset. No tag or release.

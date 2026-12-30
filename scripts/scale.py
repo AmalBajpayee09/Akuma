@@ -8,6 +8,9 @@ from pathlib import Path
 from akuma import run_project
 from akuma.core.models import digest
 from akuma.evidence.capsule import export, replay
+from akuma.intelligence.graph import analyze
+from akuma.lab import engine
+from akuma.lab.affected import review
 
 PROJECTS = {
     "jinja": ("pallets/jinja", "3.1.6", "15206881c006c79667fe5154fe80c01c65410679"),
@@ -138,6 +141,41 @@ def main():
                 timeout=120,
             )
             spec = prepare(name, src, root)
+            if name == "django":
+                path = "django/utils/lorem_ipsum.py"
+                # Static only, separate from the small mutated Docker fixture.
+                library = {}
+                for prefix in ("django", "tests/utils_tests"):
+                    for key, data in engine.read(src / prefix).items():
+                        if key.endswith(".py"):
+                            library[prefix + "/" + key] = data
+                graph = analyze(library, [path])
+                print(
+                    "Django static graph",
+                    graph["files"],
+                    graph["edges"],
+                    graph["matched"],
+                    graph["fallback"],
+                    flush=True,
+                )
+                assert graph["files"] > 500 and graph["matched"] > 0
+                audit = review(root, [path], compare=True)
+                print(
+                    "Django seeded impact",
+                    audit["scope"],
+                    audit["chains"],
+                    audit["fallback"],
+                    audit["quick"],
+                    audit["full"],
+                    flush=True,
+                )
+                assert audit["verdict"] == "FAIL"
+                assert (
+                    audit["quick"]["failures"]
+                    and not audit["missed"]
+                    and not audit["drift"]
+                )
+                assert [path, "tests/test_lorem_ipsum.py"] in audit["chains"]
             r = run_project(
                 root,
                 docker=True,

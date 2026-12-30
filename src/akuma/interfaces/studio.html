@@ -523,7 +523,10 @@
         overflow: auto;
         box-shadow: 0 24px 80px #0008;
       }
-      dialog:has(#suitePanel) {width:min(760px,94%);}
+      #depPanel {margin-top:18px;overflow-wrap:anywhere;}
+      #depPanel textarea {width:100%;background:#141418;color:inherit;padding:10px;border:1px solid #58585f;border-radius:8px;}
+      #depPanel pre {white-space:pre-wrap;overflow-wrap:anywhere;}
+      dialog:has(#depPanel), dialog:has(#suitePanel) {width:min(760px,94%);}
       #suitePanel {margin-top:16px;overflow-wrap:anywhere;}
       #suitePanel .row {flex-wrap:wrap;}
       #suitePanel pre {white-space:pre-wrap;}
@@ -1617,6 +1620,79 @@ assert ships_free(500) == True</pre>
           ${btn("monorepo","Test monorepo","play","",!state.module_root)}</section>
           <div id="labResult" role="status"></div></div>`);
       }
+      function dependencyPanel() {
+        const project=p.id;
+        show("What could break?",`
+          <div id="depPanel" class="stack">
+          <div class="mini">Python import graph · ${esc(state.module_root||p.name)}</div>
+          <p>Trace a file through its importers to the tests that use it. Planning reads the indexed Python checkout locally. Execution needs the Python Docker image.</p>
+          <label>Changed paths · one per line
+            <textarea id="depPaths" rows="3" maxlength="12000" placeholder="shop/rate.py"></textarea>
+          </label>
+          <div class="actions"><button id="depPlan" class="primary">Trace impact</button>
+          ${state.module_root?'<button id="depMark">Remember current files</button><button id="depDiff">Find saved edits</button>':""}
+          </div>
+          <div role="status" id="depStatus"></div>
+          <div id="depResults" class="stack"></div>
+          <button id="depBack">Back to Test center</button>
+          </div>`);
+        const paths=$("depPaths"),status=$("depStatus"),board=$("depResults"),panel=$("depPanel");
+        if(p.demo&&!state.module_root)paths.value="pricing.py";
+        paths.oninput=()=>{board.replaceChildren();status.textContent="";};
+        $("depBack").onclick=suitePanel;
+        function block(title,content){
+          const row=document.createElement("section");
+          row.className="card pad";
+          const head=document.createElement("h3"),text=document.createElement("pre");
+          head.textContent=title;
+          text.textContent=content;
+          row.append(head,text);board.append(row);
+        }
+        async function check(action,plan=null){
+          const changed=plan?.changed||paths.value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
+          if(action==="plan"&&!changed.length){status.textContent="Enter a Python path first.";return;}
+          panel.querySelectorAll("button,textarea").forEach(el=>el.disabled=true);
+          status.textContent=plan?"Testing in Docker…":"Reading Python files…";
+          board.replaceChildren();
+          try{
+            const result=await api("/lab",{project,mode:"dependencies",dependency_action:action,selected:changed,source:plan?.snapshot||""});
+            if(!panel.isConnected||!modal.open)return;
+            if(result.message){status.textContent=result.message;return;}
+            if(action==="diff")paths.value=result.changed.join("\n");
+            const fast=result.scope==="targeted";
+            status.textContent=result.files+" Python files · "+result.edges+" import edges · "+result.matched+"/"+result.test_files+" test files linked";
+            if(result.quick){
+              const evidence=(name,r)=>name+" · "+r.verdict+" · "+r.passed+" passed\n"+(r.reason||r.failures.join("\n"));
+              block("Run result · "+result.verdict,evidence(fast?"Targeted":"Full",result.quick)+
+                (result.full&&fast?"\n"+evidence("Full",result.full)+"\nOnly failing in full run · "+result.missed.length+"\n"+result.missed.join("\n")+"\nOutcome differences · "+result.drift.length:""));
+            }
+            block(fast?"Targeted check":"Full Python check",result.fallback.join("\n")||
+              (fast?"Fast feedback only. Compare with the full run before relying on it.":"All detected tests are linked."));
+            const controls=document.createElement("div");controls.className="actions";
+            function add(text,fn){
+              const button=document.createElement("button");button.textContent=text;
+              button.onclick=fn;controls.append(button);
+            }
+            if(result.test_files){
+              add(fast?"Run linked tests":"Run full check",()=>check("run",result));
+              if(fast)add("Compare with full",()=>check("compare",result));
+            }
+            add("Export evidence",()=>{
+              const link=document.createElement("a");
+              link.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:"application/json"}));
+              link.download="akuma-impact.json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+            });
+            board.append(controls);
+            if(result.chains.length)block("Why these tests? · up to 50 paths",result.chains.map(chain=>chain.join("  →  ")).join("\n\n"));
+          }catch(e){status.textContent=e.message;}
+          finally{panel.querySelectorAll("button,textarea").forEach(el=>el.disabled=false);}
+        }
+        $("depPlan").onclick=()=>check("plan");
+        if($("depMark")){
+          $("depMark").onclick=()=>check("mark");
+          $("depDiff").onclick=()=>check("diff");
+        }
+      }
       function suitePanel() {
         const project=p.id;
         show("Test center",`
@@ -1628,7 +1704,7 @@ assert ships_free(500) == True</pre>
           <div class="actions"><button id="suiteAll" class="primary">Run all</button>
           <button id="suiteChanged">Changed + failed</button><button id="suiteSelected">Run selected</button>
           ${state.module_root?'<button id="suiteWatch">Watch changes</button>':""}
-          <button id="suiteSave">Export JSON</button></div>
+          <button id="suiteSave">Export JSON</button><button id="depOpen">What could break?</button></div>
           <small id="suiteLive" role="status"></small><div id="suiteSummary"></div>
           <div id="suitePatch"></div><div id="suiteRows" class="stack"></div></div>`);
         const panel=$("suitePanel"), live=$("suiteLive"), rows=$("suiteRows");
@@ -1710,6 +1786,7 @@ assert ships_free(500) == True</pre>
             }
           }
         }
+        $("depOpen").onclick=()=>{stop();dependencyPanel();};
         $("suiteAll").onclick=()=>{stop();run("all");};
         $("suiteChanged").onclick=()=>{stop();run("changed");};
         $("suiteSelected").onclick=()=>{stop();run("selected",picked());};

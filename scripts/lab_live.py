@@ -22,6 +22,28 @@ def main():
     # Public issue against a pinned historical tree. Supply a reviewer-written
     # candidate separately, never take patch code from the issue body.
     name = "boltons/strutils.py"
+    from akuma.lab.affected import review as audit_paths
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        for path, contents in head.items():
+            dest = root / path
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(contents)
+        (root / "test_control.py").write_text("def test_unrelated(): assert True\n")
+        audit = audit_paths(root, [name], compare=True)
+        print(
+            "Boltons PR 403 impact",
+            audit["scope"],
+            audit["chains"],
+            audit["fallback"],
+            audit["quick"]["passed"],
+            audit["full"]["passed"],
+            flush=True,
+        )
+        assert [name, "tests/test_strutils.py"] in audit["chains"]
+        assert audit["verdict"] == "PASS" and not audit["missed"] and not audit["drift"]
+        assert audit["full"]["passed"] == 18
     old = base[name].decode()
     marker = "elif word.endswith('es') and word[-3] == 's':"
     assert old.count(marker) == 1

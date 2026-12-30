@@ -66,6 +66,7 @@ def run_project(
     _id=None,
     _cancel=None,
     _image=None,
+    _targets=None,
 ):
     started = time.monotonic()
     root = repo.resolve(strict=True)
@@ -182,6 +183,23 @@ def run_project(
             "browser": ["-m", "browser"],
             "all": [],
         }[suite]
+        if _targets:
+            from akuma.intelligence.graph import safe_target, test_path
+
+            if (
+                not _image
+                or reproduce
+                or base
+                or suite != "all"
+                or index["plan"] != ["pytest"]
+                or not all(
+                    t in index["files"] and safe_target(t) and test_path(t)
+                    for t in _targets
+                )
+            ):
+                raise Blocked("invalid targeted analysis")
+            selected = list(_targets)
+            run.config_hash = digest(json.dumps([run.config_hash, selected]).encode())
         if base:
             if not trusted_local or reproduce or suite != "all":
                 raise Blocked("selection requires trusted analysis")

@@ -1,5 +1,7 @@
 # AKUMA Studio
 
+**[What could break?](docs/AFFECTED.md)** Trace a changed Python file through its importers to affected tests. Run them in Docker and compare with the full indexed Python suite. Try `akuma affected examples/python -c pricing.py` for a read-only preview.
+
 **[Test center](docs/TEST_CENTER.md)** · Watch saved files, rerun changed and failing suites, and download a tested patch without editing the checkout.
 
 **[Open AKUMA in your browser](https://rawcdn.githack.com/AmalBajpayee09/Akuma/6fb1b7b89eedf7c451da7534436ab823383c6fd5/web/index.html)** · Free static demo, no sign-in. The host may show an external content notice on first visit. Choose **Open the page** to continue.
@@ -211,7 +213,7 @@ Verify checks stored evidence. Replay executes a new run and compares outcomes. 
 
 For experimental model proposals replace --candidate examples/inclusive.diff with --provider ollama --model MODEL or explicitly configure the cloud provider described above. Only the numeric bound and predicate are supplied. A model may propose a comparison operator within budget. The live Ollama check uses qwen2.5-coder:1.5b. Cloud inference remains unverified. No provider is required for the reviewed example.
 
-**Quick selection.** For flat Python projects, akuma test --repo PATH --trusted-local --base COMMIT_SHA uses direct imports to select affected tests. Unmapped changes fall back to the full suite. Dynamic imports may be missed. Repair always runs full regression.
+**Quick selection.** For trusted Python projects, `akuma test --repo PATH --trusted-local --base COMMIT_SHA` follows transitive imports on a clean checkout. Unmapped changes and several ambiguous patterns trigger full regression. Static analysis can miss runtime dependencies. Repair always runs full regression.
 
 ## Optional web example
 
