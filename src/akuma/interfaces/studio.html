@@ -1309,7 +1309,7 @@ assert ships_free(500) == True</pre>
             <label><input id="issueAI" type="checkbox"> Ask local Ollama · ${esc(state.model)}</label>
             <div id="issueMemoryOptions" hidden>
               <label><input id="issueMemory" type="checkbox"> Remember fixes and failed edits on this machine</label>
-              <p>Saved edits are rechecked in Docker on matching snapshots. Clear all repair memory with <code>akuma repair-memory --clear</code>.</p>
+              <p>Saved edits can also match renamed functions with the same logic and examples. Docker rechecks every proposal. Clear all repair memory with <code>akuma repair-memory --clear</code>.</p>
             </div>
             <p id="issueAIInfo" hidden>Send selected Python functions, examples and failing test names to Ollama on this machine. Use an offline model you trust. This replaces the boundary search. Docker verifies proposed changes. If checks fail, AKUMA shares failure summaries with Ollama for up to three rounds total.</p>
             <div class="actions"><button id="issueStart" class="primary">Reproduce &amp; test fixes</button>
@@ -1364,7 +1364,9 @@ assert ships_free(500) == True</pre>
                 ${data.counterexample?"<br>Failing arguments · <code>"+esc(JSON.stringify(data.counterexample.smallest.input))+"</code>":""}
               </div>
               ${data.memory?`<div id="memoryResult"><h3>Local repair memory</h3>
-                <p>${esc(({candidate:"Saved proposal retested",failures:"Previous failed edits found",miss:"No matching history",unavailable:"Memory unavailable"})[data.memory.lookup])} · ${esc(data.memory.saved)} recorded · ${esc(data.memory.skipped)} skipped</p>
+                <p>${esc(({structural:"Adapted a matching expression to the current code",candidate:"Saved proposal retested",failures:"Previous failed edits found",miss:"No matching history",unavailable:"Memory unavailable"})[data.memory.lookup])} · ${esc(data.memory.saved)} recorded · ${esc(data.memory.skipped)} skipped</p>
+                ${data.memory.pattern==="ambiguous"?"<p>Several fixes matched. No pattern was reused.</p>":""}
+                ${data.memory.pattern==="previously_failed"?"<p>This pattern already failed on the current snapshot.</p>":""}
                 ${data.memory.write_failed?"<p>Could not save an edit.</p>":""}</div>`:""}
               ${data.inference?`<details open id="issueContext"><summary>Local model · ${esc(data.inference.model)}</summary>
                 <p>${esc(({PROPOSED:"Proposed edits for Docker verification",REJECTED:"Edits outside the permitted scope",NO_CONTEXT:"No suitable functions in scope",LOCAL_MODEL_REQUIRED:"Select a local model name",UNAVAILABLE_OR_INVALID:"Ollama unavailable or response invalid"})[data.inference.status])}</p>

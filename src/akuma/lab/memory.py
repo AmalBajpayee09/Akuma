@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from akuma.core.models import digest
-from akuma.lab import context
+from akuma.lab import context, patterns
 
 
 @contextmanager
@@ -25,6 +25,11 @@ def database():
             db.execute(
                 "CREATE TABLE IF NOT EXISTS proposals (scope TEXT, recipe TEXT, passed INTEGER, PRIMARY KEY(scope, recipe))"
             )
+            db.execute("PRAGMA foreign_keys=ON")
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS patterns (signature TEXT, template TEXT, scope TEXT, recipe TEXT, "
+                "PRIMARY KEY(scope,recipe), FOREIGN KEY(scope,recipe) REFERENCES proposals(scope,recipe) ON DELETE CASCADE)"
+            )
             yield db
     finally:
         db.close()
@@ -40,6 +45,9 @@ def manage(clear=False):
 
 class History:
     def __init__(self, repository, rule, image, before):
+        self.repository = repository
+        self.image = image
+        self.pattern = None
         self.key = digest(
             json.dumps(
                 [
@@ -59,15 +67,30 @@ class History:
 
     def recall(self, files, rule, before):
         try:
+            _, scope = context.collect(files, rule, before)
+            self.pattern = patterns.identify(
+                files, rule, scope, self.repository, self.image
+            )
+            templates = []
             with database() as db:
                 rows = db.execute(
                     "SELECT recipe,passed FROM proposals WHERE scope=? AND length(recipe)<=3000 ORDER BY passed DESC,rowid DESC LIMIT 8",
                     (self.key,),
                 ).fetchall()
-            if not rows:
-                return []
-            _, scope = context.collect(files, rule, before)
-        except (OSError, sqlite3.Error, ValueError, RecursionError):
+                if self.pattern:
+                    templates = db.execute(
+                        "SELECT DISTINCT template FROM patterns JOIN proposals USING(scope,recipe) "
+                        "WHERE signature=? AND passed=1 AND scope<>? AND length(template)<=200 LIMIT 2",
+                        (self.pattern[0], self.key),
+                    ).fetchall()
+        except (
+            OSError,
+            sqlite3.Error,
+            ValueError,
+            RecursionError,
+            SyntaxError,
+            OverflowError,
+        ):
             self.report["lookup"] = "unavailable"
             return []
         winner = []
@@ -105,6 +128,25 @@ class History:
             "candidate" if winner else "failures" if self.failed else "miss"
         )
         self.report["prior_failures"] = len(self.failed)
+        if not winner and len(templates) == 1:
+            try:
+                plan = patterns.adapt(files, scope, self.pattern, templates[0][0])
+            except (
+                KeyError,
+                TypeError,
+                ValueError,
+                RecursionError,
+                OverflowError,
+                SyntaxError,
+            ):
+                self.report["pattern"] = "invalid"
+            else:
+                if plan[0] not in self.failed:
+                    self.report["lookup"] = "structural"
+                    return [plan]
+                self.report["pattern"] = "previously_failed"
+        elif not winner and templates:
+            self.report["pattern"] = "ambiguous"
         return winner
 
     def save(self, sites, passed):
@@ -120,9 +162,24 @@ class History:
                     "INSERT OR REPLACE INTO proposals VALUES(?,?,?)",
                     (self.key, recipe, int(passed)),
                 )
+                if passed and self.pattern and len(sites) == 1:
+                    signature, function, args, slots = self.pattern
+                    if sites[0]["chain"][-1] == function:
+                        template = patterns.rename(sites[0]["expression"], args, slots)
+                        db.execute(
+                            "INSERT OR REPLACE INTO patterns VALUES(?,?,?,?)",
+                            (signature, template, self.key, recipe),
+                        )
                 db.execute(
                     "DELETE FROM proposals WHERE rowid NOT IN (SELECT rowid FROM proposals ORDER BY rowid DESC LIMIT 256)"
                 )
             self.report["saved"] += 1
-        except (OSError, sqlite3.Error, ValueError):
+        except (
+            OSError,
+            sqlite3.Error,
+            ValueError,
+            SyntaxError,
+            KeyError,
+            RecursionError,
+        ):
             self.report["write_failed"] = True

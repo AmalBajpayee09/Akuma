@@ -60,6 +60,9 @@ def main():
                 expect(page.locator("#issueAIInfo")).to_contain_text("three rounds")
                 memory = page.locator("#issueMemory")
                 expect(memory).not_to_be_checked()
+                expect(page.locator("#issueMemoryOptions")).to_contain_text(
+                    "renamed functions"
+                )
                 memory.check()
                 ai.uncheck()
                 expect(memory).to_be_hidden()

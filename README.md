@@ -38,8 +38,8 @@ and tests the proposed edits in Docker. If a patch fails, AKUMA can ask for a re
 
 Enable **Ask local Ollama → Remember fixes and failed edits on this machine**
 in the issue panel or add `--memory` to a model-assisted issue command.
-AKUMA can reuse a matching proposal without another inference. It always
-reruns the tests. [Storage, limits and deletion](docs/ISSUES.md#local-repair-memory)
+AKUMA can adapt a saved fix after Python files, functions or parameters
+are renamed. It reruns the tests on the current code. [Storage, limits and deletion](docs/ISSUES.md#local-repair-memory)
 
 ### Can one edit fix the whole bug?
 

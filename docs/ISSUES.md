@@ -168,7 +168,7 @@ Ollama also unchecks memory. For a CLI run, add `--memory` to either
 
     akuma describe examples/python "Shipping should be free for orders of ₹500 or more." --model qwen2.5-coder:1.5b --memory
 
-A fresh failing baseline is required on every run. The lookup key includes
+A fresh failing baseline is required on every run. The exact lookup key includes
 the repository (resolved local directory or GitHub owner and name), selected
 snapshot, rule, runner image and baseline case outcomes. Equivalent reports
 on the same inputs can share history, even when the selected model changes.
@@ -184,8 +184,8 @@ includes lookup status, save and skip counts, and marks recalled trials.
 
 The local SQLite file `repair-memory.sqlite3` lives under `AKUMA_HOME`
 (default `~/.akuma`). It retains up to 256 entries across projects.
-It stores hashed lookup keys, function identifiers, replacement expressions
-and pass flags in plaintext. Keep it private. It does not store full patches,
+It stores hashed lookup keys, function identifiers, replacement expressions,
+normalized expression templates and pass flags in plaintext. Keep it private. It does not store full patches,
 issue bodies or test output. Normal run evidence has separate storage.
 A database error leaves verification available and is reported in the result.
 
@@ -194,3 +194,27 @@ A database error leaves verification available and is reported in the result.
 
 The first command counts entries. The second deletes proposal history
 for all repositories under this AKUMA home. It leaves run evidence intact.
+
+
+### Structural matches after a rename
+
+With memory enabled, AKUMA first looks for an exact match. If there is
+no usable exact winner it can adapt a previously passing expression from
+the same repository and Docker image. This is a Python syntax comparison.
+File, function and positional parameter names can change. An expression
+such as `price + 2` can match `amount + 2`. A stored fix `price * 2`
+then becomes `amount * 2` in the current file.
+
+The rule and examples must still match except for the target name.
+The original expression must match after renaming parameters by position.
+Supported targets contain one editable return expression, optionally reached
+through the same number of direct wrappers forwarding all arguments in order.
+Default arguments, decorators, multiple editable functions and conflicting
+fixes prevent this reuse. Matching structure alone cannot prove intent.
+
+A structural match is a candidate. AKUMA validates the adapted expression
+and checks the new snapshot twice before and after the change, including
+new repository tests. An edit known to fail on the current snapshot is
+skipped. Look for `memory.lookup` equal to `structural` in the JSON report.
+The existing memory opt-in and clear command cover these templates.
+Older exact records acquire a template after a successful eligible replay.

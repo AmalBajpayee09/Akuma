@@ -94,6 +94,30 @@ if __name__ == "__main__":
         flush=True,
     )
 
+    # Change module names, function names, parameter names and repository checks.
+    renamed = {
+        "cart.py": b"from amounts import twice\ndef subtotal(cost): return twice(cost)\n",
+        "amounts.py": b"def twice(value):\n    return value + 2\n",
+        "test_cart.py": b"from cart import subtotal\ndef test_new(): assert subtotal(19)==38\ndef test_free(): assert subtotal(0)==0\ndef test_negative(): assert subtotal(-4)==-8\n",
+    }
+    with patch.object(
+        Chat, "complete", side_effect=AssertionError("unexpected inference")
+    ):
+        adapted = issues.describe(
+            renamed,
+            "subtotal should return 10 for 5.\nsubtotal should return 16 for 8.\nsubtotal should return 6 for 3.",
+            model="qwen2.5-coder:1.5b",
+            repository="fixture:checkout",
+        )
+    assert adapted["memory"]["lookup"] == "structural" and "inference" not in adapted
+    assert adapted["verdict"] == "PASS" and "value * 2" in adapted["patch"]
+    assert adapted["after"]["passed"] == adapted["after"]["total"] == 6
+    assert adapted["before"]["snapshot"] != evidence["before"]["snapshot"]
+    print(
+        "Structural replay on renamed caller and helper, 6/6 checks, zero inference",
+        flush=True,
+    )
+
     original = Chat.complete
     requests = []
 

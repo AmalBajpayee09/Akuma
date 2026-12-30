@@ -1007,3 +1007,97 @@ def test_memory_never_trusts_prior_success(monkeypatch, tmp_path):
     assert "patch" not in result
     again = issues.reproduce(BASE, rule, {}, model="fixture", repository="repo")
     assert again["memory"]["skipped"] == 1 and not again["attempts"]
+
+
+def test_structural_memory_replay(laboratory, monkeypatch):
+    from akuma.lab import context, issues
+
+    calls = []
+
+    def complete(self, request, timeout, schema):
+        calls.append(request)
+        return schema(expression="x >= 3")
+
+    monkeypatch.setattr(context.Chat, "complete", complete)
+    original = issues.describe(
+        BASE, "eligible should return true for 3.", model="stub", repository="project"
+    )
+    assert original["verdict"] == "PASS"
+    changed = {
+        "plans.py": b"# renamed\ndef qualifies(age):\n    return age > 3\n",
+        "test_plans.py": b"from plans import qualifies\ndef test_new(): assert qualifies(4) and not qualifies(2)\n",
+    }
+    result = issues.describe(
+        changed,
+        "qualifies should return true for 3.",
+        model="stub",
+        repository="project",
+    )
+    assert result["memory"]["lookup"] == "structural" and "inference" not in result
+    assert result["verdict"] == "PASS" and "age >= 3" in result["patch"]
+    assert result["before"]["snapshot"] != original["before"]["snapshot"]
+    assert len(calls) == 1 and len(result["after"]["runs"]) == 2
+
+
+def test_memory_pattern_guards(tmp_path, monkeypatch):
+    from akuma.lab import memory
+
+    monkeypatch.setenv("AKUMA_HOME", str(tmp_path))
+
+    def lookup(source=BASE, repo="repo", image=IMAGE, rule=RULE, revision="new"):
+        before = {"snapshot": revision, "cases": {"test": "fail"}}
+        h = memory.History(repo, rule, image, before)
+        return h, h.recall(source, rule, before)
+
+    def save(h, expr, passed=True):
+        h.save([{"chain": ["value.eligible"], "expression": expr}], passed)
+
+    h, _ = lookup(revision="first")
+    save(h, "x >= 3")
+    assert lookup()[1]
+    for kwargs in [
+        {"repo": "different"},
+        {"image": "other"},
+        {"rule": RULE.model_copy(update={"boundary": 4})},
+    ]:
+        assert not lookup(**kwargs)[1]
+    for expression in ["x > 4", "x < 3", "limit > 3", "x + 1 > 3"]:
+        assert not lookup(
+            {"value.py": f"def eligible(x): return {expression}\n".encode()}
+        )[1]
+    save(lookup(revision="rejected")[0], "x >= 3", False)
+    rejected, plans = lookup(revision="rejected")
+    assert not plans and rejected.report["pattern"] == "previously_failed"
+    save(lookup(revision="second")[0], "x > 2")
+    ambiguous, plans = lookup()
+    assert not plans and ambiguous.report["pattern"] == "ambiguous"
+    assert lookup(revision="first")[0].report["lookup"] == "candidate"
+    memory.manage(clear=True)
+    with memory.database() as db:
+        assert not db.execute("SELECT * FROM patterns").fetchall()
+
+
+def test_pattern_wrapper_renames(tmp_path, monkeypatch):
+    from akuma.lab import memory
+
+    monkeypatch.setenv("AKUMA_HOME", str(tmp_path))
+
+    def recall(names):
+        outer, inner, arg = names
+        files = {
+            "api.py": f"from helper import {inner}\ndef {outer}({arg}): return {inner}({arg})\n".encode(),
+            "helper.py": f"def {inner}({arg}): return {arg} + 2\n".encode(),
+        }
+        before = {"snapshot": outer, "cases": {"test": "fail"}}
+        rule = engine.Rule(target="api." + outer, kind="calls", calls=[([5], 10)])
+        h = memory.History("repo", rule, IMAGE, before)
+        return h, h.recall(files, rule, before)
+
+    h, _ = recall(("total", "double_price", "price"))
+    h.save(
+        [{"chain": ["api.total", "helper.double_price"], "expression": "price * 2"}],
+        True,
+    )
+    next_run, plans = recall(("amount", "twice", "cost"))
+    assert next_run.report["lookup"] == "structural"
+    assert "cost * 2" in plans[0][0]

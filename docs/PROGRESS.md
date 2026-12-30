@@ -720,3 +720,13 @@ Three focused tests passed for replay and deletion, isolation and malformed
 data, and refusing a previously successful edit that now fails. Added
 Studio controls and a hosted Docker replay check that denies inference
 on the second run.
+
+### Structural memory after Python renames · 30 December 2026 IST
+
+Resumed at 719ae3a matching origin. Added repository-scoped expression
+templates for one editable Python function and simple forwarding wrappers.
+Exact matches take priority. Ambiguous templates and locally failed edits
+are skipped. Six focused tests passed, including renamed parameters,
+changed constants, different repositories and clearing templates.
+Added a hosted Docker replay with renamed modules and new tests. That
+replay blocks model calls to detect accidental inference.
