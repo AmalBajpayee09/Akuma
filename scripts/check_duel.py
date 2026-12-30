@@ -31,6 +31,10 @@ def main():
                 page.click("#" + selector)
             return event.value.path().read_bytes()
 
+        page.click("#localGuide summary")
+        expect(page.locator("#localGuide pre")).to_contain_text(
+            "akuma studio --module-root"
+        )
         page.click("#samplePlan")
         expect(page.locator("#plan")).to_contain_text("pnpm test")
         assert len(json.loads(download("savePlan"))) == 4

@@ -781,3 +781,14 @@ job 163254211202. Recorded both tree scans and PR examples in FIRST_REVIEW.
 The first local run had one npm process killed, then the isolated check
 and full rerun passed (193 tests, one existing Starlette warning). No
 hosted repair service, Vercel deployment, tag or release.
+
+### Test center · 30 December 2026 IST
+
+Resumed at 1076eaf matching origin. Added Studio discovery, selected runs,
+changed and failed retries, opt-in local watching and verified scratch
+patches tied to failed module snapshots. Guarded missing test files and
+reduced counts. Added JSON export, mobile check and static setup guide.
+Local Chromium passed the Test center, Studio and website checks. Docker
+is unavailable locally. Added hosted browser coverage for a changed
+checkout and a mixed-language cache check using an injected VS Code error.
+No tag, release or edits to upstream sources.

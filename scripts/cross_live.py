@@ -144,11 +144,22 @@ def exercise(root):
         backward = poly.judge(good, bad, lang)
         print(lang, "judge", forward["verdict"], backward["verdict"], flush=True)
         rows[lang] = [proposal["verdict"], forward["verdict"], backward["verdict"]]
-    result = mono.verify(root)
+    session = mono.Session()
+    result = session.review(root, "all")
+    cached = session.review(root, "watch")
+    assert cached["cached"] == 5 and cached["executed"] == 0
+    source = root / "typescript/numbers.ts"
+    source.write_bytes(source.read_bytes().replace(b"modulo + (index", b"modulo - (index"))
+    delta = session.review(root, "watch")
+    assert delta["executed"] == 1 and delta["cached"] == 4
+    assert delta["verdict"] == "FAIL"
+    failed = [r for r in delta["modules"] if r.get("transition") == "regression"]
+    assert len(failed) == 1 and failed[0]["language"] == "typescript"
+    print("Watch detected seeded VS Code regression and reused four suites", flush=True)
     print("mixed workspace", result, flush=True)
     assert result["verdict"] == "PASS" and len(result["modules"]) == 5
     assert all(row == ["PASS", "CHECKS_PASSED", "BLOCK"] for row in rows.values())
-    return {"pairs": rows, "all": result}
+    return {"pairs": rows, "all": result, "watch": delta}
 
 
 def coordinated():

@@ -523,6 +523,10 @@
         overflow: auto;
         box-shadow: 0 24px 80px #0008;
       }
+      dialog:has(#suitePanel) {width:min(760px,94%);}
+      #suitePanel {margin-top:16px;overflow-wrap:anywhere;}
+      #suitePanel .row {flex-wrap:wrap;}
+      #suitePanel pre {white-space:pre-wrap;}
       dialog::backdrop {
         background: #000b;
         backdrop-filter: blur(6px);
@@ -993,9 +997,9 @@
       }
       const mode = (r) => (r.mode === "repair" ? "Repair" : "Test");
       const tone = (v) =>
-        ["VERIFIED", "PASSED"].includes(v)
+        ["VERIFIED", "PASSED","PASS"].includes(v)
           ? "good"
-          : ["REJECTED", "FAILED"].includes(v)
+          : ["REJECTED", "FAILED","FAIL"].includes(v)
             ? "bad"
             : "waiting";
       const status = (r) => r.verdict || r.status;
@@ -1022,7 +1026,7 @@
       }
       setInterval(pollBranch,45000);
       const runButtons = () =>
-        `<div class="actions">${watchedKey()?btn("issue-open","Reproduce issue","replay")+btn("source-open","Code Duel","branch")+btn("battle-open","Agent Battles","branch")+btn("bot-settings","GitHub automation","git")+btn("watch-branch",watching===watchedKey()?"Stop watching":"Watch pushes"):""}${btn("analyze", "Run tests", "play", "", !!state.busy)}${btn("repair", p?.demo ? "Run sample fix" : "Find & fix", "repair", "primary", !!state.busy || !p?.repair)}</div>`;
+        `<div class="actions">${btn("suites","Test center","shield")}${watchedKey()?btn("issue-open","Reproduce issue","replay")+btn("source-open","Code Duel","branch")+btn("battle-open","Agent Battles","branch")+btn("bot-settings","GitHub automation","git")+btn("watch-branch",watching===watchedKey()?"Stop watching":"Watch pushes"):""}${btn("analyze", "Run tests", "play", "", !!state.busy)}${btn("repair", p?.demo ? "Run sample fix" : "Find & fix", "repair", "primary", !!state.busy || !p?.repair)}</div>`;
       const intro =
         () => `<section class="hero">${$("art").innerHTML}<div class="copy"><div class="mini">Interactive sample</div><h1>Break it. Fix it.<br>Prove it.</h1><p>Free shipping fails at exactly ₹500. Watch Akuma reproduce the bug, test a patch and replay the result.</p>${runButtons()}</div></section>
 <div class="grid"><div class="card"><div class="row pad"><span class="badge">${icon("book")}</span><div><h3>pricing.py</h3><small>Shipping rule · Python</small></div><span class="push pill">Read only</span></div><pre><span><small>1    </small><b class="kw">def</b> ships_free(total):</span><span><small>2    </small>    <span style="display:inline;padding:0;color:#b8cda6">"""Shipping is free from 500 inclusive."""</span></span><span class="minus"><small>3    </small>    <b class="kw">return</b> total &gt; <b class="num">500</b></span></pre><div class="pad"><b>Try it without a GitHub account</b><p>This sample runs real tests against bundled code with a reviewed patch. Your files stay untouched.</p></div></div>
@@ -1613,6 +1617,110 @@ assert ships_free(500) == True</pre>
           ${btn("monorepo","Test monorepo","play","",!state.module_root)}</section>
           <div id="labResult" role="status"></div></div>`);
       }
+      function suitePanel() {
+        const project=p.id;
+        show("Test center",`
+          <div id="suitePanel" class="stack">
+          <div class="card pad"><div class="mini">Test source</div>
+          <h3>${esc(state.module_root || p.name)}</h3>
+          <p>${state.module_root?"Local checkout · saved files":"Selected snapshot · start Studio with --module-root PATH to watch a folder"}</p>
+          <small>Python, JavaScript, TypeScript, Java and Go · standalone suites only. Run trusted projects in prepared offline Docker images.</small></div>
+          <div class="actions"><button id="suiteAll" class="primary">Run all</button>
+          <button id="suiteChanged">Changed + failed</button><button id="suiteSelected">Run selected</button>
+          ${state.module_root?'<button id="suiteWatch">Watch changes</button>':""}
+          <button id="suiteSave">Export JSON</button></div>
+          <small id="suiteLive" role="status"></small><div id="suiteSummary"></div>
+          <div id="suitePatch"></div><div id="suiteRows" class="stack"></div></div>`);
+        const panel=$("suitePanel"), live=$("suiteLive"), rows=$("suiteRows");
+        const watch=$("suiteWatch"), patch=$("suitePatch");
+        let active=false, busy=false, latest, timerID;
+        const open=()=>panel.isConnected && modal.open && p?.id===project;
+        const picked=()=>Array.from(rows.querySelectorAll("input:checked"),el=>el.value);
+        function save(name,text) {
+          const link=document.createElement("a");
+          link.href=URL.createObjectURL(new Blob([text],{type:"text/plain"}));
+          link.download=name;
+          link.click();
+          setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+        }
+        function stop(){
+          clearTimeout(timerID);
+          active=false;
+          if(watch)watch.textContent="Watch changes";
+        }
+        modal.addEventListener("close",stop,{once:true});
+        function display(data){
+          const keep=new Set(picked());
+          latest=data;
+          const issues=[...data.removed_tests.map(t=>"Removed · "+t),...data.unsupported.map(t=>"Unsupported · "+t)];
+          $("suiteSummary").innerHTML=`<div class="row space"><b>${data.modules.length} suites · ${data.scanned} files scanned</b>
+            ${data.mode==="scan"?"":badge(data.verdict)}</div>
+            <p>${data.executed} ran · ${data.cached} cached · ${data.removed_count} removed tests · ${data.unsupported_count} unsupported</p>
+            ${issues.length?"<details><summary>Check coverage gaps</summary><pre>"+esc(issues.join("\n"))+"</pre></details>":""}`;
+          rows.replaceChildren();
+          for(const r of data.modules){
+            const card=document.createElement("div");
+            card.className="card pad";
+            card.innerHTML=`<div class="row space"><label><input type="checkbox" style="width:auto"> ${esc(r.path)} · ${esc(r.language)}</label>${badge(r.verdict)}</div>
+              <small>${r.test_files} test files · ${esc(r.execution)} ${r.transition?" · "+esc(r.transition):""}</small>
+              ${r.passed!=null?`<p>${r.passed} passed · ${r.failed} failed</p>`:""}
+              ${r.missing_cases?`<p>Coverage dropped · ${r.missing_cases} fewer completed checks than before.</p>`:""}
+              ${r.reason?`<p>${esc(r.reason)} · Check Docker, the local runner image and module size.</p>`:""}`;
+            const box=card.querySelector("input");
+            box.value=r.id;
+            box.checked=keep.has(r.id);
+            if(r.verdict==="FAIL"){
+              const fix=document.createElement("button");
+              fix.textContent="Try a fix";
+              fix.onclick=()=>{stop();run("fix",[r.id]);};
+              card.append(fix);
+            }
+            rows.append(card);
+          }
+          if(!data.modules.length)rows.textContent="No supported suites found. Check test filenames and the selected folder.";
+        }
+        async function run(mode,selected=null){
+          if(!open()||busy)return;
+          if(mode==="selected"&&!selected.length){live.textContent="Select at least one module.";return;}
+          busy=true;
+          panel.querySelectorAll("button,input").forEach(el=>el.disabled=el!==watch);
+          live.textContent=mode==="scan"?"Discovering suites…":mode==="fix"?"Testing candidates in Docker…":"Checking snapshots and running tests…";
+          patch.replaceChildren();
+          try {
+            const data=await api("/lab",{project,mode:"check-suites",check_mode:mode,selected});
+            if(!open())return;
+            if(mode==="fix"){
+              patch.innerHTML=`<h3>${data.patch?"Candidate passed the suite":"No verified patch"}</h3><p>${esc(data.reason || "Review this module-relative diff. Your checkout is unchanged.")}</p>`;
+              if(data.patch){
+                const pre=document.createElement("pre"), button=document.createElement("button");
+                pre.textContent=data.patch;
+                button.textContent="Download diff";
+                button.onclick=()=>save("akuma-fix.diff",data.patch);
+                patch.append(pre,button);
+              }
+            } else display(data);
+            live.textContent=active?"Watching every 15 seconds while this panel stays open.":"Updated "+new Date().toLocaleTimeString();
+          } catch(e) {stop();live.textContent=e.message;}
+          finally {
+            busy=false;
+            panel.querySelectorAll("button,input").forEach(el=>el.disabled=false);
+            if(open()){
+              $("suiteSave").disabled=!latest;
+              if(active)timerID=setTimeout(()=>run("watch"),15000);
+            }
+          }
+        }
+        $("suiteAll").onclick=()=>{stop();run("all");};
+        $("suiteChanged").onclick=()=>{stop();run("changed");};
+        $("suiteSelected").onclick=()=>{stop();run("selected",picked());};
+        $("suiteSave").onclick=()=>save("akuma-suites.json",JSON.stringify(latest,null,2));
+        if(watch)watch.onclick=()=>{
+          if(active){stop();live.textContent="Watching stopped. Any running check will finish.";return;}
+          if(busy)return;
+          active=true;watch.textContent="Stop watching";run("watch");
+        };
+        run("scan");
+      }
       async function experiment(mode) {
         const result = $("labResult");
         const inputs={"repair-module":["repairLanguage","repairSource"],monorepo:[],judge:["url","include","language"],arena:["left","right","rule"],impact:["left","rule"],counterexample:["rule"],mutation:["rule","left","source"],passport:["rule","left"],"replay-passport":["record"],ghost:["journey"],timeline:["test","good","bad","paths"]};
@@ -1898,6 +2006,7 @@ assert ships_free(500) == True</pre>
         if (!b || posting) return;
         const a = b.dataset.a;
         try {
+          if(a==="suites")return p?suitePanel():toast("Select a project first.");
           if(a==="issue-open")return issuePanel();
           if(a==="source-open")return battlePanel(true);
           if(a==="battle-open")return battlePanel();

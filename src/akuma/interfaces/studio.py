@@ -174,6 +174,7 @@ class Studio:
         allow_action=None,
     ):
         self.allow_action = allow_action or []
+        self.checks = None
         self.module_root = module_root.resolve(strict=True) if module_root else None
         self.app_origin = app_origin
         self.ghost_auth = ghost_auth
@@ -336,6 +337,7 @@ class Experiment(BaseModel):
         "judge",
         "timeline",
         "repair-module",
+        "check-suites",
         "monorepo",
         "mutation",
         "passport",
@@ -343,6 +345,8 @@ class Experiment(BaseModel):
         "ghost",
     ]
     language: Literal["python", "javascript", "typescript", "go", "java"] = "python"
+    check_mode: Literal["scan", "all", "changed", "selected", "watch", "fix"] = "scan"
+    selected: list[str] | None = None
     local_model: bool = False
     source: str = ""
     good: str = ""
@@ -404,6 +408,18 @@ def routes(app, studio):
             project = studio.current(job.project)
             studio.busy = dict(action=job.mode, id=uuid4().hex)
         try:
+            if job.mode == "check-suites":
+                from akuma.lab.mono import Session
+
+                root = studio.module_root or project.workspace.root
+                if not studio.checks or studio.checks[0] != root:
+                    studio.checks = (root, Session())
+                try:
+                    return studio.checks[1].review(root, job.check_mode, job.selected)
+                except (ValueError, OSError) as exc:
+                    raise Problem(
+                        "Rescan the checkout. Check the selection, links and limits of 64 suites and 200,000 files."
+                    ) from exc
             if job.mode in ("monorepo", "repair-module"):
                 from akuma.lab import mono, poly
 

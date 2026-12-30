@@ -85,6 +85,7 @@ jobs:
       - run: python scripts/check_actions.py
       - run: docker build -t akuma-runner:local containers
       - run: AKUMA_TEST_BATTLE=1 python scripts/check_studio.py
+      - run: python scripts/check_suites.py --docker
       - run: python scripts/check_lens.py --docker
       - run: node web/duel.test.cjs
       - run: python scripts/check_duel.py --docker

@@ -39,6 +39,21 @@ def test_studio_demo(tmp_path, monkeypatch):
 
         act("select", "sample")
         key = c.get("/session").json()["project"]["id"]
+        scan = {"mode": "check-suites", "project": key}
+        assert c.post("/lab", json=scan).json()["modules"][0]["id"] == "python:."
+        assert (
+            c.post(
+                "/lab", json=dict(scan, check_mode="fix", selected=["python:."])
+            ).json()["verdict"]
+            == "INCONCLUSIVE"
+        )
+        assert (
+            c.post(
+                "/lab",
+                json=dict(scan, check_mode="selected", selected=["python:../outside"]),
+            ).status_code
+            == 409
+        )
         rid = act("repair", key)
         assert c.get(f"/report/{key}/{rid}").json()["run"]["verdict"] == "VERIFIED"
         assert c.get(f"/capsule/{key}/{rid}").content.startswith(b"PK")

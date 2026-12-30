@@ -68,6 +68,14 @@
 <div class="launch"><button id="pick">Choose folder</button><input type="file" id="folder" hidden webkitdirectory multiple><button id="samplePlan">Try a monorepo</button><button id="savePlan" disabled>Save checklist</button></div>
 <pre id="plan" aria-live="polite">Choose a folder to see checks grouped by directory.</pre>
 <p>Suggestions only. Confirm scripts and dependencies before running commands in trusted projects.</p>
+<details id="localGuide"><summary>Run tests and watch changes in Studio</summary>
+<p>Use the AKUMA checkout on a trusted Docker host with Python 3.11+. For Python projects you can skip the languages image.</p>
+<pre>python -m pip install .
+docker build -t akuma-runner:local containers
+docker build -f containers/languages.Dockerfile -t akuma-languages:local containers
+akuma studio --module-root ./examples/python</pre>
+<p>Replace the example path with your folder. In Studio open <b>Test center → Run all</b>. Select <b>Watch changes</b> to check saved edits or <b>Try a fix</b> to test a proposal for a failing module.</p>
+<a href="https://github.com/AmalBajpayee09/Akuma/blob/feat/akuma-v0.1/docs/TEST_CENTER.md">Setup and supported test suites ↗</a></details>
 </section>
 <section id="benchmark" class="handoff">
 <div class="eyebrow">02 / EVIDENCE</div>
