@@ -121,6 +121,39 @@ def main():
                         flush=True,
                     )
                 click("close")
+                click("source-open")
+                expect(page.get_by_label("Python source", exact=True)).to_have_count(2)
+                bundle = {
+                    "format": "akuma-source-1",
+                    "path": "pricing.py",
+                    "requirement": "ships_free should return true for 502.",
+                    "candidates": [
+                        "def ships_free(total): return total in (500,501)",
+                        "def ships_free(total): return total >= 500",
+                    ],
+                }
+                page.locator("#duelImport").set_input_files(
+                    {
+                        "name": "duel.json",
+                        "mimeType": "application/json",
+                        "buffer": json.dumps(bundle).encode(),
+                    }
+                )
+                expect(page.locator("#battleRule")).to_have_value(bundle["requirement"])
+                if os.getenv("AKUMA_TEST_BATTLE") == "1":
+                    page.locator("#startBattle").click()
+                    expect(page.locator("#battleBoard")).to_contain_text(
+                        "wins", timeout=120000
+                    )
+                    page.locator("#reveal").click()
+                    expect(page.locator("#battleBoard .winner")).to_contain_text(
+                        "Source 2"
+                    )
+                    print(
+                        "Code Duel imported both full files, verified Source 2 in Docker",
+                        flush=True,
+                    )
+                click("close")
                 click("battle-open")
                 page.set_viewport_size({"width": 390, "height": 844})
                 expect(page.locator(".player")).to_have_count(2)

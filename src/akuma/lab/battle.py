@@ -52,7 +52,6 @@ def compare(base, entries, rule, repeats=2):
     if len(set(labels)) != len(labels) or "baseline" in labels:
         raise ValueError("Choose distinct labels other than Baseline.")
     _, points = rule.generate(base)
-    probes = set(points)
     patches = {}
     rows = []
     for label, raw in entries:
@@ -68,6 +67,12 @@ def compare(base, entries, rule, repeats=2):
                 verdict="REJECTED",
                 reason="Invalid diff, no change, protected file or context mismatch.",
             )
+    return evaluate(base, patches, rows, rule, repeats, points)
+
+
+def evaluate(base, patches, rows, rule, repeats, points):
+    """Evaluate already scoped snapshots against a single frozen baseline."""
+    probes = set(points)
     image = engine.image_id()
     before = engine.trial(base, image, rule, repeats)
     tests = set(before["cases"]) - probes

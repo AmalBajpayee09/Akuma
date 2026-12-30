@@ -80,3 +80,45 @@ to the same base. Each snapshot ran twice.
 The smallest failing example for the control was 1024 bytes. This checks a
 known historical behavior on one selected module. It is not an autonomous
 model benchmark.
+
+## Code Duel with complete Python files
+
+Build the [Docker runner](LAB.md) on a dedicated Linux host. Run
+`akuma studio` and choose **Code Duel**. Select the matching project
+before opening the panel. Enter its existing relative Python path and
+paste two to eight complete replacements for that file. A model or Git
+diff is optional. Specify an independent [English expectation](ISSUES.md)
+or a Lab rule in JSON. Inspect the files before running them. Each
+replacement is limited to 128 KB and the Studio request to 300 KB.
+
+The website's **Full Python files** tab prepares a two-file comparison
+offline. Save the bundle and import it into Code Duel, or use the CLI.
+The sample replacements both handle 499, 500 and 501. The extra check
+at 502 catches the version that only accepts 500 and 501.
+
+    akuma duel source-duel.json --base examples/python --out results.json
+
+Use a new output path. The CLI keeps candidate order. Studio shuffles
+entries and lets you reveal the names after scoring. The website's
+report viewer displays imported scores and cannot authenticate them.
+Bundles include full source code. Inspect reports for private data.
+
+## GitHub PRs on the same baseline
+
+Use two distinct URLs from a single repository, or one URL and a local
+replacement for an existing file. Replace the placeholders with real
+values. The CLI can use GH_TOKEN for read access. No comments are posted.
+
+    akuma duel --pr https://github.com/OWNER/REPO/pull/1 --pr https://github.com/OWNER/REPO/pull/2 --requirement "eligible should return true for 3." --out review.json
+
+    akuma duel --pr https://github.com/OWNER/REPO/pull/1 --alternative my_fix.py --source-path package/limits.py --requirement "eligible should return true for 3." --out review.json
+
+The two PRs must share the same base SHA and indexed base snapshot. See
+`pull_requests` in the JSON for URLs and revisions. Repeat `--include`
+to select a narrower scope including imports and existing tests.
+The runner uses indexed Python modules. Source additions, removals
+and renames within scope are rejected. Protected test and configuration
+changes are listed under `ignored_test_changes` and excluded from scoring.
+Check those changes separately with PR Judge. Only compare trusted code
+in isolated environments. A winning result covers the selected cases.
+Exit 0 indicates one or more winners, 1 no winner and 2 a setup error.

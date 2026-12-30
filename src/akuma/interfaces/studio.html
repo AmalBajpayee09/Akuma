@@ -1022,11 +1022,11 @@
       }
       setInterval(pollBranch,45000);
       const runButtons = () =>
-        `<div class="actions">${watchedKey()?btn("issue-open","Reproduce issue","replay")+btn("battle-open","Agent Battles","branch")+btn("bot-settings","GitHub automation","git")+btn("watch-branch",watching===watchedKey()?"Stop watching":"Watch pushes"):""}${btn("analyze", "Run tests", "play", "", !!state.busy)}${btn("repair", p?.demo ? "Run sample fix" : "Find & fix", "repair", "primary", !!state.busy || !p?.repair)}</div>`;
+        `<div class="actions">${watchedKey()?btn("issue-open","Reproduce issue","replay")+btn("source-open","Code Duel","branch")+btn("battle-open","Agent Battles","branch")+btn("bot-settings","GitHub automation","git")+btn("watch-branch",watching===watchedKey()?"Stop watching":"Watch pushes"):""}${btn("analyze", "Run tests", "play", "", !!state.busy)}${btn("repair", p?.demo ? "Run sample fix" : "Find & fix", "repair", "primary", !!state.busy || !p?.repair)}</div>`;
       const intro =
         () => `<section class="hero">${$("art").innerHTML}<div class="copy"><div class="mini">Interactive sample</div><h1>Break it. Fix it.<br>Prove it.</h1><p>Free shipping fails at exactly ₹500. Watch Akuma reproduce the bug, test a patch and replay the result.</p>${runButtons()}</div></section>
 <div class="grid"><div class="card"><div class="row pad"><span class="badge">${icon("book")}</span><div><h3>pricing.py</h3><small>Shipping rule · Python</small></div><span class="push pill">Read only</span></div><pre><span><small>1    </small><b class="kw">def</b> ships_free(total):</span><span><small>2    </small>    <span style="display:inline;padding:0;color:#b8cda6">"""Shipping is free from 500 inclusive."""</span></span><span class="minus"><small>3    </small>    <b class="kw">return</b> total &gt; <b class="num">500</b></span></pre><div class="pad"><b>Try it without a GitHub account</b><p>This sample runs real tests against bundled code with a reviewed patch. Your files stay untouched.</p></div></div>
-<div class="card pad"><h2>How verification works</h2><div class="actions">${btn("issue-open","Reproduce issue","replay")}${btn("battle-open","Agent Battles","branch")}<a class="btn" href="/?lens=1" target="_blank" rel="noopener noreferrer">Open Diff Lens ↗</a></div>${act("<b>Reproduce</b><p>Confirm the same failure twice.</p>", "1")}${act("<b>Repair</b><p>Test the change on a fresh copy.</p>", "2")}${act("<b>Replay</b><p>Verify the patch again without AI.</p>", "3")}</div></div>`;
+<div class="card pad"><h2>How verification works</h2><div class="actions">${btn("issue-open","Reproduce issue","replay")}${btn("source-open","Code Duel","branch")+btn("battle-open","Agent Battles","branch")}<a class="btn" href="/?lens=1" target="_blank" rel="noopener noreferrer">Open Diff Lens ↗</a></div>${act("<b>Reproduce</b><p>Confirm the same failure twice.</p>", "1")}${act("<b>Repair</b><p>Test the change on a fresh copy.</p>", "2")}${act("<b>Replay</b><p>Verify the patch again without AI.</p>", "3")}</div></div>`;
       function historyView() {
         return `<div class="row space top"><h1>Run history</h1>${runButtons()}</div><div class="card">${state.runs.map((r) => `<button class="entry row" data-a="view" data-id="${esc(r.run_id)}">${icon("clock")}<div>${mode(r)} · <code>${file(r)}</code><br><small>${stampTime(r)}</small></div><div class="push">${badge(status(r))}</div></button>`).join("") || '<div class="pad">No runs yet for this snapshot.</div>'}</div>`;
       }
@@ -1410,7 +1410,7 @@ assert ships_free(500) == True</pre>
           $("issueBooking").onclick=()=>run("booking");
         }
       }
-      function battlePanel() {
+      function battlePanel(full=false) {
         const project = p.id;
         const rule = p.demo ? '{"target":"pricing.ships_free","kind":"at_least","boundary":500,"radius":8}' : "";
         const sample = expr => p.demo ? `--- a/pricing.py
@@ -1419,15 +1419,18 @@ assert ships_free(500) == True</pre>
 -    return total > 500
 +    return total ${expr}
 ` : "";
-        show("Agent Battles", `<div class="duel lab">
+        show(full?"Code Duel":"Agent Battles", `<div class="duel lab">
           <div id="battleForm">
             <small>${esc(p.name)} · Python · Local Docker</small>
             <h2>Which fix survives the extra checks?</h2>
             <p>${p.demo ? "Both sample fixes pass the shipping tests. See what happens above ₹501." : "Submit 2–8 patches against this snapshot. Each gets the same original tests and rule."} Only patch letters appear until you reveal names. No model calls.</p>
+            ${full?`<label class="stack">Import a Patch Duel source bundle<input type="file" id="duelImport" accept=".json"></label>
+              <label class="stack">Existing Python source path<input id="duelPath" value="${p.demo?"pricing.py":""}" placeholder="package/module.py"></label>
+              <p>Paste complete replacements for this file. Inspect every entry before running it on a dedicated Docker host. Importing a bundle replaces the entries below.</p>`:""}
             <div id="players"></div>
             <div class="row space"><button id="addPlayer">+ Add patch</button><small id="capacity"></small></div>
-            <label class="stack">Independent rule · JSON<textarea rows="3" spellcheck="false" id="battleRule" placeholder='{"target":"module.function","kind":"absolute"}'>${esc(rule)}</textarea></label>
-            <p>Use existing Python files and trusted requirements. Two runs per snapshot. Each diff ≤128 KB. Total request ≤300 KB.</p>
+            <label class="stack">${full?"English expectations or JSON rule":"Independent rule · JSON"}<textarea rows="3" spellcheck="false" id="battleRule" placeholder='{"target":"module.function","kind":"absolute"}'>${esc(rule)}</textarea></label>
+            <p>Use existing Python files and trusted requirements. Two runs per snapshot. Each entry ≤128 KB. Total request ≤300 KB.</p>
             <div id="battleError" role="alert"></div>
             <button id="startBattle" class="primary wide">Shuffle &amp; test patches →</button>
           </div>
@@ -1444,8 +1447,8 @@ assert ships_free(500) == True</pre>
           const node=document.createElement("div");
           node.className="player";
           node.innerHTML=`<div class="row"><input aria-label="Agent name" placeholder="Agent or author" maxlength="48" value="${esc(name)}"><button aria-label="Remove patch" class="ghost">${icon("x")}</button></div>
-            <textarea aria-label="Unified diff" rows="5" spellcheck="false" placeholder="Paste a unified diff…">${esc(patch)}</textarea>
-            <input type="file" aria-label="Load patch" accept=".patch,.diff,.txt">`;
+            <textarea aria-label="${full?"Python source":"Unified diff"}" rows="5" spellcheck="false" placeholder="${full?"Paste the whole Python file…":"Paste a unified diff…"}">${esc(patch)}</textarea>
+            <input type="file" aria-label="Load patch" accept="${full?".py,.txt":".patch,.diff,.txt"}">`;
           node.oninput=()=>{error.textContent=""};
           node.querySelector("button").onclick=()=>{node.remove();update()};
           const file=node.querySelector('[type="file"]');
@@ -1464,8 +1467,25 @@ assert ships_free(500) == True</pre>
           players.append(node);
           update();
         }
-        add(p.demo?"Inclusive":"",sample(">= 500"));
-        add(p.demo?"Two values":"",sample("in (500, 501)"));
+        const example=expr=>full&&p.demo?"def ships_free(total):\n    return total "+expr+"\n":sample(expr);
+        add(p.demo?"Inclusive":"",example(">= 500"));
+        add(p.demo?"Two values":"",example("in (500, 501)"));
+        if(full)$("duelImport").onchange=async event=>{
+          const file=event.target.files[0];
+          if(!file)return;
+          event.target.value="";
+          try{
+            if(file.size>300000)throw Error();
+            const d=JSON.parse(await file.text());
+            if(d.format!=="akuma-source-1"||typeof d.path!=="string"||typeof d.requirement!=="string"||
+              !Array.isArray(d.candidates)||d.candidates.length<2||d.candidates.length>8||
+              d.candidates.some(x=>typeof x!=="string"||!x.trim()||new Blob([x]).size>128000))throw Error();
+            $("duelPath").value=d.path;
+            $("battleRule").value=d.requirement;
+            players.replaceChildren();
+            d.candidates.forEach((text,i)=>add("Source "+(i+1),text));
+          }catch{error.textContent="Choose a valid AKUMA source bundle under 300 KB."}
+        };
         $("addPlayer").onclick=()=>add();
         function edit(){
           form.hidden=false;
@@ -1481,13 +1501,13 @@ assert ships_free(500) == True</pre>
           }));
           if(entries.some(e=>!e.name || !e.patch.trim() || new Blob([e.patch]).size>128000) ||
               new Set(entries.map(e=>e.name.toLowerCase())).size!==entries.length){
-            error.textContent="Use distinct agent names and supply a diff up to 128 KB for every entry.";return;
+            error.textContent="Use distinct agent names and supply up to 128 KB of content for every entry.";return;
           }
           for(let i=entries.length-1;i>0;i--){
             const j=Math.floor(Math.random()*(i+1));
             [entries[i],entries[j]]=[entries[j],entries[i]];
           }
-          const body={mode:"battle",project,rule:$("battleRule").value,submissions:entries.map(e=>e.patch)};
+          const body={mode:full?"source-duel":"battle",source:full?$("duelPath").value:"",project,rule:$("battleRule").value,submissions:entries.map(e=>e.patch)};
           if(!body.rule.trim() || new Blob([JSON.stringify(body)]).size>300000){
             error.textContent="Provide a rule and keep the encoded request under 300 KB.";return;
           }
@@ -1879,6 +1899,7 @@ assert ships_free(500) == True</pre>
         const a = b.dataset.a;
         try {
           if(a==="issue-open")return issuePanel();
+          if(a==="source-open")return battlePanel(true);
           if(a==="battle-open")return battlePanel();
           if(a==="bot-settings")return await automationPanel();
           if(a==="watch-branch"){

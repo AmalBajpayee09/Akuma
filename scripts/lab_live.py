@@ -7,7 +7,7 @@ from pathlib import Path
 
 from upstream import CASES, fetch, prepare
 
-from akuma.lab import battle, engine, issues, judge, tools
+from akuma.lab import battle, duel, engine, issues, judge, tools
 
 
 def main():
@@ -123,6 +123,31 @@ def main():
         joint["before"]["passed"],
         joint["after"]["passed"],
         joint["after"]["total"],
+        flush=True,
+    )
+    # Historical PR versus a deliberately incomplete one-file replacement.
+    alternative = (
+        base[name]
+        .decode()
+        .replace(
+            "if abs_bytes <= next_size:",
+            "if abs_bytes < next_size or (abs_bytes == next_size and abs_bytes != 1024):",
+        )
+    )
+    duel_report = duel.pull_requests(
+        ["https://github.com/mahmoud/boltons/pull/403"],
+        rule.model_dump_json(),
+        list(CASES[0][2]),
+        (name, alternative),
+    )
+    assert duel_report["pull_requests"][0]["base_sha"] == source["base_sha"]
+    assert duel_report["pull_requests"][0]["head_sha"] == source["head_sha"]
+    assert duel_report["winners"] == ["A"]
+    print(
+        "PR 403 versus partial source",
+        duel_report["outcome"],
+        duel_report["winners"],
+        duel_report["candidates"][1]["counterexample"]["smallest"]["input"],
         flush=True,
     )
     code_only = {**base, "boltons/strutils.py": head["boltons/strutils.py"]}

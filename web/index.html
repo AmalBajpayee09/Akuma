@@ -9,6 +9,8 @@
 <h1>Two fixes. <em>Which holds up?</em></h1>
 <p>Compare two patches against your rule. Find the input that exposes a mistake.</p>
 </section>
+<div class="modes"><button id="logicMode" aria-pressed="true">Integer rules</button><button id="sourceMode" aria-pressed="false">Full Python files</button></div>
+<div id="logicPane">
 <div class="presets" id="presets"><button data-index="0" aria-pressed="true">Free shipping</button><button data-index="1">Seat limits</button><button data-index="2">Retry budget</button><button data-index="3">Both wrong</button><div class="grow"></div><button id="open">Open duel</button><input type="file" id="file" accept=".json" hidden></div>
 <section class="arena">
 <div class="editor">
@@ -36,5 +38,27 @@
 <p id="msg" role="status"></p>
 </section>
 <p id="stale" hidden>Inputs changed. Compare again to refresh the evidence.</p>
-<footer>Runs in this browser. No source execution or code upload. Results cover the entered predicates only. Verify your project with <a href="https://github.com/AmalBajpayee09/Akuma/blob/feat/akuma-v0.1/docs/LAB.md">AKUMA Lab</a>. Review exports before sharing.</footer>
-</main><script src="duel.js"></script><script src="ui.js"></script></body></html>
+</div>
+<section id="sourcePane" hidden>
+<div class="heading"><h2>Prepare a local Code Duel</h2><button id="restoreSource">Reset example</button></div>
+<p>Paste two complete replacements for one file. This page packages your code locally. AKUMA runs the tests in Docker on your machine.</p>
+<div class="sourceMeta"><label>File in your project<input id="sourcePath" spellcheck="false" value="pricing.py"></label>
+<label>Expected behaviour · English or AKUMA JSON<textarea id="expectation" rows="2" spellcheck="false">ships_free should return true for 502.</textarea></label></div>
+<div class="sourceCols">
+<label><strong>A</strong> Replacement file<textarea spellcheck="false" id="sourceA" rows="7">def ships_free(total):
+    return total in (500, 501)</textarea></label>
+<label><strong class="b">B</strong> Replacement file<textarea spellcheck="false" id="sourceB" rows="7">def ships_free(total):
+    return total >= 500</textarea></label>
+</div>
+<div class="heading"><button class="primary" id="bundle">Save source bundle</button><span id="sourceStatus" role="status">Contains your code. Keep it private.</span></div>
+<div class="handoff"><h2>Run it on your machine</h2>
+<p>Open <b>AKUMA Studio → Code Duel</b> on the matching project, import the bundle, review both files and start the comparison. The example works with the shipping sample.</p>
+<p>Or run this from the AKUMA checkout with the bundle in that directory. Replace <code>examples/python</code> for your own project.</p>
+<pre>akuma duel source-duel.json --base examples/python --out results.json</pre>
+<a href="https://github.com/AmalBajpayee09/Akuma/blob/feat/akuma-v0.1/docs/BATTLES.md">Setup and PR comparison guide</a></div>
+<div class="handoff"><h2>Inspect local results</h2>
+<p>Load JSON from the CLI or Studio. This viewer shows reported scores without rechecking their authenticity.</p>
+<button id="reportOpen">Open report</button><input hidden type="file" id="reportFile" accept=".json"><div id="reportResult" aria-live="polite"></div></div>
+</section>
+<footer>Runs in this browser. No source execution or code upload. Verify your project with <a href="https://github.com/AmalBajpayee09/Akuma/blob/feat/akuma-v0.1/docs/LAB.md">AKUMA Lab</a>. Review exports before sharing.</footer>
+</main><script src="duel.js"></script><script src="ui.js"></script><script src="source.js"></script></body></html>

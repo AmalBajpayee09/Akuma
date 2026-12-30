@@ -385,6 +385,7 @@ def lens(
 def register(app):
     from akuma.lab.automation import install_checks, watch
     from akuma.lab.battle import battle
+    from akuma.lab.duel import duel
 
     for func in (
         lens,
@@ -397,6 +398,7 @@ def register(app):
         verify_module,
         arena,
         battle,
+        duel,
         impact,
         issue,
         describe,

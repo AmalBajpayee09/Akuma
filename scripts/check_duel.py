@@ -1,5 +1,6 @@
 """Exercise the offline website and optionally verify exported cases in Docker."""
 
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -7,7 +8,7 @@ from pathlib import Path
 from build_duel import ROOT, build
 from playwright.sync_api import expect, sync_playwright
 
-from akuma.lab import engine
+from akuma.lab import duel, engine
 from akuma.lab.patch import apply
 
 
@@ -66,6 +67,33 @@ def main():
         for i in range(4):
             page.click(f'[data-index="{i}"]')
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.click("#sourceMode")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.fill("#sourcePath", "../bad.py")
+        page.click("#bundle")
+        expect(page.locator("#sourceStatus")).to_contain_text("relative")
+        page.click("#restoreSource")
+        bundle = duel.Bundle.model_validate_json(download("bundle"))
+        assert bundle.path == "pricing.py" and len(bundle.candidates) == 2
+        fake = {
+            "feature": "source-duel",
+            "outcome": "WINNER",
+            "target": "pricing.ships_free",
+            "baseline": {"label": "baseline", "verdict": "FAIL"},
+            "candidates": [
+                {"label": "A", "verdict": "FAIL"},
+                {"label": "B", "verdict": "PASS"},
+            ],
+        }
+        page.locator("#reportFile").set_input_files(
+            {
+                "name": "result.json",
+                "mimeType": "application/json",
+                "buffer": json.dumps(fake).encode(),
+            }
+        )
+        expect(page.locator("#reportResult")).to_contain_text("WINNER")
+        page.click("#logicMode")
         assert not errors, errors
         page.get_by_text("Diff Lens", exact=True).first.click()
         expect(page.locator("#pivot")).to_have_text("total = 500")
@@ -76,6 +104,11 @@ def main():
         )
     if "--docker" in sys.argv:
         base = engine.read(ROOT / "examples/python")
+        report = duel.evaluate_bundle(base, bundle)
+        assert report["winners"] == ["B"] and report["candidates"][0]["counterexample"][
+            "smallest"
+        ]["input"] == [502]
+        print("Full-file bundle tested in Docker, B wins at 502", flush=True)
         image = engine.image_id()
         for path, expected in [
             ("lab/incorrect.diff", "FAIL"),

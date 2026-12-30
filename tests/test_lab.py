@@ -1101,3 +1101,62 @@ def test_pattern_wrapper_renames(tmp_path, monkeypatch):
     next_run, plans = recall(("amount", "twice", "cost"))
     assert next_run.report["lookup"] == "structural"
     assert "cost * 2" in plans[0][0]
+
+
+def test_full_source_duel_cli(laboratory, tmp_path):
+    for name, raw in BASE.items():
+        (tmp_path / name).write_bytes(raw)
+    bundle = tmp_path / "duel.json"
+    data = {
+        "format": "akuma-source-1",
+        "path": "value.py",
+        "requirement": "eligible should return true for 3.\neligible should return true for 4.",
+        "candidates": [
+            "def eligible(x): return x == 3",
+            "def eligible(x): return x >= 3\r\n",
+        ],
+    }
+    bundle.write_text(json.dumps(data))
+    args = ["duel", str(bundle), "--base", str(tmp_path)]
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.output)
+    assert report["winners"] == ["B"]
+    assert report["candidates"][0]["counterexample"]["smallest"]["input"] == [4]
+    assert report["candidates"][1]["score"] == {"tests": 1, "probes": 2}
+    assert (tmp_path / "value.py").read_bytes() == BASE["value.py"]
+    for path in ("test_value.py", "../value.py", "missing.py"):
+        bundle.write_text(json.dumps({**data, "path": path}))
+        assert CliRunner().invoke(app, args).exit_code == 2
+
+
+def test_pull_request_duels_freeze_tests(laboratory, monkeypatch):
+    from akuma.lab import duel
+
+    urls = ["https://github.com/org/project/pull/" + str(i) for i in [1, 2]]
+    proposed = {**apply(BASE, FIX), "test_value.py": b"def test_fake(): assert False\n"}
+    partial = {**BASE, "value.py": b"def eligible(x): return x==3\n"}
+
+    def fetch(url, include, allow_token):
+        return (
+            BASE,
+            proposed if url == urls[0] else partial,
+            {"base_sha": "b" * 40, "url": url},
+        )
+
+    monkeypatch.setattr(judge, "remote", fetch)
+    report = duel.pull_requests(urls, RULE.model_dump_json())
+    assert report["winners"] == ["A"]
+    assert report["candidates"][0]["ignored_test_changes"] == ["test_value.py"]
+    assert report["tests"] == 1 and report["pull_requests"][1]["url"] == urls[1]
+    with pytest.raises(duel.Problem):
+        duel.pull_requests([urls[0], urls[0] + "/"], "")
+    with pytest.raises(duel.Problem):
+        duel.pull_requests([urls[0], urls[1].replace("org/", "other/")], "")
+    monkeypatch.setattr(
+        judge,
+        "remote",
+        lambda url, *a, **kw: (BASE, proposed, {"base_sha": url[-1] * 40}),
+    )
+    with pytest.raises(duel.Problem):
+        duel.pull_requests(urls, "")

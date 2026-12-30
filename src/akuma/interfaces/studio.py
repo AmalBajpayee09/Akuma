@@ -331,6 +331,7 @@ class Experiment(BaseModel):
         "impact",
         "issue",
         "battle",
+        "source-duel",
         "counterexample",
         "judge",
         "timeline",
@@ -520,6 +521,18 @@ def routes(app, studio):
                     return dict(poly.judge(a, b, job.language), source=source)
                 return dict(judge.judge(a, b), source=source)
             base = engine.read(project.workspace.root)
+            if job.mode == "source-duel":
+                from akuma.lab.duel import Bundle, evaluate_bundle
+
+                return evaluate_bundle(
+                    base,
+                    Bundle(
+                        format="akuma-source-1",
+                        path=job.source.strip(),
+                        requirement=job.rule,
+                        candidates=job.submissions or [],
+                    ),
+                )
             if job.mode == "replay-passport":
                 return tools.replay(base, json.loads(job.record))
             rule = (

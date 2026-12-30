@@ -740,3 +740,13 @@ The standalone bundle includes Diff Lens. Checked 3,136 compound examples,
 offline Chromium interactions and the narrow layout. Deployed an owner-only
 static preview. No public release, tag or package publication. The hosted
 browser job also runs the generated checks against two controlled patches.
+
+### Full-file Code Duel · 30 December 2026 IST
+
+Resumed at 563be38 matching origin. Added a full-source bundle, Studio
+import and blind scoring, plus CLI comparisons of same-base PRs or one
+PR against a local replacement. The offline website prepares bundles and
+displays imported results. Four focused tests passed including mocked PR
+snapshots. Local browser checks passed for both UIs. Added hosted Docker
+checks for a full-file duel and Boltons PR 403 versus a deliberately
+incomplete replacement on selected files. No upstream changes or release.

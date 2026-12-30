@@ -8,6 +8,11 @@ Try [Patch Duel](docs/PATCH_DUEL.md) from this checkout. Compare two integer pre
 
 Open the printed HTML file. For source patches and real test runs, see [Agent Battles](docs/BATTLES.md).
 
+**Already have two complete Python fixes?** Open Studio → Code Duel and
+paste both files. Compare them on the same original tests and your own
+expectations. The CLI also supports a GitHub PR against a local file or
+two PRs sharing the same base. [Try Code Duel](docs/BATTLES.md#code-duel-with-complete-python-files).
+
 **Which input changes the result of your pull request?**
 
 [Download Diff Lens](https://github.com/AmalBajpayee09/Akuma/raw/refs/heads/feat/akuma-v0.1/src/akuma/interfaces/lens.html) · [How it works](docs/DIFF_LENS.md)
