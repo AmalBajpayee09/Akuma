@@ -175,7 +175,7 @@ class Studio:
     ):
         self.allow_action = allow_action or []
         self.checks = None
-        self.marked_files = None
+        self.marked_files = {}
         self.module_root = module_root.resolve(strict=True) if module_root else None
         self.app_origin = app_origin
         self.ghost_auth = ghost_auth
@@ -414,22 +414,23 @@ def routes(app, studio):
             if job.mode == "dependencies":
                 from akuma.core.models import digest
                 from akuma.lab.affected import review
+                from akuma.lab.poly import read
 
                 root = studio.module_root or project.workspace.root
                 action = job.dependency_action
                 try:
-                    files = engine.read(root)
+                    files = read(root, job.language)
                     changed = job.selected or []
                     if action in ("mark", "diff"):
                         if not studio.module_root:
                             raise Problem("Start Studio with --module-root PATH.")
                         now = {k: digest(v) for k, v in files.items()}
                         if action == "mark":
-                            studio.marked_files = now
+                            studio.marked_files[job.language] = now
                             return {
                                 "message": f"Remembered {len(now)} indexed files. Save an edit and choose Find saved edits."
                             }
-                        before = studio.marked_files
+                        before = studio.marked_files.get(job.language)
                         if before is None:
                             raise Problem("Remember current files before editing.")
                         changed = sorted(
@@ -451,11 +452,12 @@ def routes(app, studio):
                         changed,
                         run=execute,
                         compare=action == "compare",
+                        language=job.language,
                         files=files,
                     )
                 except (ValueError, OSError, RecursionError) as exc:
                     raise Problem(
-                        "Check the Python checkout, graph limits and Docker image. Use 1–128 relative changes."
+                        "Check the module, graph limits and Docker image. Use 1–128 relative changes."
                     ) from exc
             if job.mode == "check-suites":
                 from akuma.lab.mono import Session

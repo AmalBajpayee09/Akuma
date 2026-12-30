@@ -158,6 +158,28 @@ def main():
                 print(
                     "Dependency paths, mobile layout, JSON and stale execution guard passed"
                 )
+                (root / "price.js").write_text("exports.price=5")
+                (root / "cart.test.js").write_text('require("./price")')
+                (root / "other.test.js").write_text("")
+                page.select_option("#depLanguage", "javascript")
+                page.click("#depDiff")
+                expect(page.locator("#depStatus")).to_contain_text(
+                    "Remember current files"
+                )
+                page.click("#depMark")
+                expect(page.locator("#depStatus")).to_contain_text("Remembered")
+                (root / "price.js").write_text("exports.price=6")
+                page.click("#depDiff")
+                expect(page.locator("#depResults")).to_contain_text(
+                    "price.js → cart.test.js"
+                )
+                expect(page.locator("#depStatus")).to_contain_text(
+                    "1/2 test files linked"
+                )
+                page.select_option("#depLanguage", "go")
+                expect(page.locator("#depResults")).to_be_empty()
+                expect(page.locator("#depPaths")).to_have_value("")
+                print("Native dependency selection and separate baselines passed")
                 assert not errors, errors
                 browser.close()
                 print("Test center mobile scan, selection and evidence passed")

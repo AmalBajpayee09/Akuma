@@ -1,9 +1,29 @@
-"""Run a quick Python check and optionally audit it against a full snapshot."""
+"""Run a quick module check and optionally audit it against a full snapshot."""
 
 from pathlib import Path
 
+from akuma.intelligence import native
 from akuma.intelligence.graph import analyze
-from akuma.lab import engine
+from akuma.lab import engine, languages, poly
+
+
+def trial(files, language, image, targets):
+    if language == "python":
+        return engine.trial(files, image, targets=targets)
+    result = languages.check(files, language, image, targets=targets)
+    first = result["runs"][0]
+    result.update(
+        cases=first.get("cases", {}),
+        passed=first.get("passed", 0),
+        reason=first.get("reason"),
+    )
+    if not result["cases"] or result["verdict"] == "INCONCLUSIVE":
+        result["reason"] = (
+            result["reason"] or "Unstable runs or incomplete case identities"
+        )
+        if result["verdict"] != "FAIL":
+            result["verdict"] = "INCONCLUSIVE"
+    return result
 
 
 def outcome(result):
@@ -16,9 +36,18 @@ def outcome(result):
     }
 
 
-def review(root: Path, changed, run=False, compare=False, expected=None, *, files=None):
+def review(
+    root: Path,
+    changed,
+    run=False,
+    compare=False,
+    expected=None,
+    *,
+    files=None,
+    language="python",
+):
     if files is None:
-        files = engine.read(root)
+        files = poly.read(root, language)
     snapshot = engine.fingerprint(files)
     if expected and expected != snapshot:
         raise ValueError("snapshot changed")
@@ -26,16 +55,33 @@ def review(root: Path, changed, run=False, compare=False, expected=None, *, file
         "feature": "affected",
         "snapshot": snapshot,
         "verdict": "PLAN",
-        **analyze(files, changed),
+        "language": language,
+        **(
+            analyze(files, changed)
+            if language == "python"
+            else native.analyze(files, changed, language)
+        ),
     }
     if not (run or compare):
         return report
-    image = engine.image_id()
+    image = poly.image_for(language)
     targets = report["selection"]
-    quick = engine.trial(files, image, targets=targets)
+    quick = trial(files, language, image, targets)
     report.update(image=image, quick=outcome(quick), verdict=quick["verdict"])
     if compare:
-        full = engine.trial(files, image) if targets else quick
+        full = trial(files, language, image, []) if targets else quick
+        if language != "python" and any(
+            not r["cases"] or r["verdict"] == "INCONCLUSIVE" for r in (quick, full)
+        ):
+            report.update(
+                full=outcome(full),
+                missed=None,
+                drift=None,
+                verdict="FAIL"
+                if "FAIL" in (quick["verdict"], full["verdict"])
+                else "INCONCLUSIVE",
+            )
+            return report
         missed = sorted(
             set(outcome(full)["failures"]) - set(report["quick"]["failures"])
         )

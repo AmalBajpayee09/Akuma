@@ -18,6 +18,14 @@ SUFFIXES = {
 }
 
 
+TESTS = {
+    "go": r"_test\.go$",
+    "java": r"^(?:Test.*|.*Tests?|.*TestCase)\.java$",
+    "javascript": r"\.(?:test|spec)\.[cm]?js$",
+    "typescript": r"\.(?:test|spec)\.[cm]?[jt]s$",
+}
+
+
 def snapshot(repo, language):
     root = repo.resolve(strict=True)
     if (
@@ -66,6 +74,8 @@ def snapshot(repo, language):
 DRIVER = r"""
 import os,sys,subprocess,pathlib,shutil,json,re,hashlib
 mode=sys.argv[1]
+targets=json.loads(sys.argv[2]) if len(sys.argv)>2 else None
+states=[]
 shutil.copytree('/input','/tmp/module',copy_function=shutil.copyfile)
 os.chdir('/tmp/module')
 def run(*args):
@@ -77,29 +87,44 @@ def number(regex):
     return int(match[1]) if match else 0
 if mode=='go':
     os.environ.update(GOCACHE='/build/cache',GOTMPDIR='/build',GO111MODULE='on' if os.path.isfile('go.mod') else 'off')
-    r=run('go','test','-vet=off','-count=1','-json','./...')
+    packages=sorted({'./'+str(pathlib.Path(t).parent) for t in targets}) if targets else ['./...']
+    r=run('go','test','-vet=off','-count=1','-json',*packages)
     rows=[json.loads(x) for x in r.stdout.splitlines() if x.startswith('{')]
     ids=[x['Package']+'::'+x['Test'] for x in rows if x.get('Test') and x.get('Action') in ('pass','fail','skip')]
+    states=[x['Action'] for x in rows if x.get('Test') and x.get('Action') in ('pass','fail','skip')]
     passed,failed,skipped=[sum(1 for row in rows if row.get('Action')==s and row.get('Test')) for s in ('pass','fail','skip')]
 elif mode=='java':
     jar='/usr/share/java/junit-platform-console-standalone.jar'
     if run('javac','-J-Xmx192m','-proc:none','-cp',jar,'-d','/tmp/classes',*paths('*.java')).returncode:
         sys.exit(2)
-    r=run('java','-Xmx192m','-jar',jar,'--disable-ansi-colors','--details=summary','--reports-dir=/tmp/reports','--class-path=/tmp/classes','--scan-class-path')
+    selectors=[]
+    for name in targets or ():
+        path=pathlib.Path(name)
+        package=re.search(r'(?m)^\s*package\s+([\w.$]+)\s*;',path.read_text())
+        selectors.append('--select-class='+(package[1]+'.' if package else '')+path.stem)
+    r=run('java','-Xmx192m','-jar',jar,'--disable-ansi-colors','--details=summary','--reports-dir=/tmp/reports','--class-path=/tmp/classes',*(selectors or ['--scan-class-path']))
     passed,failed,skipped=[number(r'\[\s*(\d+) tests '+s) for s in ('successful','failed','skipped')]
     from xml.etree import ElementTree
-    ids=[case.get("classname","")+"::"+case.get("name","") for report in pathlib.Path("/tmp/reports").glob("*.xml") for case in ElementTree.parse(report).iter("testcase")]
+    cases=[case for report in pathlib.Path("/tmp/reports").glob("*.xml") for case in ElementTree.parse(report).iter("testcase")]
+    ids=[case.get("classname","")+"::"+case.get("name","") for case in cases]
+    states=['fail' if case.find('failure') is not None or case.find('error') is not None else 'skip' if case.find('skipped') is not None else 'pass' for case in cases]
     skipped+=number(r'\[\s*(\d+) tests aborted')
 else:
     tests=[f for f in paths('*') if re.search(r'(?:\.test\.|\.spec\.)[cm]?[jt]s$',f)]
+    if targets: tests=[t for t in tests if t[2:] in targets]
     if not tests: sys.exit(2)
     r=run('node','--test','--test-reporter=tap',*tests)
     ids=re.findall(r"^(?:not )?ok [0-9]+ - (.+)$",r.stdout,re.M)
+    states=['fail' if f else 'pass' for f in re.findall(r"^(not )?ok [0-9]+ - ",r.stdout,re.M)]
     passed,failed,skipped=[number('^# '+s+r' (\d+)') for s in ('pass','fail','skipped')]
     skipped+=number('^# todo (\\d+)')+number('^# cancelled (\\d+)')
 verdict='FAIL' if failed else 'PASS' if passed and not skipped and not r.returncode else 'INCONCLUSIVE'
 suite=hashlib.sha256(json.dumps(sorted(ids)).encode()).hexdigest() if ids and len(ids)==passed+failed+skipped else None
-print(json.dumps(dict(suite=suite,passed=passed,failed=failed,skipped=skipped,verdict=verdict)))
+report=dict(suite=suite,passed=passed,failed=failed,skipped=skipped,verdict=verdict)
+if targets is not None:
+    valid=suite and len(ids)==len(set(ids))<=20000 and states.count('fail')==failed and states.count('pass')==passed
+    report['cases']={hashlib.sha256(k.encode()).hexdigest():v for k,v in zip(ids,states)} if valid else {}
+print(json.dumps(report))
 """
 
 
@@ -129,7 +154,18 @@ def image_id():
     return image
 
 
-def check(files, language, image):
+def check(files, language, image, *, targets=None):
+    if targets is not None and (
+        language not in TESTS
+        or len(targets) > 256
+        or sum(map(len, targets)) > 16000
+        or any(
+            k not in files or not re.search(TESTS[language], Path(k).name)
+            for k in targets
+        )
+    ):
+        raise ValueError("invalid test targets")
+    extra = [] if targets is None else [json.dumps(targets, ensure_ascii=False)]
     if (
         language not in SUFFIXES
         or not re.fullmatch("sha256:[0-9a-f]{64}", image)
@@ -164,7 +200,7 @@ def check(files, language, image):
             if language == "go":
                 argv.append("--tmpfs=/build:rw,nosuid,nodev,exec,size=220m,mode=1777")
             meta, output = execute(
-                [*argv, image, "-I", "-c", DRIVER, language], root, 150
+                [*argv, image, "-I", "-c", DRIVER, language, *extra], root, 150
             )
             if meta["exit_code"] or meta["timeout"]:
                 runs.append(

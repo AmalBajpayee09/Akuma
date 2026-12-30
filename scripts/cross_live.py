@@ -47,7 +47,25 @@ def upstream(folder):
         p.endswith("_test.go") for p in paths
     )
     assert result["verdict"] == "PASS"
-    return result
+    from akuma.lab.affected import review
+
+    audit = review(root, ["errgroup/errgroup.go"], compare=True, language="go")
+    print(
+        "impact golang/sync",
+        audit["scope"],
+        audit["matched"],
+        audit["test_files"],
+        audit["quick"]["passed"],
+        audit["full"]["passed"],
+        audit["verdict"],
+        flush=True,
+    )
+    assert audit["selection"] and "semaphore/semaphore_test.go" in audit["selection"]
+    assert (
+        audit["verdict"] == "PASS" and audit["missed"] == [] and audit["drift"] == []
+    ), audit
+    assert 0 < audit["quick"]["passed"] < audit["full"]["passed"]
+    return {**result, "impact": audit}
 
 
 def fixtures():
@@ -149,7 +167,9 @@ def exercise(root):
     cached = session.review(root, "watch")
     assert cached["cached"] == 5 and cached["executed"] == 0
     source = root / "typescript/numbers.ts"
-    source.write_bytes(source.read_bytes().replace(b"modulo + (index", b"modulo - (index"))
+    source.write_bytes(
+        source.read_bytes().replace(b"modulo + (index", b"modulo - (index")
+    )
     delta = session.review(root, "watch")
     assert delta["executed"] == 1 and delta["cached"] == 4
     assert delta["verdict"] == "FAIL"
@@ -159,7 +179,62 @@ def exercise(root):
     print("mixed workspace", result, flush=True)
     assert result["verdict"] == "PASS" and len(result["modules"]) == 5
     assert all(row == ["PASS", "CHECKS_PASSED", "BLOCK"] for row in rows.values())
-    return {"pairs": rows, "all": result, "watch": delta}
+    return {"pairs": rows, "all": result, "watch": delta, "impact": impact(root)}
+
+
+def impact(root):
+    from akuma.lab.affected import review
+
+    controls = {
+        "go": (
+            "cart.go",
+            "other/control_test.go",
+            'package other\nimport "testing"\nfunc TestControl(t *testing.T){}',
+        ),
+        "java": (
+            "Cart.java",
+            "OtherTest.java",
+            "class OtherTest { @org.junit.jupiter.api.Test void control(){} }",
+        ),
+        "typescript": (
+            "numbers.ts",
+            "other.test.ts",
+            'import test from "node:test"; test("control",()=>{});',
+        ),
+        "javascript": (
+            "cart.js",
+            "other.test.js",
+            'require("node:test")("control",()=>{throw Error("outside selection")});',
+        ),
+    }
+    audits = {}
+    for lang, (source, control, body) in controls.items():
+        module = root / lang
+        path = module / control
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(body)
+        run = review(module, [source], compare=True, language=lang)
+        print(
+            "impact",
+            lang,
+            run["scope"],
+            run["quick"]["passed"],
+            run["full"]["passed"],
+            run["verdict"],
+            run["missed"],
+            flush=True,
+        )
+        assert run["scope"] == "targeted" and run["drift"] == [], run
+        assert len(run["missed"]) == int(lang == "javascript")
+        assert run["quick"]["passed"] == (0 if lang == "typescript" else 2)
+        assert run["full"]["passed"] == run["quick"]["passed"] + int(
+            lang != "javascript"
+        )
+        assert run["verdict"] == (
+            "FAIL" if lang in ("typescript", "javascript") else "PASS"
+        )
+        audits[lang] = run
+    return audits
 
 
 def coordinated():

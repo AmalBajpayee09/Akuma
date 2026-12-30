@@ -108,6 +108,10 @@ def analyze(files, changed):
                             edges += 1
                             if edges > 60000:
                                 raise ValueError("edge limit")
+    return summarize(sources, tests, changed, reverse, reasons, edges)
+
+
+def summarize(sources, tests, changed, reverse, reasons, edges):
     previous = {k: None for k in changed if k in sources}
     queue = deque(sorted(previous))
     while queue:

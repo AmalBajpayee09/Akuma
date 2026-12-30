@@ -804,3 +804,19 @@ checks passed, including a nested Git regression and 1,000-test fanout.
 Local Chromium checked two linked suites, export and a stale plan.
 Hosted checks cover the shared-helper case, Boltons PR 403 with a control,
 Django static analysis and a controlled Django subset. No tag or release.
+
+### Five-language impact checks · 30 December 2026 IST
+
+Resumed at ec80225 matching origin. Extended What could break? and
+akuma affected to JavaScript, TypeScript, Go and Java. Added separate
+Studio baselines, bounded dependency paths and Docker selection of
+Node files, Go packages and JUnit classes. Compare repeated outcomes
+by hashed native case ID. Unreliable identities disable case comparison.
+
+Local suite passed 219 tests with one FastAPI deprecation warning.
+Chromium checked mobile selection, separate baselines and plan reset.
+Static planning on golang/sync fe3591bd linked 6 of 10 test files from
+errgroup/errgroup.go, including semaphore. Docker is unavailable locally.
+Hosted cross_live checks compare that module and four controls including
+a seeded VS Code numbers.ts regression and a failure outside JS selection.
+These are standalone module heuristics. No tag or release.

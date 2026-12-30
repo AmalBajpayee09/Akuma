@@ -387,23 +387,24 @@ def affected(
     changed: list[str] = typer.Option(..., "--changed", "-c"),
     run: bool = False,
     compare: bool = False,
+    language: str = "python",
     out: Path | None = None,
 ):
-    """Explain Python import paths. --run tests in Docker. --compare also checks the full snapshot."""
+    """Explain dependency paths. --run tests in Docker. --compare also checks the full snapshot."""
     from akuma.lab.affected import review
 
     if run or compare:
-        emit(lambda: review(repo, changed, run, compare), out)
+        emit(lambda: review(repo, changed, run, compare, language=language), out)
         return
     try:
-        data = json.dumps(review(repo, changed), indent=2)
+        data = json.dumps(review(repo, changed, language=language), indent=2)
         if out:
             with out.open("x", encoding="utf8") as stream:
                 stream.write(data + "\n")
         typer.echo(data)
     except (OSError, ValueError, RecursionError) as exc:
         raise typer.BadParameter(
-            "Check Python checkout, paths, output and graph limits"
+            "Check language, checkout, paths, output and graph limits"
         ) from exc
 
 

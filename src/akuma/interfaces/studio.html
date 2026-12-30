@@ -1624,8 +1624,14 @@ assert ships_free(500) == True</pre>
         const project=p.id;
         show("What could break?",`
           <div id="depPanel" class="stack">
-          <div class="mini">Python import graph · ${esc(state.module_root||p.name)}</div>
-          <p>Trace a file through its importers to the tests that use it. Planning reads the indexed Python checkout locally. Execution needs the Python Docker image.</p>
+          <div class="mini">Dependency paths · ${esc(state.module_root||p.name)}</div>
+          <p>Trace changes to tests in one module. Planning runs locally. Testing requires a prepared Docker image.</p>
+          <label>Module language
+            <select id="depLanguage"><option value="python">Python</option>
+            ${state.module_root?'<option value="javascript">JavaScript</option><option value="typescript">TypeScript</option><option value="go">Go</option><option value="java">Java</option>':""}
+            </select>
+          </label>
+          <small id="depHint"></small>
           <label>Changed paths · one per line
             <textarea id="depPaths" rows="3" maxlength="12000" placeholder="shop/rate.py"></textarea>
           </label>
@@ -1639,6 +1645,16 @@ assert ships_free(500) == True</pre>
         const paths=$("depPaths"),status=$("depStatus"),board=$("depResults"),panel=$("depPanel");
         if(p.demo&&!state.module_root)paths.value="pricing.py";
         paths.oninput=()=>{board.replaceChildren();status.textContent="";};
+        const lang=$("depLanguage");
+        function hint(){
+          paths.placeholder={python:"shop/rate.py",javascript:"shop/rate.js",typescript:"shop/rate.ts",go:"shop/rate.go",java:"src/Rate.java"}[lang.value];
+          $("depHint").textContent=state.module_root?({
+            python:"Python imports · pytest",javascript:"Relative imports and require · Node tests",
+            typescript:"Relative imports · Node tests",go:"Package dependencies · go test",java:"Type references · JUnit classes"
+          })[lang.value]:"Start Studio with --module-root PATH for other languages.";
+        }
+        lang.onchange=()=>{paths.value="";paths.oninput();hint();};
+        hint();
         $("depBack").onclick=suitePanel;
         function block(title,content){
           const row=document.createElement("section");
@@ -1650,23 +1666,23 @@ assert ships_free(500) == True</pre>
         }
         async function check(action,plan=null){
           const changed=plan?.changed||paths.value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
-          if(action==="plan"&&!changed.length){status.textContent="Enter a Python path first.";return;}
-          panel.querySelectorAll("button,textarea").forEach(el=>el.disabled=true);
-          status.textContent=plan?"Testing in Docker…":"Reading Python files…";
+          if(action==="plan"&&!changed.length){status.textContent="Enter a changed path first.";return;}
+          panel.querySelectorAll("button,textarea,select").forEach(el=>el.disabled=true);
+          status.textContent=plan?"Testing in Docker…":"Reading module files…";
           board.replaceChildren();
           try{
-            const result=await api("/lab",{project,mode:"dependencies",dependency_action:action,selected:changed,source:plan?.snapshot||""});
+            const result=await api("/lab",{project,mode:"dependencies",language:lang.value,dependency_action:action,selected:changed,source:plan?.snapshot||""});
             if(!panel.isConnected||!modal.open)return;
             if(result.message){status.textContent=result.message;return;}
             if(action==="diff")paths.value=result.changed.join("\n");
             const fast=result.scope==="targeted";
-            status.textContent=result.files+" Python files · "+result.edges+" import edges · "+result.matched+"/"+result.test_files+" test files linked";
+            status.textContent=result.files+" source files · "+result.edges+" dependencies · "+result.matched+"/"+result.test_files+" test files linked";
             if(result.quick){
               const evidence=(name,r)=>name+" · "+r.verdict+" · "+r.passed+" passed\n"+(r.reason||r.failures.join("\n"));
               block("Run result · "+result.verdict,evidence(fast?"Targeted":"Full",result.quick)+
-                (result.full&&fast?"\n"+evidence("Full",result.full)+"\nOnly failing in full run · "+result.missed.length+"\n"+result.missed.join("\n")+"\nOutcome differences · "+result.drift.length:""));
+                (result.full&&fast?"\n"+evidence("Full",result.full)+(result.missed===null?"\nCase comparison unavailable":"\nOnly failing in full run · "+result.missed.length+"\n"+result.missed.join("\n")+"\nOutcome differences · "+result.drift.length):""));
             }
-            block(fast?"Targeted check":"Full Python check",result.fallback.join("\n")||
+            block(fast?"Targeted check":"Full module check",result.fallback.join("\n")||
               (fast?"Fast feedback only. Compare with the full run before relying on it.":"All detected tests are linked."));
             const controls=document.createElement("div");controls.className="actions";
             function add(text,fn){
@@ -1685,7 +1701,7 @@ assert ships_free(500) == True</pre>
             board.append(controls);
             if(result.chains.length)block("Why these tests? · up to 50 paths",result.chains.map(chain=>chain.join("  →  ")).join("\n\n"));
           }catch(e){status.textContent=e.message;}
-          finally{panel.querySelectorAll("button,textarea").forEach(el=>el.disabled=false);}
+          finally{panel.querySelectorAll("button,textarea,select").forEach(el=>el.disabled=false);}
         }
         $("depPlan").onclick=()=>check("plan");
         if($("depMark")){

@@ -1,6 +1,6 @@
 # AKUMA Studio
 
-**[What could break?](docs/AFFECTED.md)** Trace a changed Python file through its importers to affected tests. Run them in Docker and compare with the full indexed Python suite. Try `akuma affected examples/python -c pricing.py` for a read-only preview.
+**[What could break?](docs/AFFECTED.md)** Trace changes to tests in Python, JavaScript, TypeScript, Go or Java. Run linked tests in Docker and compare with the full indexed module. Try `akuma affected examples/python -c pricing.py` for a read-only preview.
 
 **[Test center](docs/TEST_CENTER.md)** · Watch saved files, rerun changed and failing suites, and download a tested patch without editing the checkout.
 
