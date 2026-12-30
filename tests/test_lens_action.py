@@ -51,3 +51,30 @@ def test_push_summary():
     ]:
         with pytest.raises(ValueError):
             report(event, data, REPO, read)
+
+
+def test_large_pr_and_stale_pages():
+    calls = []
+
+    def read(path):
+        calls.append(path)
+        if "page=2" in path:
+            return FILES + [{"filename": "src/test_api.py"}]
+        if "files?" in path:
+            return [
+                {"filename": f"pkg{i}/app.py", "patch": " " * 6000} for i in range(100)
+            ]
+        return dict(PR, changed_files=102)
+
+    event = {"number": 1, "pull_request": PR}
+    msg, count, partial = report("pull_request", event, REPO, read)
+    assert partial and count == 1 and "101/102" in msg and "paths changed 1" in msg
+    assert len(calls) == 4
+    calls.clear()
+    with pytest.raises(ValueError, match="Revision changed"):
+        report(
+            "pull_request",
+            event,
+            REPO,
+            lambda path: read(path) if len(calls) < 3 else {"head": {"sha": "bad"}},
+        )

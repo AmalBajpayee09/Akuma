@@ -1,0 +1,17 @@
+name: Public review benchmark
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/bench_review.py --live
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: node web/duel.test.cjs

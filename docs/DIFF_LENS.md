@@ -54,8 +54,10 @@ connection and uses the workflow token. The subject repository stays
 off the runner unless another step checks it out.
 
 Open Actions, select AKUMA Diff Lens, then open the run summary. The table
-contains at most five examples from the first 100 files and 500,000 patch
-bytes. The action exposes findings (displayed count) and limited (known
+shows up to 50 examples (five per file), test-like paths and source patch
+counts. PRs page through up to 3,000 paths. Pushes check the first 100.
+Supported patches have a 500,000 byte per-file and 20 MB combined budget.
+Test paths are a naming heuristic and say nothing about test coverage. The action exposes findings (displayed count) and limited (known
 omissions or caps). A zero count or false limited flag does not establish
 full coverage. No PR comment, merge or repair is requested. If either
 revision moved during a PR check, use the latest event. A push run examines

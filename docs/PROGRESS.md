@@ -750,3 +750,11 @@ displays imported results. Four focused tests passed including mocked PR
 snapshots. Local browser checks passed for both UIs. Added hosted Docker
 checks for a full-file duel and Boltons PR 403 versus a deliberately
 incomplete replacement on selected files. No upstream changes or release.
+
+### PR scale and public evidence · 30 December 2026 IST
+
+Resumed at c3f38ba, verified against origin. Added paginated PR summaries,
+test-path hints, cumulative limits and stale-page checks. Three targeted
+tests passed. Found the expected flip in the final file of both the one-file
+and 3,000-file synthetic runs. Added a read-only hosted replay for two
+historical PRs. The reusable workflow pin advances after this commit.
