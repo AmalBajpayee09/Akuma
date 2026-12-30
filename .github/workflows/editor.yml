@@ -1,0 +1,35 @@
+name: VS Code editor check
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  editor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: editor
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          node prepare.cjs
+          npm install --no-save --ignore-scripts @vscode/test-electron@2.5.2 @vscode/vsce@3.6.2
+          npx --no-install vsce package --no-dependencies --out akuma.vsix
+          unzip -l akuma.vsix
+      - run: |
+          export SAMPLE="$RUNNER_TEMP/sample"
+          git init "$SAMPLE"
+          printf 'def free(total):\n    return total > 500\n' > "$SAMPLE/pricing.py"
+          git -C "$SAMPLE" add pricing.py
+          git -C "$SAMPLE" -c user.name=Example -c user.email=test@example.invalid commit -m base
+          sed -i 's/> />= /' "$SAMPLE/pricing.py"
+          xvfb-run -a node start.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AKUMA-VSIX
+          path: editor/akuma.vsix

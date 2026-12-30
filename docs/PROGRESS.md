@@ -758,3 +758,15 @@ test-path hints, cumulative limits and stale-page checks. Three targeted
 tests passed. Found the expected flip in the final file of both the one-file
 and 3,000-file synthetic runs. Added a read-only hosted replay for two
 historical PRs. The reusable workflow pin advances after this commit.
+
+### Editor, onboarding and public workspace checks · 30 December 2026 IST
+
+Pinned the action to d7b8db8 after hosted benchmark 52746768309 passed
+VS Code #246604 and Kubernetes #35274. The hosted synthetic run found
+the final-file flip at 3,000 files in 44.96 ms excluding network time.
+Added VSIX artifact and editor smoke workflow, browser-only checklist
+for 15 tool profiles, interactive benchmark, first-run guide and static
+Vercel configuration. Offline Chromium passed the folder picker,
+checklist, benchmark, mobile and export checks. Local Node passed at
+100,000 paths and the editor scanner found total = 500. The workspace
+benchmark reads upstream trees only. No tag or package release.

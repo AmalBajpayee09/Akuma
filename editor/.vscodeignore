@@ -1,0 +1,4 @@
+*.cjs
+.gitignore
+*.vsix
+node_modules/**

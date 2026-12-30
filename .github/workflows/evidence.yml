@@ -15,3 +15,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - run: node web/duel.test.cjs
+      - run: node web/workspace.test.cjs
+      - run: node scripts/bench_workspace.cjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+  static-site:
+    if: github.repository == 'AmalBajpayee09/Akuma' && github.ref == 'refs/heads/feat/akuma-v0.1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the public static site against the committed files
+        run: |
+          base="https://rawcdn.githack.com/AmalBajpayee09/Akuma/$GITHUB_SHA"
+          for file in web/index.html web/style.css web/duel.js web/ui.js web/source.js web/workspace.js src/akuma/interfaces/lens.html; do
+            curl --fail --retry 3 --retry-all-errors --max-time 20 -sS "$base/$file" -o "$RUNNER_TEMP/asset" -w '%{http_code} %{content_type} %{url_effective}\n'
+            cmp "$RUNNER_TEMP/asset" "$file"
+          done
+          echo "[Open AKUMA]($base/web/index.html)" >> "$GITHUB_STEP_SUMMARY"

@@ -9,4 +9,4 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - uses: AmalBajpayee09/Akuma@ccde05913b160337886ec3b8d702361890019f36
+      - uses: AmalBajpayee09/Akuma@d7b8db8144bbe556ec5fda3e2d9d265b85918b9d

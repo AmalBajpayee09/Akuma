@@ -3,11 +3,12 @@
 <meta name="description" content="Compare two proposed fixes against an integer rule. Find a counterexample and export regression tests, entirely in your browser.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>AKUMA · Patch Duel</title><link rel="stylesheet" href="style.css">
-</head><body><header><nav><a class="brand" href="./index.html"><svg width="38" height="36" viewBox="0 0 40 38" fill="currentColor" aria-hidden="true"><path d="M1 1 14 9 20 5 26 9 39 1 34 20 20 36 6 20ZM9 15 16 23 18 18ZM31 15 22 18 24 23Z" fill-rule="evenodd"/></svg>AKUMA</a><span class="sep"></span><b>Patch Duel</b><div class="grow"></div><a href="lens.html">Diff Lens</a><a href="https://github.com/AmalBajpayee09/Akuma/tree/feat/akuma-v0.1" rel="noreferrer">GitHub</a></nav></header>
+</head><body><header><nav><a class="brand" href="./index.html"><svg width="38" height="36" viewBox="0 0 40 38" fill="currentColor" aria-hidden="true"><path d="M1 1 14 9 20 5 26 9 39 1 34 20 20 36 6 20ZM9 15 16 23 18 18ZM31 15 22 18 24 23Z" fill-rule="evenodd"/></svg>AKUMA</a><span class="sep"></span><b>Patch Duel</b><div class="grow"></div><a href="../src/akuma/interfaces/lens.html">Diff Lens</a><a href="https://github.com/AmalBajpayee09/Akuma/tree/feat/akuma-v0.1" rel="noreferrer">GitHub</a></nav></header>
 <main>
 <section class="hero"><div class="eyebrow">AKUMA &nbsp; / &nbsp; LOCAL REVIEW LAB</div>
 <h1>Two fixes. <em>Which holds up?</em></h1>
 <p>Compare two patches against your rule. Find the input that exposes a mistake.</p>
+<div class="launch"><a href="#results" id="tour">See why 501 fails ↓</a><a href="#workspace">Check my project</a><a href="#benchmark">Run benchmark</a></div>
 </section>
 <div class="modes"><button id="logicMode" aria-pressed="true">Integer rules</button><button id="sourceMode" aria-pressed="false">Full Python files</button></div>
 <div id="logicPane">
@@ -19,7 +20,7 @@
 <label>Sample inputs<input id="tests" maxlength="500" spellcheck="false"></label>
 <div class="pair"><label><strong>A</strong> Patch A<input id="a" maxlength="500" spellcheck="false"></label>
 <label><strong class="b">B</strong> Patch B<input id="b" maxlength="500" spellcheck="false"></label></div>
-<details><summary>What can I compare?</summary><p>Enter one integer predicate per field, e.g. <code>x &gt; 1 and x &lt;= 5</code>. Use the same variable. Supports &lt;, &gt;, &lt;=, &gt;=, ==, !=, and / or, &amp;&amp; / ||. AND binds first. No parentheses, calls, floats or full diffs. For a single Git diff use <a href="lens.html">Diff Lens</a>.</p></details>
+<details><summary>What can I compare?</summary><p>Enter one integer predicate per field, e.g. <code>x &gt; 1 and x &lt;= 5</code>. Use the same variable. Supports &lt;, &gt;, &lt;=, &gt;=, ==, !=, and / or, &amp;&amp; / ||. AND binds first. No parentheses, calls, floats or full diffs. For a single Git diff use <a href="../src/akuma/interfaces/lens.html">Diff Lens</a>.</p></details>
 <button class="primary" id="run">Compare patches</button>
 <div id="error" role="alert"></div>
 </div>
@@ -60,5 +61,22 @@
 <p>Load JSON from the CLI or Studio. This viewer shows reported scores without rechecking their authenticity.</p>
 <button id="reportOpen">Open report</button><input hidden type="file" id="reportFile" accept=".json"><div id="reportResult" aria-live="polite"></div></div>
 </section>
+<section id="workspace" class="handoff">
+<div class="eyebrow">01 / YOUR WORKSPACE</div>
+<h2>What should I run here?</h2>
+<p>Choose a project folder or try the sample. AKUMA reads paths locally to spot 15 build and package tools. No file contents are read by the planner. Up to 100,000 paths.</p>
+<div class="launch"><button id="pick">Choose folder</button><input type="file" id="folder" hidden webkitdirectory multiple><button id="samplePlan">Try a monorepo</button><button id="savePlan" disabled>Save checklist</button></div>
+<pre id="plan" aria-live="polite">Choose a folder to see checks grouped by directory.</pre>
+<p>Suggestions only. Confirm scripts and dependencies before running commands in trusted projects.</p>
+</section>
+<section id="benchmark" class="handoff">
+<div class="eyebrow">02 / EVIDENCE</div>
+<h2>Can you reproduce the result?</h2>
+<p>Compare Patch Duel with an independent search over small integers. Run it in your browser, then inspect the real PR checks.</p>
+<div class="launch"><button id="measure">Run 3,136 cases</button><a href="https://github.com/AmalBajpayee09/Akuma/actions/workflows/evidence.yml">VS Code + Kubernetes runs ↗</a></div>
+<p id="score" aria-live="polite"></p>
+</section>
+<section class="handoff"><div class="eyebrow">03 / EVERYDAY REVIEW</div><h2>Take it into your workflow</h2>
+<div class="launch"><a href="https://github.com/AmalBajpayee09/Akuma/tree/feat/akuma-v0.1/editor">Install in VS Code ↗</a><a href="https://github.com/AmalBajpayee09/Akuma/blob/feat/akuma-v0.1/docs/DIFF_LENS.md#github-action">Set up automatic PR checks ↗</a></div></section>
 <footer>Runs in this browser. No source execution or code upload. Verify your project with <a href="https://github.com/AmalBajpayee09/Akuma/blob/feat/akuma-v0.1/docs/LAB.md">AKUMA Lab</a>. Review exports before sharing.</footer>
-</main><script src="duel.js"></script><script src="ui.js"></script><script src="source.js"></script></body></html>
+</main><script src="duel.js"></script><script src="ui.js"></script><script src="source.js"></script><script src="workspace.js"></script></body></html>

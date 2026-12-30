@@ -1,5 +1,7 @@
 # AKUMA Studio
 
+[Start here](docs/FIRST_REVIEW.md) · [VS Code extension](editor/README.md) · [Public benchmarks](https://github.com/AmalBajpayee09/Akuma/actions/workflows/evidence.yml)
+
 **Two fixes pass the same examples. Which one breaks at ₹501?**
 
 Try [Patch Duel](docs/PATCH_DUEL.md) from this checkout. Compare two integer predicates against your own rule, explore the smallest disagreement by absolute value and save a regression test, a PR note or a replay. The browser works offline after loading.

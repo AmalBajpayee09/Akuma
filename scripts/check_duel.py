@@ -31,6 +31,15 @@ def main():
                 page.click("#" + selector)
             return event.value.path().read_bytes()
 
+        page.click("#samplePlan")
+        expect(page.locator("#plan")).to_contain_text("pnpm test")
+        assert len(json.loads(download("savePlan"))) == 4
+        page.locator("#folder").set_input_files(str(ROOT / "examples/node"))
+        expect(page.locator("#plan")).to_contain_text("npm test")
+        page.click("#measure")
+        expect(page.locator("#score")).to_contain_text("3136 / 3136")
+        page.click("#tour")
+        expect(page.locator("#x")).to_have_value("501")
         replay = download("share")
         rule = engine.Rule.model_validate_json(download("ruleFile"))
         assert (501, True) in rule.examples

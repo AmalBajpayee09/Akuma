@@ -1,0 +1,17 @@
+{
+  "name": "akuma-review",
+  "publisher": "AmalBajpayee09",
+  "displayName": "AKUMA Diff Lens",
+  "version": "0.1.0",
+  "description": "Inspect integer boundary changes against Git HEAD without sending code away.",
+  "license": "MIT",
+  "repository": "https://github.com/AmalBajpayee09/Akuma.git",
+  "engines": {"vscode":"^1.90.0"},
+  "categories": ["Testing"],
+  "capabilities": {"untrustedWorkspaces":{"supported":false}},
+  "main":"./extension.js",
+  "contributes":{
+    "commands":[{"command":"akuma.review","title":"AKUMA: Review Saved File Against HEAD","icon":"$(beaker)"}],
+    "menus":{"editor/title":[{"command":"akuma.review","when":"resourceScheme == file && isWorkspaceTrusted","group":"navigation"}]}
+  }
+}
