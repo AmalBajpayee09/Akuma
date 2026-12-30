@@ -412,9 +412,11 @@ def register(app):
     from akuma.lab.automation import install_checks, watch
     from akuma.lab.battle import battle
     from akuma.lab.duel import duel
+    from akuma.lab.guard import guard
 
     for func in (
         affected,
+        guard,
         lens,
         install_checks,
         watch,

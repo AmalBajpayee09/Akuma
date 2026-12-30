@@ -340,6 +340,7 @@ class Experiment(BaseModel):
         "repair-module",
         "check-suites",
         "dependencies",
+        "guard",
         "monorepo",
         "mutation",
         "passport",
@@ -347,6 +348,7 @@ class Experiment(BaseModel):
         "ghost",
     ]
     language: Literal["python", "javascript", "typescript", "go", "java"] = "python"
+    guard_action: Literal["check", "status", "history", "start", "stop"] = "status"
     dependency_action: Literal["mark", "diff", "plan", "run", "compare"] = "plan"
     check_mode: Literal["scan", "all", "changed", "selected", "watch", "fix"] = "scan"
     selected: list[str] | None = None
@@ -411,6 +413,17 @@ def routes(app, studio):
             project = studio.current(job.project)
             studio.busy = dict(action=job.mode, id=uuid4().hex)
         try:
+            if job.mode == "guard":
+                from akuma.lab.guard import ERRORS, manage
+
+                if not studio.module_root:
+                    raise Problem("Start Studio with --module-root PATH.")
+                try:
+                    return manage(studio.module_root, job.language, job.guard_action)
+                except ERRORS as exc:
+                    raise Problem(
+                        "Check the selected language, module layout, worker status and Docker image."
+                    ) from exc
             if job.mode == "dependencies":
                 from akuma.core.models import digest
                 from akuma.lab.affected import review

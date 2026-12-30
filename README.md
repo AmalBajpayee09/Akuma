@@ -1,5 +1,7 @@
 # AKUMA Studio
 
+**[Diagnose workspace](docs/GUARD.md)** Run related packages together, see which failures return when each edit is removed, and download the tested patch. Background checks and history stay local.
+
 **[What could break?](docs/AFFECTED.md)** Trace changes to tests in Python, JavaScript, TypeScript, Go or Java. Run linked tests in Docker and compare with the full indexed module. Try `akuma affected examples/python -c pricing.py` for a read-only preview.
 
 **[Test center](docs/TEST_CENTER.md)** · Watch saved files, rerun changed and failing suites, and download a tested patch without editing the checkout.

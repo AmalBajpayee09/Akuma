@@ -1709,6 +1709,71 @@ assert ships_free(500) == True</pre>
           $("depDiff").onclick=()=>check("diff");
         }
       }
+      function guardPanel(project) {
+        show("Diagnose workspace",`
+          <div class="stack" id="guardPanel">
+            <div class="mini">${esc(state.module_root)}</div>
+            <p>Run linked packages together in Docker. AKUMA tries repairs in scratch copies and removes each edit in turn to see which failures return.</p>
+            <label>Shared test environment
+              <select id="guardLang"><option value="python">Python</option><option value="typescript">TypeScript</option><option value="javascript">JavaScript</option><option value="go">Go</option><option value="java">Java</option></select>
+            </label>
+            <small>Use a trusted checkout. One language per run. The last 20 reports stay on this computer. Background checks keep running after Studio closes until stopped.</small>
+            <div class="actions">
+              <button class="primary" data-guard="check">Diagnose now</button>
+              <button data-guard="history">Past checks</button>
+              <button data-guard="start">Start background checks</button>
+              <button data-guard="status">Worker status</button>
+              <button data-guard="stop">Stop worker</button>
+            </div>
+            <div role="status" id="guardLive"></div>
+            <div class="stack" id="guardResults"></div>
+            <button id="guardBack">Back to Test center</button>
+          </div>`);
+        const panel=$("guardPanel"),live=$("guardLive"),board=$("guardResults"),lang=$("guardLang");
+        function render(r){
+          const card=document.createElement("section"),title=document.createElement("h3"),info=document.createElement("pre");
+          card.className="card pad";
+          title.textContent="Checkout · "+r.verdict+(r.candidate?" / Scratch fix · "+r.candidate:"");
+          info.textContent=[new Date(r.time).toLocaleString(),r.transition,r.tests+" cases · "+r.failed+" failed · "+r.outside_scope+" outside scope (suites or files)",
+            "Modules · "+r.modules.join(", "),r.change_count?"Changed · "+r.changed.join(", "):"",
+            ...r.causes.map(c=>c.path+" · line "+c.lines.join(", ")+" → "+c.reproduced+" failures returned · "+c.prior_matches+" past matches"),r.reason].filter(Boolean).join("\n");
+          card.append(title,info);
+          if(r.patch){
+            const diff=document.createElement("pre"),save=document.createElement("button");
+            diff.textContent=r.patch;
+            save.textContent="Download scratch patch";
+            save.onclick=()=>{
+              const link=document.createElement("a");
+              link.download="akuma-guard.patch";
+              link.href=URL.createObjectURL(new Blob([r.patch],{type:"text/plain"}));
+              link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+            };
+            card.append(diff,save);
+          }
+          board.append(card);
+        }
+        async function request(action){
+          board.replaceChildren();
+          live.textContent=action==="check"?"Testing in Docker…":"Checking local worker…";
+          const controls=panel.querySelectorAll("button,select");
+          controls.forEach(el=>el.disabled=true);
+          try{
+            const data=await api("/lab",{project,mode:"guard",guard_action:action,language:lang.value});
+            if(!panel.isConnected)return;
+            if(data.state)live.textContent=data.state+(data.last_contact_seconds!=null?" · last contact "+data.last_contact_seconds+"s ago":"");
+            else{
+              const reports=data.history||[data];
+              live.textContent=reports.length?"Local evidence · checkout unchanged":"No saved checks for this language.";
+              reports.forEach(render);
+            }
+          }catch(e){live.textContent=e.message;}
+          finally{controls.forEach(el=>el.disabled=false);}
+        }
+        panel.querySelectorAll("[data-guard]").forEach(el=>el.onclick=()=>request(el.dataset.guard));
+        lang.onchange=()=>request("status");
+        $("guardBack").onclick=suitePanel;
+        request("status");
+      }
       function suitePanel() {
         const project=p.id;
         show("Test center",`
@@ -1719,7 +1784,7 @@ assert ships_free(500) == True</pre>
           <small>Python, JavaScript, TypeScript, Java and Go · standalone suites only. Run trusted projects in prepared offline Docker images.</small></div>
           <div class="actions"><button id="suiteAll" class="primary">Run all</button>
           <button id="suiteChanged">Changed + failed</button><button id="suiteSelected">Run selected</button>
-          ${state.module_root?'<button id="suiteWatch">Watch changes</button>':""}
+          ${state.module_root?'<button id="suiteWatch">Watch changes</button><button id="guardOpen">Diagnose workspace</button>':""}
           <button id="suiteSave">Export JSON</button><button id="depOpen">What could break?</button></div>
           <small id="suiteLive" role="status"></small><div id="suiteSummary"></div>
           <div id="suitePatch"></div><div id="suiteRows" class="stack"></div></div>`);
@@ -1802,6 +1867,7 @@ assert ships_free(500) == True</pre>
             }
           }
         }
+        if($("guardOpen"))$("guardOpen").onclick=()=>{stop();guardPanel(project);};
         $("depOpen").onclick=()=>{stop();dependencyPanel();};
         $("suiteAll").onclick=()=>{stop();run("all");};
         $("suiteChanged").onclick=()=>{stop();run("changed");};

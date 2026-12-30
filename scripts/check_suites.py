@@ -180,6 +180,66 @@ def main():
                 expect(page.locator("#depResults")).to_be_empty()
                 expect(page.locator("#depPaths")).to_have_value("")
                 print("Native dependency selection and separate baselines passed")
+                page.click("#depBack")
+                page.click("#guardOpen")
+                expect(page.locator("#guardLive")).to_contain_text("stopped")
+                page.click('[data-guard="history"]')
+                expect(page.locator("#guardLive")).to_contain_text("No saved checks")
+                assert page.locator("#modal").evaluate(
+                    "e=>e.scrollWidth <= e.clientWidth"
+                )
+                if "--docker" in sys.argv:
+                    helper.unlink()
+                    first = root / "cart/pricing.py"
+                    second = root / "offers/pricing.py"
+                    first.write_text("def free(x): return x > 500\n")
+                    second.write_text(
+                        "from cart.pricing import free as eligible\ndef free(x): return eligible(x) and x < 500\n"
+                    )
+                    before = (first.read_bytes(), second.read_bytes())
+                    page.click('[data-guard="check"]')
+                    expect(page.locator("#guardResults")).to_contain_text(
+                        "Scratch fix · VERIFIED", timeout=120000
+                    )
+                    with page.expect_download() as event:
+                        page.get_by_text("Download scratch patch").click()
+                    diff = event.value.path().read_text()
+                    assert "a/cart/pricing.py" in diff and "a/offers/pricing.py" in diff
+                    assert before == (first.read_bytes(), second.read_bytes())
+                    page.click('[data-guard="history"]')
+                    expect(page.locator("#guardResults")).to_contain_text(
+                        "failures returned"
+                    )
+                    expect(page.get_by_text("Download scratch patch")).to_have_count(0)
+                    print(
+                        "Joint repair verified with individual edit rollbacks and history"
+                    )
+                    first.write_text("def free(x): return x >= 500\n")
+                    second.write_text("from cart.pricing import free\n")
+                    page.click('[data-guard="start"]')
+                    try:
+                        expect(page.locator("#guardLive")).to_contain_text("starting")
+                        page.click("#guardBack")
+                        page.click("#guardOpen")
+                        for _ in range(35):
+                            page.click('[data-guard="history"]')
+                            expect(page.locator("#guardLive")).to_contain_text(
+                                "Local evidence"
+                            )
+                            if (
+                                "Checkout · PASS"
+                                in page.locator("#guardResults").inner_text()
+                            ):
+                                break
+                            page.wait_for_timeout(1000)
+                        else:
+                            raise AssertionError(
+                                "Worker never reported the repaired snapshot"
+                            )
+                    finally:
+                        page.click('[data-guard="stop"]')
+                    expect(page.locator("#guardLive")).to_contain_text("stop requested")
+                    print("Detached worker checked recovered checkout and stopped")
                 assert not errors, errors
                 browser.close()
                 print("Test center mobile scan, selection and evidence passed")

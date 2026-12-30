@@ -820,3 +820,19 @@ errgroup/errgroup.go, including semaphore. Docker is unavailable locally.
 Hosted cross_live checks compare that module and four controls including
 a seeded VS Code numbers.ts regression and a failure outside JS selection.
 These are standalone module heuristics. No tag or release.
+
+### Workspace diagnosis and background monitoring · 30 December 2026 IST
+
+Started at bec50bf matching origin. Added akuma guard and Studio's Diagnose
+workspace panel. A joint snapshot can produce a scratch diff after repeated
+runs and per-file rollback checks. A separate opt-in process checks stable
+saves. SQLite keeps the last 20 reports per path and language with recurring
+failure evidence. No model, scheduled startup or checkout edits required.
+
+Local validation passed 230 tests including 11 new Guard tests, with one
+existing TestClient warning. Mobile Chromium checked navigation, worker
+status and empty history. Wheel and sdist built, installed wheel status
+smoke passed and pip check was clean. Hosted browser coverage adds Docker
+verification of two linked Python packages, history and worker recovery.
+Local Docker unavailable. Preview scope is documented in GUARD.md.
+No tag, deployment, publication or release.

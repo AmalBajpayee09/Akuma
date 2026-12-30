@@ -59,3 +59,12 @@ Hadolint and runtime assertions are automated controls. An independent security
 review of the sandbox and host is still required for hostile workloads. There is
 no third-party audit attestation, tenant isolation or public hosting approval.
 The Python dependency checks do not cover OS packages, the daemon or model weights.
+
+## Preview scope on 30 December 2026
+
+The [workspace diagnosis](GUARD.md) preview targets trusted, self-contained
+projects using a common runner. Show the original failure and the scratch
+proposal separately. Do not claim automatic deployment, universal dependency
+resolution or enterprise isolation. The PyPI JSON lookup for akuma returned
+HTTP 404 during this check. Availability and ownership remain unconfirmed.
+Use the Git checkout installation for a preview. Version remains 0.1.0.dev1.
