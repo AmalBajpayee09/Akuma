@@ -21,9 +21,13 @@ def test_real_failure(tmp_path):
 
 def test_node(tmp_path):
     shutil.copytree("examples/node", tmp_path, dirs_exist_ok=True)
-    result, out = execute(command("npm", False, tmp_path), tmp_path, 15)
+    # Include cold npm.cmd and Node startup in the Windows integration budget.
+    timeout = 45 if sys.platform == "win32" else 15
+    result, out = execute(command("npm", False, tmp_path), tmp_path, timeout)
+    assert not result["timeout"], result
     assert result["exit_code"] == 0, result
-    assert parse_tap(out)[0].id == "sum"
+    cases = parse_tap(out)
+    assert [(case.id, case.status) for case in cases] == [("sum", "pass")]
 
 
 def test_policy(tmp_path):

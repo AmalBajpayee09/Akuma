@@ -75,3 +75,55 @@ when comparing. Without a JSON assertion only the status is checked.
 The output contains status codes, comparison outcome and verdict, omitting
 the URL, response body and expected JSON. Use a new output filename each run.
 Exit 0 indicates a match, 1 a mismatch and 2 a blocked check or write error.
+
+## Quality gates for local review and CI
+
+Use `akuma gate` to evaluate already generated reports. The gate is offline.
+Run the producer jobs separately, in a trusted environment, and check their
+exit codes. Generate fresh reports for the same checkout on each CI run.
+Report and inventory hashes identify inputs but cannot establish freshness,
+completeness or that a report belongs to a particular commit.
+
+### Try the included example
+
+From the repository root with AKUMA installed, run:
+
+```sh
+python -m pytest -q tests/test_gate.py --junitxml=.gate-tests.xml
+akuma gate --report junit:.gate-tests.xml --diff examples/inclusive.diff
+```
+
+The sample changes an integer comparison at 500. By default the report asks
+for a regression test. Repeat the second command with `--fail-on-change` to
+see exit 1. The example illustrates independent inputs. Those tests exercise
+the gate itself and do not validate the pricing change.
+
+### Configure a policy
+
+```sh
+akuma gate --report junit:tests.xml --report eslint:lint.json --max-warnings 0 --coverage coverage.json --min-coverage 80 --changed src/app.py --diff changes.diff --out review.md
+```
+
+- Repeat `--report` for any Check format, including API and Ghost results.
+  Every supplied test report needs at least one non-skipped case. ESLint alone
+  cannot satisfy the test requirement. Failures and errors always fail policy.
+- `--max-warnings` counts ESLint warnings across supplied reports.
+- `--coverage` accepts coverage.py JSON up to 2 MB. Line coverage uses
+  covered lines divided by nonzero statement count. The integer threshold
+  applies before rounding. Branch and changed-line coverage are outside this gate.
+- Repeat `--changed` for Python paths. The package graph suggests a scope
+  and explains fallbacks. The gate does not derive these paths from a diff.
+- `--diff` accepts a UTF-8 unified diff of at most 500,000 bytes with complete
+  supported source hunks. Diff Lens reports up to five integer comparison
+  changes. It cannot detect all regressions or determine intent.
+- Default Markdown shows up to 50 findings. Add `--json` for full evidence.
+  `--out` creates a new file only. Use a fresh filename in repeated runs.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Supplied evidence meets policy. No tests were run by the gate. |
+| 1 | Evidence violates policy. |
+| 2 | Missing, unusable or insufficient evidence, invalid options or output error. |
+
+Blocked takes precedence over failed. Review source paths, rule identifiers
+and test names before publishing exported reports.

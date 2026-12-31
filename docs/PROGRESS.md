@@ -957,3 +957,13 @@ across four workers. Separate checkout fixture passed three API cases and one
 Chromium browser case. The standalone Ghost demo passed both viewport sizes
 and Check imported both reports together. Node test failures now include
 exit code, timeout flag and duration. Windows suite stability is still open.
+
+## 2027-01-01 — Local quality gates (M3)
+
+Based on the M2 patch reported pushed as d2b18a6. Added an offline gate with
+test evidence, ESLint budgets, coverage.py line thresholds, Diff Lens witnesses,
+Python impact advice and Markdown/JSON output. See [Check](CHECK.md).
+Linux Python 3.12 passed 296 tests across four workers with four warnings.
+The 25 focused tests covered 148/154 statements across the two new gate
+modules. The sample pricing change identified 500 and returned exit 1 with
+the comparison policy enabled. Windows M3 validation remains open.
