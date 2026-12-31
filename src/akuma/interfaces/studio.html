@@ -1625,13 +1625,14 @@ assert ships_free(500) == True</pre>
         show("What could break?",`
           <div id="depPanel" class="stack">
           <div class="mini">Dependency paths · ${esc(state.module_root||p.name)}</div>
-          <p>Trace changes to tests in one module. Planning runs locally. Testing requires a prepared Docker image.</p>
+          <p>Trace changes across packages in one runnable workspace. Planning runs locally. Testing requires a prepared Docker image.</p>
           <label>Module language
             <select id="depLanguage"><option value="python">Python</option>
             ${state.module_root?'<option value="javascript">JavaScript</option><option value="typescript">TypeScript</option><option value="go">Go</option><option value="java">Java</option>':""}
             </select>
           </label>
           <small id="depHint"></small>
+          <label><input type="checkbox" style="width:auto" id="depPackages"> Include all tests in affected packages</label>
           <label>Changed paths · one per line
             <textarea id="depPaths" rows="3" maxlength="12000" placeholder="shop/rate.py"></textarea>
           </label>
@@ -1645,7 +1646,8 @@ assert ships_free(500) == True</pre>
         const paths=$("depPaths"),status=$("depStatus"),board=$("depResults"),panel=$("depPanel");
         if(p.demo&&!state.module_root)paths.value="pricing.py";
         paths.oninput=()=>{board.replaceChildren();status.textContent="";};
-        const lang=$("depLanguage");
+        const lang=$("depLanguage"),packages=$("depPackages");
+        packages.onchange=paths.oninput;
         function hint(){
           paths.placeholder={python:"shop/rate.py",javascript:"shop/rate.js",typescript:"shop/rate.ts",go:"shop/rate.go",java:"src/Rate.java"}[lang.value];
           $("depHint").textContent=state.module_root?({
@@ -1667,16 +1669,24 @@ assert ships_free(500) == True</pre>
         async function check(action,plan=null){
           const changed=plan?.changed||paths.value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
           if(action==="plan"&&!changed.length){status.textContent="Enter a changed path first.";return;}
-          panel.querySelectorAll("button,textarea,select").forEach(el=>el.disabled=true);
+          panel.querySelectorAll("button,textarea,select,#depPackages").forEach(el=>el.disabled=true);
           status.textContent=plan?"Testing in Docker…":"Reading module files…";
           board.replaceChildren();
           try{
-            const result=await api("/lab",{project,mode:"dependencies",language:lang.value,dependency_action:action,selected:changed,source:plan?.snapshot||""});
+            const result=await api("/lab",{project,mode:"dependencies",language:lang.value,dependency_action:action,package_scope:packages.checked,selected:changed,source:plan?.snapshot||""});
             if(!panel.isConnected||!modal.open)return;
             if(result.message){status.textContent=result.message;return;}
             if(action==="diff")paths.value=result.changed.join("\n");
             const fast=result.scope==="targeted";
             status.textContent=result.files+" source files · "+result.edges+" dependencies · "+result.matched+"/"+result.test_files+" test files linked";
+            const graph=result.package_graph;
+            if(graph){
+              block("Affected packages · "+graph.affected.length+" of "+graph.packages.length,
+                (graph.affected.join(", ")||"No indexed change")+
+                (result.fallback.length?"\nIncomplete graph · full check required":result.package_scope?"\nPackage scope · "+graph.tests.length+" test files":"\nFile scope · linked tests only"));
+              const links=Object.entries(graph.consumers).flatMap(([dep,users])=>users.map(user=>dep+" → "+user));
+              if(links.length)block("Dependency → consumer · "+links.length+" links",links.slice(0,100).join("\n")+(links.length>100?"\nSee export for all links.":""));
+            }
             if(result.quick){
               const evidence=(name,r)=>name+" · "+r.verdict+" · "+r.passed+" passed\n"+(r.reason||r.failures.join("\n"));
               block("Run result · "+result.verdict,evidence(fast?"Targeted":"Full",result.quick)+
@@ -1701,7 +1711,7 @@ assert ships_free(500) == True</pre>
             board.append(controls);
             if(result.chains.length)block("Why these tests? · up to 50 paths",result.chains.map(chain=>chain.join("  →  ")).join("\n\n"));
           }catch(e){status.textContent=e.message;}
-          finally{panel.querySelectorAll("button,textarea,select").forEach(el=>el.disabled=false);}
+          finally{panel.querySelectorAll("button,textarea,select,#depPackages").forEach(el=>el.disabled=false);}
         }
         $("depPlan").onclick=()=>check("plan");
         if($("depMark")){

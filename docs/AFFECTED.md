@@ -42,3 +42,35 @@ Python syntax trees supply imports, relative imports and package initializers. R
 Common reasons for a full run include a changed config or missing file, an uncovered change, fixture hooks, wildcard imports, recognized dynamic loading, syntax errors and excessive argument length. A fallback offers **Run full check**. The graph has a 60,000-edge budget and uses the existing inventory limits of 5,000 files, 20 MB total and 500 KB per file. Select a smaller project if indexing fails.
 
 This is static Python analysis. Import aliases at runtime, injected plugins, test discovery overrides, external dependencies, data files and generated code can defeat selection. The full comparison covers indexed Python and supported configuration only. It is not an enterprise build. Compare on a runnable Python root. Independent packages with conflicting import names may need separate checks. Test Center's five-language module watcher remains separate. File names and failure IDs can be private, so inspect exports before sharing.
+
+## Cross-package dependency graph
+
+From the repository root, try the bundled example without Docker.
+
+    akuma affected examples/package-impact -c libs/rates/tax.py --packages
+
+A change in `libs/rates` reaches `services/cart` and then `apps/shop`.
+File mode finds one linked test. Package mode includes both shop tests
+and leaves the independent admin test out. Add `--compare` with the
+Python Docker image prepared to audit the selection against all three.
+
+In Studio, open **Test center → What could break?** with the workspace
+root selected. Choose **Include all tests in affected packages** before
+tracing edits. The panel shows up to 100 dependency links. Export JSON
+for the complete `package_graph`. Its `consumers` map points from each
+dependency to its direct users. The `affected` list includes changed
+packages and their transitive consumers, including cycles. The `tests`
+list is the package candidate set. Check `scope`, `fallback` and
+`selection` for the actual execution plan. An empty selection runs the
+full indexed snapshot. Missing changes, recognized dynamic imports,
+ambiguous nested Python roots and excessive target lists force that fallback.
+
+Package boundaries are inferred from indexed paths. Go uses the containing
+directory. Other languages group by the first folder, or the first two
+under apps, services, libs, packages and src. Root files belong to a single
+group named `.`. Nested Python src layouts contribute additional import
+candidates. The graph uses each language's dependency clues above. It
+does not resolve package manager aliases, install dependencies, configure
+Python import paths or join separate build environments. Each plan covers
+one language in one runnable snapshot. Independent suite watch caches
+and repair verification keep their existing scope.

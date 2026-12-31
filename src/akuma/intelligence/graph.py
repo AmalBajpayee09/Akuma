@@ -5,6 +5,7 @@ import re
 from collections import defaultdict, deque
 from pathlib import PurePosixPath
 
+from akuma.intelligence.packages import impact
 from akuma.testing.adapters import clean
 
 
@@ -22,7 +23,7 @@ def safe_target(path):
     )
 
 
-def analyze(files, changed):
+def analyze(files, changed, *, package_scope=False):
     """Build reverse edges and one shortest witness per reachable test."""
     if not changed or len(changed) > 128 or any(not k or len(k) > 300 for k in changed):
         raise ValueError("supply 1–128 relative paths")
@@ -45,6 +46,12 @@ def analyze(files, changed):
         for k in changed
     ):
         reasons.add("Shared setup or package initialization changed")
+    # Index nested src layouts without probing the filesystem or changing sys.path.
+    layouts = defaultdict(set)
+    for path in sources:
+        if "/src/" in path:
+            base, local = path.rsplit("/src/", 1)
+            layouts[local.split("/")[0].removesuffix(".py")].add(base + "/src/")
     edges = 0
     for src in sorted(sources):
         if PurePosixPath(src).name == "conftest.py":
@@ -95,7 +102,14 @@ def analyze(files, changed):
             if len(bits) > 48:
                 raise ValueError("import depth limit")
             # Cover repository-root, src layout and module-local test imports.
-            for prefix in {"", "src/", "/".join(parent) + "/" if parent else ""}:
+            prefixes = {"", "src/", "/".join(parent) + "/" if parent else ""}
+            nested = layouts.get(bits[0], set())
+            if len(nested) > 32:
+                reasons.add("Too many possible package roots")
+                continue
+            if len(nested) > 1:
+                reasons.add("Ambiguous workspace package")
+            for prefix in prefixes | nested:
                 for i in range(1, len(bits) + 1):
                     key = prefix + "/".join(bits[:i])
                     for target in (key + ".py", packages.get(key)):
@@ -108,10 +122,11 @@ def analyze(files, changed):
                             edges += 1
                             if edges > 60000:
                                 raise ValueError("edge limit")
-    return summarize(sources, tests, changed, reverse, reasons, edges)
+    return summarize(sources, tests, changed, reverse, reasons, edges, package_scope)
 
 
-def summarize(sources, tests, changed, reverse, reasons, edges):
+def summarize(sources, tests, changed, reverse, reasons, edges, package_scope=False):
+    graph = impact(sources, tests, changed, reverse)
     previous = {k: None for k in changed if k in sources}
     queue = deque(sorted(previous))
     while queue:
@@ -145,10 +160,13 @@ def summarize(sources, tests, changed, reverse, reasons, edges):
                 queue.append(dep)
     if set(changed) - covered:
         reasons.add("At least one change has no known test path")
-    if len(hits) > 256 or sum(map(len, hits)) > 16000:
+    targets = graph["tests"] if package_scope else hits
+    if len(targets) > 256 or sum(map(len, targets)) > 16000:
         reasons.add("Selection exceeds argument budget")
-    selected = hits if not reasons and len(hits) < len(tests) else []
+    selected = targets if not reasons and len(targets) < len(tests) else []
     return {
+        "package_graph": graph,
+        "package_scope": package_scope,
         "files": len(sources),
         "edges": edges,
         "changed": changed,
