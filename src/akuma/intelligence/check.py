@@ -1,0 +1,191 @@
+"""Read-only planning and import of external observations."""
+
+import json
+from collections import Counter
+from pathlib import Path
+from typing import Literal
+from xml.etree import ElementTree as ET
+
+from pydantic import BaseModel
+
+from akuma.core.models import digest
+from akuma.intelligence.graph import analyze
+from akuma.intelligence.scan import inventory
+from akuma.testing.adapters import clean
+
+
+class Finding(BaseModel):
+    id: str
+    state: Literal["passed", "failure", "error", "skipped", "warning"]
+    path: str | None = None
+    line: int | None = None
+
+
+class Evidence(BaseModel):
+    tool: Literal["eslint", "junit"]
+    sha256: str
+    findings: list[Finding]
+    provenance: Literal["external"] = "external"
+    freshness: Literal["unknown"] = "unknown"
+
+
+def require(condition):
+    if not condition:
+        raise ValueError("Invalid or unsupported evidence")
+
+
+def local(root, name):
+    require(isinstance(name, str) and name.strip() and len(name) <= 1024)
+    path = Path(name)
+    require(".." not in path.parts and (not path.drive or path.is_absolute()))
+    # Reject foreign drive / UNC paths before filesystem access.
+    require(not name.startswith(("//", "\\\\")) and ":" not in name[len(path.drive) :])
+    require("\\" not in name or path.drive or Path("a\\b").name == "b")
+    path = root / path
+    path.relative_to(root)
+    require(not path.is_symlink() and path.resolve(strict=True).is_relative_to(root))
+    require(path.is_file())
+    return path
+
+
+def read(path, limit):
+    with path.open("rb") as stream:
+        data = stream.read(limit + 1)
+    require(len(data) <= limit)
+    return data
+
+
+def eslint(root, data):
+    rows = json.loads(data.decode("utf-8-sig"))
+    require(isinstance(rows, list) and 0 < len(rows) <= 5000)
+    seen = set()
+    results = []
+    for row in rows:
+        require(isinstance(row, dict) and isinstance(row.get("messages"), list))
+        path = local(root, row["filePath"]).relative_to(root).as_posix()
+        require(path not in seen)
+        seen.add(path)
+        counts = Counter()
+        for item in row["messages"]:
+            require(isinstance(item, dict) and len(results) < 5000)
+            level = item["severity"]
+            require(type(level) is int and level in (1, 2))
+            counts[level] += 1
+            line = item.get("line")
+            require(line is None or (type(line) is int and 0 < line <= 10**8))
+            rule = item.get("ruleId") or "diagnostic"
+            require(isinstance(rule, str))
+            results.append(
+                Finding(
+                    id=clean(rule),
+                    path=clean(path),
+                    line=line,
+                    state="error" if level == 2 else "warning",
+                )
+            )
+        for key, level in (("errorCount", 2), ("warningCount", 1)):
+            if key in row:
+                require(type(row[key]) is int and row[key] == counts[level])
+    return results
+
+
+def junit(data):
+    require(b"<!" not in data and b"\0" not in data)
+    require(data.count(b"<") <= 40000)
+    tree = ET.fromstring(data.decode("utf-8-sig"))
+    results = []
+    seen = set()
+
+    def suite(node, names):
+        require(node.tag in ("testsuites", "testsuite") and len(names) < 12)
+        names = (*names, node.get("name", ""))
+        start = len(results)
+        for case in node:
+            if case.tag in ("properties", "system-out", "system-err"):
+                continue
+            if case.tag == "testsuite":
+                suite(case, names)
+                continue
+            require(node.tag == "testsuite" and case.tag == "testcase")
+            require(case.get("name", "").strip() and len(results) < 5000)
+            key = (*names, case.get("classname", ""), case.get("name"))
+            require(sum(map(len, key)) <= 1024 and key not in seen)
+            seen.add(key)
+            states = [
+                x.tag
+                for x in case
+                if x.tag not in ("system-out", "system-err", "properties")
+            ]
+            require(len(states) <= 1)
+            if states:
+                require(states[0] in ("failure", "error", "skipped"))
+            results.append(
+                Finding(
+                    id=clean("::".join(filter(None, key))),
+                    state=states[0] if states else "passed",
+                )
+            )
+        counts = Counter(f.state for f in results[start:])
+        for field, count in (
+            ("tests", len(results) - start),
+            ("errors", counts["error"]),
+            ("failures", counts["failure"]),
+            ("skipped", counts["skipped"]),
+        ):
+            if field in node.attrib:
+                require(node.get(field) == str(count))
+
+    suite(tree, ())
+    require(results and len(results) == sum(1 for _ in tree.iter("testcase")))
+    return results
+
+
+def build_plan(repo, changed, reports):
+    root = repo.resolve(strict=True)
+    index = inventory(root)
+    files = index["files"]
+    hashes = {k: v["sha256"] for k, v in files.items()}
+    result = {
+        "schema_version": 1,
+        "executed": False,
+        "indexed": len(files),
+        "plan": index["plan"],
+        "inventory_sha256": digest(json.dumps(hashes, sort_keys=True).encode()),
+        "reports": [],
+        "impact": None,
+        "status": "planned",
+    }
+    if changed:
+        sources = {}
+        for key, expected in hashes.items():
+            if key.endswith(".py"):
+                data = read(local(root, key), 500000)
+                require(digest(data) == expected)
+                sources[key] = data
+        impact = analyze(sources, changed, package_scope=True)
+        result["impact"] = {
+            "scope": impact["scope"],
+            "fallback": impact["fallback"],
+            "selection": list(map(clean, impact["selection"])),
+            "packages": list(map(clean, impact["package_graph"]["affected"])),
+        }
+    require(len(reports) <= 8)
+    seen = set()
+    total = 0
+    for spec in reports:
+        tool, _, name = spec.partition(":")
+        require(tool in ("eslint", "junit"))
+        data = read(local(root, name), 2_000_000)
+        sha = digest(data)
+        require(sha not in seen)
+        seen.add(sha)
+        findings = eslint(root, data) if tool == "eslint" else junit(data)
+        total += len(findings)
+        require(total <= 5000)
+        evidence = Evidence(tool=tool, sha256=sha, findings=findings)
+        result["reports"].append(evidence.model_dump())
+        if any(f.state in ("failure", "error") for f in findings):
+            result["status"] = "external_failures"
+        elif result["status"] == "planned":
+            result["status"] = "unverified"
+    return result

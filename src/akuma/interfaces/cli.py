@@ -397,3 +397,55 @@ def studio(
             server, host="127.0.0.1", port=port, access_log=False, proxy_headers=False
         )
     ).run()
+
+
+@app.command()
+def check(
+    repo: Path = Path("."),
+    plan: bool = typer.Option(False, "--plan", help="Plan only (default)."),
+    changed: list[str] = typer.Option(
+        [], "--changed", help="Changed Python path, repeatable."
+    ),
+    report: list[str] = typer.Option(
+        [], "--report", help="eslint:FILE or junit:FILE under the repo."
+    ),
+    json_output: bool = typer.Option(False, "--json"),
+):
+    """Plan tests and inspect external reports without executing project code."""
+    from xml.etree.ElementTree import ParseError
+    from akuma.intelligence.check import build_plan
+
+    try:
+        result = build_plan(repo, changed, report)
+    except (ValueError, OSError, RuntimeError, KeyError, ParseError, OverflowError):
+        reason = "Check repository, changed paths and report formats or size limits."
+        typer.echo(
+            json.dumps({"status": "blocked", "executed": False, "reason": reason})
+            if json_output
+            else "Blocked. " + reason
+        )
+        raise typer.Exit(2)
+    if json_output:
+        typer.echo(json.dumps(result, sort_keys=True))
+    else:
+        typer.echo(
+            f"AKUMA Check | {result['indexed']} indexed files | No tests executed"
+        )
+        typer.echo("Detected test plans: " + (", ".join(result["plan"]) or "none"))
+        if impact := result["impact"]:
+            typer.echo("Python scope: " + impact["scope"])
+            for field in ("packages", "selection", "fallback"):
+                if impact[field]:
+                    typer.echo(field + ": " + ", ".join(impact[field]))
+        for evidence in result["reports"]:
+            items = evidence["findings"]
+            typer.echo(
+                f"{evidence['tool']} (external, unverified) | {len(items)} records"
+            )
+            for item in [i for i in items if i["state"] != "passed"][:20]:
+                location = (
+                    f"{item['path']}:{item['line'] or '?'} " if item["path"] else ""
+                )
+                typer.echo(f"  {item['state']} {location}{item['id']}")
+    if result["status"] == "external_failures":
+        raise typer.Exit(1)

@@ -943,3 +943,7 @@ was performed.
 3. Test impact accuracy and execution savings benchmarks.
 4. Root cause analysis with dependency-aware call paths.
 5. Large monorepo and Docker-backed integration validation.
+
+## 2027-01-01 — AKUMA Check (M1)
+
+Added read-only planning, Python package impact and bounded ESLint JSON / JUnit XML imports. See [Check](CHECK.md). Linux Python 3.12 editable install: 259 tests passed across four workers, including 20 new tests. A real pytest JUnit export imported 20 records. Windows and Docker validation remain open.
