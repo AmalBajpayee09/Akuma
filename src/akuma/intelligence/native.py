@@ -9,7 +9,7 @@ from akuma.intelligence.graph import summarize
 from akuma.lab.languages import SUFFIXES, TESTS
 
 
-def analyze(files, changed, language):
+def analyze(files, changed, language, *, package_scope=False):
     if not changed or len(changed) > 128 or any(not k or len(k) > 300 for k in changed):
         raise ValueError("supply 1–128 relative paths")
     sources = {k for k in files if k.endswith(SUFFIXES[language])}
@@ -41,7 +41,9 @@ def analyze(files, changed, language):
         java(text, tests, link, reasons)
     else:
         node(text, SUFFIXES[language], link, reasons)
-    return summarize(sources, tests, sorted(set(changed)), reverse, reasons, edges)
+    return summarize(
+        sources, tests, sorted(set(changed)), reverse, reasons, edges, package_scope
+    )
 
 
 def node(text, suffixes, link, reasons):

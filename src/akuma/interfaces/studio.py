@@ -349,6 +349,7 @@ class Experiment(BaseModel):
     ]
     language: Literal["python", "javascript", "typescript", "go", "java"] = "python"
     guard_action: Literal["check", "status", "history", "start", "stop"] = "status"
+    package_scope: bool = False
     dependency_action: Literal["mark", "diff", "plan", "run", "compare"] = "plan"
     check_mode: Literal["scan", "all", "changed", "selected", "watch", "fix"] = "scan"
     selected: list[str] | None = None
@@ -465,6 +466,7 @@ def routes(app, studio):
                         changed,
                         run=execute,
                         compare=action == "compare",
+                        package_scope=job.package_scope,
                         language=job.language,
                         files=files,
                     )

@@ -848,3 +848,98 @@ Local results include 231 passing tests with the existing TestClient
 warning, Chromium sample replay and downloads, a clean Linux launcher
 installation, dependency check and wheel/sdist builds. The archive includes
 both launchers and beta notes. No public release, deployment or tag.
+
+### Cross-package dependency graph and transitive test impact analysis · 31 December 2026 IST
+
+Development continued on `feat/akuma-v0.1` from the public beta
+checkpoint `3610042`. Implemented cross-package dependency analysis
+to improve selective testing in multi-package repositories.
+
+#### Implementation
+
+- Added `src/akuma/intelligence/packages.py` for package-level dependency
+  graph construction and reverse dependency traversal.
+- Implemented direct and transitive consumer detection using
+  breadth-first traversal with cycle protection.
+- Extended Python import resolution to support nested `src` layouts.
+- Integrated package-level analysis with the existing Python,
+  JavaScript, TypeScript, Go and Java dependency analyzers.
+- Added automatic affected-package test selection while preserving
+  the existing file-level selection workflow.
+- Added conservative full-suite fallback for detected ambiguity,
+  dynamic imports, missing inputs and selection budget violations.
+- Added JSON evidence containing package identities, dependency
+  relationships, changed packages, affected packages and test targets.
+
+#### CLI and Studio integration
+
+- Added `--packages` to the `akuma affected` command.
+- Integrated package dependency analysis into Test Center →
+  What could break?
+- Added an option to include all tests in affected packages.
+- Added dependency-to-consumer relationships and affected package
+  counts to the Studio interface.
+- Preserved snapshot validation and full-suite comparison support.
+
+#### Demonstration
+
+Added `examples/package-impact` containing four logical packages.
+
+- `libs/rates` — shared tax calculation.
+- `services/cart` — cart total calculation.
+- `apps/shop` — dependent checkout tests.
+- `apps/admin` — independent application tests.
+
+A change to `libs/rates/tax.py` identifies three affected packages
+through transitive dependency traversal. Package-level selection
+includes two of the three available test files and excludes the
+independent admin test.
+
+Example command:
+
+    akuma affected examples/package-impact -c libs/rates/tax.py --packages
+
+#### Validation
+
+- Existing regression suite — 231 tests passed.
+- Added 8 package dependency graph tests.
+- Focused dependency analysis suite — 32 tests passed, including
+  the 8 new tests.
+- Example project — 3 tests passed.
+- Studio JavaScript syntax validation passed.
+- Fresh source patch application and reverse application checks passed.
+- Verified cyclic dependencies, nested Python source layouts,
+  disconnected packages, ambiguous imports, selection limits,
+  stale snapshot rejection and expanded comparison targets.
+
+#### Remaining limitations
+
+- Package boundaries currently use directory-based heuristics.
+- Package-manager workspace aliases and independent dependency
+  environments require additional resolution support.
+- Automatic cross-package cache invalidation in Test Center watch
+  mode remains pending.
+- Live Docker validation of the new package selection workflow
+  remains pending.
+- Large-scale monorepo benchmarks and missed-regression measurements
+  remain pending.
+
+#### Development checkpoint
+
+- Commit: `6937491`
+- Branch: `feat/akuma-v0.1`
+- Version: `0.1.0b1`
+- Files changed: 15
+- Insertions: 283
+- Deletions: 17
+
+No version bump, release tag, deployment or package publication
+was performed.
+
+#### Next development priorities
+
+1. Manifest-aware package discovery and workspace alias resolution.
+2. Cross-package watch-mode cache invalidation.
+3. Test impact accuracy and execution savings benchmarks.
+4. Root cause analysis with dependency-aware call paths.
+5. Large monorepo and Docker-backed integration validation.

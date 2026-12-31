@@ -48,3 +48,5 @@ TypeScript with separate source limits. Only inputs included in those
 snapshots trigger checks. External dependencies, cross-package imports,
 ignored assets and unsupported tests may be missed. For complete projects
 with prepared dependencies see [workspace verification](WORKSPACE.md).
+
+For shared code across packages, see the [package impact walkthrough](AFFECTED.md#cross-package-dependency-graph) under **What could break?**.

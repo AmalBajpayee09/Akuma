@@ -44,6 +44,7 @@ def review(
     expected=None,
     *,
     files=None,
+    package_scope=False,
     language="python",
 ):
     if files is None:
@@ -57,9 +58,9 @@ def review(
         "verdict": "PLAN",
         "language": language,
         **(
-            analyze(files, changed)
+            analyze(files, changed, package_scope=package_scope)
             if language == "python"
-            else native.analyze(files, changed, language)
+            else native.analyze(files, changed, language, package_scope=package_scope)
         ),
     }
     if not (run or compare):

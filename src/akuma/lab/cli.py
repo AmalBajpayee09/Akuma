@@ -389,15 +389,25 @@ def affected(
     compare: bool = False,
     language: str = "python",
     out: Path | None = None,
+    packages: bool = typer.Option(
+        False, "--packages", help="Include all tests in affected workspace packages."
+    ),
 ):
     """Explain dependency paths. --run tests in Docker. --compare also checks the full snapshot."""
     from akuma.lab.affected import review
 
     if run or compare:
-        emit(lambda: review(repo, changed, run, compare, language=language), out)
+        emit(
+            lambda: review(
+                repo, changed, run, compare, language=language, package_scope=packages
+            ),
+            out,
+        )
         return
     try:
-        data = json.dumps(review(repo, changed, language=language), indent=2)
+        data = json.dumps(
+            review(repo, changed, language=language, package_scope=packages), indent=2
+        )
         if out:
             with out.open("x", encoding="utf8") as stream:
                 stream.write(data + "\n")
