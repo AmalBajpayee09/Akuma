@@ -1,22 +1,88 @@
-# AKUMA Studio
+<div align="center">
 
-**Reproduce a bug, compare fixes and replay the evidence on your machine.**
+# AKUMA
 
-[Try the browser demo](https://rawcdn.githack.com/AmalBajpayee09/Akuma/6fb1b7b89eedf7c451da7534436ab823383c6fd5/web/index.html) · [Install Studio](#first-run) · [Beta notes](docs/BETA.md) · [CI results](https://github.com/AmalBajpayee09/Akuma/actions) · [MIT license](LICENSE)
+### Autonomous Software Reliability Agent
 
-Two patches pass the same tests. One grants free shipping only at ₹500. The other works for every order above the threshold too. **Try ₹501** in the browser demo to see the difference and export a regression test.
+**Reproduce the failure. Challenge the fix. Replay the evidence.**
 
-![AKUMA Studio finds the failing ₹500 test, shows the inclusive comparison patch, replays six checks and offers a proof card](docs/studio-demo.gif)
+[![Beta: 0.1.0b1](https://img.shields.io/badge/version-0.1.0b1-7c3aed?style=flat-square)](docs/BETA.md)
+[![Tests](https://github.com/AmalBajpayee09/Akuma/actions/workflows/ci.yml/badge.svg?branch=feat%2Fakuma-v0.1)](https://github.com/AmalBajpayee09/Akuma/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776ab?style=flat-square)](pyproject.toml)
+[![License MIT](https://img.shields.io/badge/license-MIT-059669?style=flat-square)](LICENSE)
+[![Local-first](https://img.shields.io/badge/local--first-no%20model%20required-475569?style=flat-square)](#first-run)
 
-*Studio running the bundled Python example. The browser demo above opens Patch Duel, a separate offline comparison tool.*
+AKUMA is a local-first reliability toolkit that turns software failures and proposed fixes into inspectable, reproducible evidence. It combines deterministic analysis, isolated test execution, optional AI-assisted repair and human review — without treating a green test run as proof of general correctness.
+
+[**Try the browser demo**](https://rawcdn.githack.com/AmalBajpayee09/Akuma/6fb1b7b89eedf7c451da7534436ab823383c6fd5/web/index.html) · [**Install Studio**](#first-run) · [**Explore the capabilities**](#capabilities) · [**Development status**](#validation-and-status)
+
+<br>
+
+<img src="docs/studio-demo.gif" width="960" alt="Animated AKUMA Studio walkthrough: reproduce the shipping boundary failure, inspect the inclusive comparison patch, replay the checks and download a proof card">
+
+<sub>Actual Studio walkthrough using the bundled Python sample. The separate browser demo opens Patch Duel without installing AKUMA.</sub>
+
+</div>
+
+---
+
+## Why AKUMA?
+
+Two patches can pass the same original tests yet behave differently on a new input. For example, free shipping should apply to orders of ₹500 **or more**.
+
+| Input | Intended behavior | Patch A: `total == 500` | Patch B: `total >= 500` |
+| :--- | :--- | :---: | :---: |
+| ₹499 | No free shipping | Pass | Pass |
+| ₹500 | Free shipping | Pass | Pass |
+| ₹501 | Free shipping | **Fail** | Pass |
+
+AKUMA helps find that counterexample, turn it into a regression test, compare candidates under the same conditions and replay the observed outcome.
+
+- **Evidence before confidence:** reproduce the failure and protect the original tests before evaluating a fix.
+- **Local-first:** deterministic tools work without a paid model, API key or model service. AI is optional.
+- **No silent edits:** repairs run against scratch snapshots. The source checkout remains unchanged.
+- **Human in control:** inspect the proposed diff, evidence and limitations before applying or publishing a change.
+
+## How it works
+
+<p align="center">
+  <img src="docs/reliability-flow.gif" width="960" alt="Animated reliability workflow: discover, reproduce, propose, verify and replay; rejected or inconclusive candidates return to investigation">
+</p>
+
+1. **Discover** — inventory a repository and map relevant files, dependencies and test suites.
+2. **Reproduce** — establish a stable failing baseline with repeat executions and a pinned or hashed snapshot.
+3. **Propose** — evaluate reviewed patches, deterministic candidates or optional bounded model proposals in scratch copies.
+4. **Verify** — preserve original tests and configuration, compare test identities, run regression and independent checks where supported.
+5. **Replay & review** — export a proof card, capsule or report, replay supported evidence and review before applying any edit.
+
+A candidate may be verified, rejected, inconclusive or require further review. The available checks depend on the workflow; a verified result only describes observed behavior.
+
+## Contents
+
+- [Quick start](#first-run)
+- [Capabilities](#capabilities)
+- [Language support](#language-support)
+- [Example workflows](#example-workflows)
+- [Architecture](#architecture)
+- [Integrations](#integrations)
+- [Validation and status](#validation-and-status)
+- [CLI and developer setup](#cli-and-developer-setup)
+- [Security and limitations](#security-and-limitations)
+- [Documentation and contributing](#documentation-and-contributing)
 
 ## First run
 
-Install **Python 3.11+** and **Git**. The sample needs no Docker, GitHub login, model or API key. The launchers install dependencies in a private virtual environment on first use.
+### Option 1 — Try it in the browser
 
-**Windows** · [Download the source ZIP](https://github.com/AmalBajpayee09/Akuma/archive/refs/heads/feat/akuma-v0.1.zip), extract it and double-click **Start-Akuma.cmd**.
+[Open the offline browser demo](https://rawcdn.githack.com/AmalBajpayee09/Akuma/6fb1b7b89eedf7c451da7534436ab823383c6fd5/web/index.html). Compare shipping rules, find a disagreement, export a regression example or plan checks for a local folder. No installation, account or API key is needed. The browser tools analyze supported inputs locally; they do not execute your repository's tests.
 
-**Linux or macOS** · Run these commands in a terminal.
+### Option 2 — Launch AKUMA Studio
+
+**Requirements:** Python 3.11+, Git and an internet connection for the initial installation. No Docker or AI model is needed for the bundled sample.
+
+| Windows | Linux / macOS |
+| :--- | :--- |
+| [Download the source ZIP](https://github.com/AmalBajpayee09/Akuma/archive/refs/heads/feat/akuma-v0.1.zip), extract it and double-click `Start-Akuma.cmd`. | Clone the development branch and run the launcher below. |
 
 ```sh
 git clone --branch feat/akuma-v0.1 --single-branch https://github.com/AmalBajpayee09/Akuma.git
@@ -24,242 +90,293 @@ cd Akuma
 sh Start-Akuma.sh
 ```
 
-Keep the terminal open. In the private Studio tab, click **Run sample fix**. Review the change from `>` to `>=`, click **Replay fix** and download the **Proof card**. The bundled patch runs in a scratch copy. The original checkout stays unchanged.
+The launchers install dependencies in a dedicated virtual environment and open Studio on loopback. Keep the terminal open and the private Studio link local.
 
-For an installation check without opening a browser, run `sh Start-Akuma.sh --check` or `Start-Akuma.cmd --check`. For a normal CLI install, see [developer setup](#cli-and-developer-setup).
+1. Select **Run sample fix** to reproduce the failure at ₹500.
+2. Inspect the reviewed change from `>` to `>=`.
+3. Select **Replay fix**, then download the **Proof card** or evidence capsule.
 
-## Choose a workflow
+To check installation without opening the browser, use `sh Start-Akuma.sh --check` or `Start-Akuma.cmd --check`.
 
-| What you want to know | Open | What you get | Setup |
-| --- | --- | --- | --- |
-| Which input changes behavior? | [Diff Lens](docs/DIFF_LENS.md) | A concrete before/after example for an integer comparison | Browser |
-| Do two proposed rules agree? | [Patch Duel](docs/PATCH_DUEL.md) | A counterexample and an exportable pytest check | Browser |
-| Which tests depend on my edit? | [What could break?](docs/AFFECTED.md) | Dependency paths and a comparison with the full indexed suite | Local planning, Docker to run |
-| Which patch survives extra tests? | [Agent Battles](docs/BATTLES.md) | Blind comparison of 2–8 Python diffs against your rule | Linux Docker |
-| Which edits are necessary? | [Diagnose workspace](docs/GUARD.md) | A joint patch and failures observed when each edit is removed | Linux Docker |
-| Did a saved change break another package? | [Test center](docs/TEST_CENTER.md) | Changed suites, failures and locally stored Guard history | Linux Docker |
-| Can I review changes on a pull request? | [GitHub App](docs/GITHUB_APP.md) | Review comments and optional draft fixes | App setup and permissions |
+For the five-language lab and real repository snapshots, see [Docker setup](docs/LAB.md) and the [security policy](SECURITY.md).
 
-**Working on your own code?** Start with `akuma affected ./project -c src/cart.py` or `akuma studio --module-root ./project`. Python, JavaScript, TypeScript, Go and Java have different runner limits. See the [support matrix](docs/FEATURE_MATRIX.md) and [security policy](SECURITY.md) before executing code.
+## Capabilities
 
-[VS Code](editor/README.md) · [GitHub setup](docs/STUDIO.md) · [Local lab](docs/LAB.md) · [First review](docs/FIRST_REVIEW.md) · [Public benchmarks](https://github.com/AmalBajpayee09/Akuma/actions/workflows/evidence.yml) · [Contribute](CONTRIBUTING.md)
+| Area | What AKUMA provides | Guide |
+| :--- | :--- | :--- |
+| **Review code** | Diff Lens finds behavior-changing integer inputs in supported diffs; Patch Duel compares integer predicates offline. | [Diff Lens](docs/DIFF_LENS.md) · [Patch Duel](docs/PATCH_DUEL.md) |
+| **Compare fixes** | Agent Battles evaluates 2–8 submitted Python patches against original tests and an independent rule; Code Duel compares complete Python files or same-base PRs. | [Battles and Code Duel](docs/BATTLES.md) |
+| **Explain impact** | Behaviour Change Maps show fixed, regressed and unchanged checks, with before/after outcomes and counterexamples. | [Behaviour maps](docs/BEHAVIOR.md) |
+| **Reproduce issues** | Turn supported Python assertions or explicit English expectations into tests, rerun failures and explore bounded repairs. | [Issue reproduction](docs/ISSUES.md) |
+| **Repair code** | Deterministic comparison, boolean and arithmetic changes; coordinated multi-file proposals and optional Ollama-assisted edits. | [Lab](docs/LAB.md) · [Runtime validation](docs/RUNTIME_VALIDATION.md) |
+| **Learn from repairs** | Opt-in local repair memory, bounded model retries and structural reuse after simple Python renames; reverify every match. | [Repair memory](docs/ISSUES.md#local-repair-memory) |
+| **Trace affected tests** | Transitive static dependency paths for five languages, targeted execution and comparison with a full indexed module. | [What could break?](docs/AFFECTED.md) |
+| **Monitor changes** | Test Center runs selected, changed and failed suites; Guard diagnoses linked packages, checks per-file rollback evidence and keeps the last 20 reports per workspace/language. | [Test Center](docs/TEST_CENTER.md) · [Guard](docs/GUARD.md) |
+| **Investigate reliability** | Test the Tests (mutation analysis), Time Machine (historical regressions), Bug Passport (replayable failure evidence), Counterexample and PR Judge. | [Lab experiments](docs/LAB.md#four-additional-cli-experiments) |
+| **Test browser journeys** | Ghost User runs reviewed journeys in desktop and mobile Chromium contexts, with optional disposable authenticated sessions and explicitly authorized actions. | [Browser journeys](docs/LAB.md#authenticated-browser-journeys) |
+| **Run workspaces** | Standalone module checks, monorepo discovery and prepared dependency-backed offline workspace runs. | [Workspace verification](docs/WORKSPACE.md) · [Dependencies](docs/DEPENDENCIES.md) |
+| **Automate reviews** | Read-only GitHub Action, GitHub App review and polling, saved-edit monitoring and opt-in replay-gated draft PR proposals. | [Automation](docs/AUTOMATION.md) · [GitHub App](docs/GITHUB_APP.md) |
+| **Record evidence** | Run IDs, JSON/HTML/Markdown reports, SQLite snapshots, JSONL audit events, integrity checks and replay capsules. | [Interfaces](docs/INTERFACES.md) · [Benchmark](docs/BENCHMARK.md) |
 
-## Review a patch offline
+### Language support
 
-Try [Patch Duel](docs/PATCH_DUEL.md) from this checkout. Compare two integer predicates against your own rule, explore the smallest disagreement by absolute value and save a regression test, a PR note or a replay. The browser works offline after loading.
+| Language | Standalone test runner | Affected-test analysis | Bounded module repair |
+| :--- | :--- | :---: | :---: |
+| Python | pytest | Yes — AST imports | Yes |
+| JavaScript | Node test runner | Yes — imports / requires | Yes |
+| TypeScript | Node test runner | Yes — imports / re-exports | Yes |
+| Go | go test | Yes — module packages | Yes |
+| Java | JUnit | Yes — type and package references | Yes |
 
-    python scripts/build_duel.py
+The native Lab supports these five languages in prepared Docker images. Language support is **not** a guarantee of arbitrary framework builds, runtime dependency tracing or general-purpose repair. Python-specific workflows such as issue assertions and Agent Battles have their own narrower contracts. See [feature matrix](docs/FEATURE_MATRIX.md) and [affected-test limits](docs/AFFECTED.md).
 
-Open the printed HTML file. For source patches and real test runs, see [Agent Battles](docs/BATTLES.md).
+## Example workflows
 
-**Already have two complete Python fixes?** Open Studio → Code Duel and
-paste both files. Compare them on the same original tests and your own
-expectations. The CLI also supports a GitHub PR against a local file or
-two PRs sharing the same base. [Try Code Duel](docs/BATTLES.md#code-duel-with-complete-python-files).
+### 1. Review a patch before merging
 
-**Which input changes the result of your pull request?**
+Use [Diff Lens](https://github.com/AmalBajpayee09/Akuma/raw/refs/heads/feat/akuma-v0.1/src/akuma/interfaces/lens.html) in a browser, or from an installed CLI:
 
-[Download Diff Lens](https://github.com/AmalBajpayee09/Akuma/raw/refs/heads/feat/akuma-v0.1/src/akuma/interfaces/lens.html) · [How it works](docs/DIFF_LENS.md)
+```sh
+git diff | akuma lens
+```
 
-Open the saved HTML in your browser. Paste a Git diff or try a built-in example. No install, sign-in, model or network connection needed after download.
+The tool finds a concrete input that flips a modeled comparison. A difference is a review signal, not automatically a defect. For offline predicate comparison, run `python scripts/build_duel.py` and open the generated HTML.
 
-| Change | Input to check | Before | After |
-| --- | --- | --- | --- |
-| Free shipping from ₹500 | `total = 500` | false | true |
-| [VS Code #246604](https://github.com/microsoft/vscode/pull/246604) | `i = 0` | true | false |
-| [Kubernetes #35274](https://github.com/kubernetes/kubernetes/pull/35274) | `i = 2` | false | true |
+### 2. Reproduce an issue and compare fixes
 
-Diff Lens models individual integer comparisons. A flipped result can be intentional. Export the review note, or choose the expected behavior and check a compatible Python function in Docker with AKUMA Lab.
+After preparing the Python runner, open **Studio → Reproduce issue** or run:
 
-## Turn a GitHub issue into a regression test
+```sh
+docker build -t akuma-runner:local containers
+akuma describe examples/python "Shipping should be free for orders of ₹500 or more."
+```
 
-Build the [Python Docker runner](docs/LAB.md), then open **Studio → Reproduce issue**. Type an English expectation for the open Python project or paste a trusted public GitHub issue with a supported English example or Python assertion. AKUMA runs the check twice and tries up to four comparison changes. Download the generated pytest file, the evidence and any passing diff. [See the supported format and a real Boltons example](docs/ISSUES.md).
+AKUMA tests the supported expectation, identifies the matching function, reproduces failures and checks bounded candidates. Save the generated pytest file, report and any passing diff.
 
-Try it from the repository root after building the runner.
+To compare two submitted patches against an independent rule:
 
-    akuma describe examples/python "Shipping should be free for orders of ₹500 or more."
+```sh
+akuma battle examples/python -c Inclusive=examples/inclusive.diff -c ExactOnly=examples/lab/incorrect.diff --rules examples/lab/shipping.json
+```
 
-AKUMA finds `pricing.py`, tests ₹500 and ₹501 and checks the proposed boundary change against the project's existing tests. The checkout stays unchanged.
+Open **Agent Battles** for anonymous scoring, counterexamples and reveal controls. For before/after case outcomes, use **Lab → Arena → Map Patch A** or:
 
-For arithmetic or boolean repairs, enable **Ask local Ollama** in Studio.
-AKUMA shares selected functions and failing checks with your local model
-and tests the proposed edits in Docker. If a patch fails, AKUMA can ask for a revised fix using the failed checks, up to three model rounds. [Setup and limits](docs/ISSUES.md#optional-local-ai-repair)
+```sh
+akuma impact examples/python examples/lab/incorrect.diff --rules examples/lab/shipping.json --out impact.json
+```
 
-### Recheck a previous local fix
+This deliberately flawed patch fixes ₹500 and breaks ₹501. A finding exits 1 and saves evidence. See [Code Duel](docs/BATTLES.md#code-duel-with-complete-python-files) for full-file and same-base PR comparisons.
 
-Enable **Ask local Ollama → Remember fixes and failed edits on this machine**
-in the issue panel or add `--memory` to a model-assisted issue command.
-AKUMA can adapt a saved fix after Python files, functions or parameters
-are renamed. It reruns the tests on the current code. [Storage, limits and deletion](docs/ISSUES.md#local-repair-memory)
+### 3. Find what your changes could break
 
-### Can one edit fix the whole bug?
+```sh
+akuma affected ./project -c src/cart.py
+akuma studio --module-root ./project
+```
 
-In the sample project, open **Reproduce issue → Try two-file booking fix**.
-A booking should accept 1–5 seats. One file excludes 1 and a second file
-excludes 5. Studio runs each edit alone, then tests them together. Inspect
-the failing checks for each attempt and download the combined diff and
-[verification report](docs/ISSUES.md#two-file-repairs).
+Static planning requires neither Docker nor an AI model. In Studio, open **Test center → What could break?** to trace dependencies, run linked tests and compare with the full indexed suite. Build the appropriate runner to execute tests.
 
-## See what a patch fixes and breaks
+```sh
+docker build -f containers/languages.Dockerfile -t akuma-languages:local containers
+akuma affected ./frontend --language typescript -c src/cart.ts --compare
+akuma monorepo ./project --out suites.json
+```
 
-Open **Studio → Lab → Arena → Map Patch A** for the interactive [Behaviour Change Map](docs/BEHAVIOR.md). Select a check to see the before and after results. Filter regressions or search for a specific input. Rule checks include a pytest example.
+### 4. Diagnose and monitor a workspace
 
-    akuma impact examples/python examples/lab/incorrect.diff --rules examples/lab/shipping.json --out impact.json
+```sh
+akuma guard ./project
+akuma guard ./project --action start --interval 5
+akuma guard ./project --action history
+akuma guard ./project --action stop
+```
 
-This deliberately flawed patch fixes ₹500 and breaks ₹501. The command exits 1 and saves the evidence. Requires the local Python Docker runner.
+Guard checks linked packages against one snapshot and may find a scratch-only joint patch. It removes candidate edits file by file to report which original failures return. Background execution is opt-in; it continues after Studio closes until stopped. Use the same language option and project path for worker commands.
 
-## Which patch actually fixes the bug?
+### 5. Optional AI-assisted repair
 
-[Agent Battles](docs/BATTLES.md) compares 2–8 submitted Python patches in local Docker. In Studio choose **Agent Battles → Shuffle & test patches**. The bundled fixes both pass the original shipping tests. One breaks at ₹502. Review anonymous scores, inspect the failing pytest example and reveal the names.
+In the issue panel, enable **Ask local Ollama**. The model receives selected source and checks; AKUMA validates its bounded candidate in Docker, may retry with failing-test feedback and can remember local proposals if explicitly enabled.
 
-    akuma battle examples/python -c Inclusive=examples/inclusive.diff -c ExactOnly=examples/lab/incorrect.diff --rules examples/lab/shipping.json
+```sh
+ollama pull qwen2.5-coder:1.5b
+akuma repair-module ./project --language python --model qwen2.5-coder:1.5b
+```
 
-Use your own diffs and rule to compare code from people or coding assistants. No provider account is required. The included examples are hand-written.
+Memory is opt-in and local; stored matches must pass fresh checks. Model output is never directly applied to the checkout. See [AI repair](docs/ISSUES.md#optional-local-ai-repair) and [local repair memory](docs/ISSUES.md#local-repair-memory).
 
-## Automatic checks
+## Architecture
 
-**Get Diff Lens on every PR.** Copy [this workflow](.github/workflows/diff-lens.yml) into your repository at `.github/workflows/diff-lens.yml`. Open the AKUMA Diff Lens run summary to see changed inputs. It uses read-only permissions and needs no checkout of the PR, App registration, Docker or model. Push runs inspect the tip commit only. GitHub Actions usage limits apply.
+AKUMA separates repository intelligence, candidate generation, execution and evidence verification.
 
-For an offline terminal review after installing AKUMA, run `git diff | akuma lens` or `akuma lens examples/inclusive.diff --json`.
+```mermaid
+flowchart TD
+    UI["Studio / CLI / REST / MCP / GitHub"] --> CORE["Core service & workspace"]
+    UI --> LAB["Reliability Lab"]
+    CORE --> SCAN["Inventory & dependency intelligence"]
+    LAB --> SCAN
+    SCAN --> RUN["Controlled runners & test adapters"]
+    RUN --> BASE["Baseline & failure evidence"]
+    BASE --> FIX["Reviewed / deterministic / optional AI proposals"]
+    FIX --> VERIFY["Scratch execution & verification"]
+    VERIFY --> EVIDENCE["Reports, proof cards & replay capsules"]
+    EVIDENCE --> REVIEW["Developer review"]
+    VERIFY -->|Rejected or inconclusive| BASE
+```
 
+| Package | Responsibility |
+| :--- | :--- |
+| `src/akuma/core/` | Typed budgets, run orchestration and workspace coordination |
+| `src/akuma/intelligence/` | Inventory, static dependency graphs and test selection |
+| `src/akuma/runtime/`, `testing/` | Controlled execution, timeout/cancellation and native result parsing |
+| `src/akuma/debugging/`, `repair/` | Stable reproduction, candidate generation and scratch edits |
+| `src/akuma/verification/` | Frozen contracts, independent probes and regression verdicts |
+| `src/akuma/evidence/` | Persistent runs, report integrity and capsule export/replay |
+| `src/akuma/lab/` | Lens, Battles, issue repair, memory, Guard, workspaces and advanced experiments |
+| `src/akuma/interfaces/` | Typer CLI, FastAPI, Studio, MCP and GitHub integration |
+| `src/akuma/providers/`, `plugins/` | Optional inference boundary and explicit report extensions |
+| `web/`, `editor/` | Offline browser tools and VS Code extension |
 
-[Set up the local GitHub App](docs/GITHUB_APP.md) for automatic PR reviews, inline suggestions and opt-in draft fixes.
+See [architecture decisions](docs/DECISIONS.md) and [interface contracts](docs/INTERFACES.md). The core run service is shared across the CLI, SDK, local API and MCP; some advanced Lab workflows maintain their own report formats.
 
-[Watch local edits or enable push and pull request checks](docs/AUTOMATION.md). Use **Watch pushes** in Studio for the selected GitHub branch. See [dependency-aware workspaces](docs/WORKSPACE.md) for offline builds with prepared images.
+## Integrations
 
-## Local code review
+| Interface | How to use |
+| :--- | :--- |
+| **Studio** | `akuma studio` — local operator UI, repository selection, live progress and review. [Guide](docs/STUDIO.md) |
+| **CLI** | `akuma --help` — scanning, testing, debugging, reviewing and verification. |
+| **REST & dashboard** | `akuma serve --repo examples/python` — authenticated loopback run explorer; read-only by default. |
+| **MCP & Python SDK** | `akuma mcp --repo examples/python` — scoped stdio tools and shared structured reports. [Contracts](docs/INTERFACES.md) |
+| **GitHub Action** | Copy the pinned, [read-only Diff Lens workflow](.github/workflows/diff-lens.yml) for PR and push summaries. No checkout of PR code, Docker or model required. |
+| **GitHub App** | Signed events, local polling, review comments and opt-in draft PR workflows. Live App installation and publication are not yet verified. [Setup](docs/GITHUB_APP.md) |
+| **VS Code** | AKUMA Diff Lens reviews a saved file against Git HEAD in a trusted workspace. [Extension guide](editor/README.md) |
+| **Browser** | Offline Patch Duel, Diff Lens and workspace planner with 15 supported tool profiles. [First review](docs/FIRST_REVIEW.md) |
 
-[Run the five-language lab](docs/LAB.md#automatic-repair-pr-review-and-repository-wide-runs) with the Docker images built locally. Select a checkout in Studio or use the commands below. Replace the sample paths with your checkout.
+## Validation and status
 
-    akuma studio --module-root ./checkout
-    akuma monorepo ./checkout --out suites.json
-    akuma repair-module ./checkout/service --language go
-    akuma judge --language typescript --base ./before --head ./after
+**Current package: `0.1.0b1` (public beta preparation, not an officially published release).**
 
-The lab returns proposed diffs for review. The original Python repair flow and its approval steps are documented separately below. [Browser testing](docs/LAB.md#authenticated-browser-journeys) supports disposable bearer and cookie sessions.
+Recorded development evidence at the beta checkpoint includes:
+
+| Evidence | Recorded result |
+| :--- | :--- |
+| Python project test suite | 231 passing tests (existing TestClient warning) |
+| Installation | Clean Linux launcher check, wheel/sdist builds and dependency check |
+| Studio | Chromium sample verification, replay and downloads |
+| Language lab | Selected checks for Python, JavaScript, TypeScript, Go and Java |
+| Static review | Diff Lens examples from historical VS Code and Kubernetes PRs |
+| Offline predicate benchmark | 3,136 synthetic cases checked against a brute-force oracle |
+| Workspace planner | Synthetic 100,000-path scan; public VS Code and Kubernetes tree inspections |
+
+These are recorded results, not promises about every repository or environment. The public diff and workspace benchmarks are **not** full upstream test-suite results. GitHub CI includes Linux and Windows checks; Windows Docker Desktop, full Kubernetes validation, general enterprise deployments and hostile multi-tenant execution remain unverified.
+
+[CI runs](https://github.com/AmalBajpayee09/Akuma/actions) · [Public evidence](https://github.com/AmalBajpayee09/Akuma/actions/workflows/evidence.yml) · [Feature matrix](docs/FEATURE_MATRIX.md) · [Development history](docs/PROGRESS.md) · [Changelog](CHANGELOG.md) · [Release checklist](docs/RELEASE.md)
 
 ## CLI and developer setup
 
-Clone the development branch, then work in its root.
+Clone the development branch and create an isolated Python environment:
 
-    git clone -b feat/akuma-v0.1 https://github.com/AmalBajpayee09/Akuma.git
-    cd Akuma
+```sh
+git clone -b feat/akuma-v0.1 https://github.com/AmalBajpayee09/Akuma.git
+cd Akuma
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install .
+akuma doctor
+akuma --version
+```
 
-Create and activate a virtual environment.
+On Windows PowerShell, use `py -3.12 -m venv .venv` and `.\.venv\Scripts\Activate.ps1` before installation.
 
-Linux
+<details>
+<summary><b>Run tests, generate reports and replay a verified fix</b></summary>
 
-    python3 -m venv .venv
-    source .venv/bin/activate
+```sh
+akuma scan --repo examples/python --json
+akuma test --repo examples/python --trusted-local
+akuma test --repo examples/node --trusted-local
+akuma run --repo examples/python --trusted-local --mode repair --candidate examples/inclusive.diff
+```
 
-Windows PowerShell (Python 3.12 suite tested on a GitHub Windows runner)
+The original Python fixture intentionally exits 1; the supplied reviewed repair should pass its protected suite and independent probes. The exact clean-Git fixture contract is described in [runtime validation](docs/RUNTIME_VALIDATION.md). Use the printed run ID instead of `RUN_ID`:
 
-    py -3.12 -m venv .venv
-    .\.venv\Scripts\Activate.ps1
+```sh
+akuma debug --run-id RUN_ID
+akuma verify --run-id RUN_ID
+akuma report --run-id RUN_ID --format html > report.html
+akuma capsule export --run-id RUN_ID --out proof.zip
+akuma capsule replay proof.zip --repo examples/python --trusted-local
+```
 
-Then run
+Replay creates a fresh run; it does not apply the patch. Keep outputs and AKUMA_HOME outside the fixture. Use a new archive name. For a baseline-only reproduction use `--reproduce` instead of repair mode and candidate. For trusted clean Python projects, `akuma test --repo PATH --trusted-local --base COMMIT_SHA` can select affected tests; repair always runs full regression in the supported scope.
 
-    python -m pip install .
-    akuma doctor
-    akuma scan --repo examples/python --json
-    akuma test --repo examples/python --trusted-local
-    akuma test --repo examples/node --trusted-local
-    akuma report --run-id RUN_ID --format html > report.html
-    python -m pytest -q
+</details>
 
-The Python example deliberately exits 1. A basket worth exactly 500 should get free shipping. The below-threshold case passes. Copy the desired run_id from the JSON into the report command. Node and npm are required for the TAP example and integration tests.
+<details>
+<summary><b>Developer checks and optional browser tests</b></summary>
 
-## Alternative single-project dashboard
+```sh
+python -m pytest -q
+python -m pip check
+python scripts/benchmark.py
+```
 
-    akuma serve --repo examples/python --trusted-local --candidate examples/inclusive.diff
+The Node example and integration checks require Node and npm. To run the optional Chromium fixture on Linux:
 
-Visit [the local dashboard](http://127.0.0.1:8765), paste the temporary token
-shown by the server and click **Verify patch**. The original boundary test
-fails, then the candidate passes two regression checks and three extra probes.
-Open the diff, inspect the timeline and save the JSON. **Run tests** runs
-the untouched source, which should still fail. Stop the server with Ctrl+C.
-Omit both flags after the repository path for read-only access.
+```sh
+python -m pip install ".[browser]"
+PLAYWRIGHT_BROWSERS_PATH=0 python -m playwright install chromium --only-shell
+akuma test --repo examples/web --trusted-local
+python scripts/check_dashboard.py
+```
 
-For an MCP client use `akuma mcp --repo examples/python` over stdio.
-See [HTTP, MCP and SDK contracts](docs/INTERFACES.md), [benchmark](docs/BENCHMARK.md),
-[feature status](docs/FEATURE_MATRIX.md) and [release checklist](docs/RELEASE.md).
+The `--suite api` and `--suite browser` selectors run existing pytest markers, not generic API or browser agents. See the [release checklist](docs/RELEASE.md) for distribution checks.
 
-## Trust and limitations
+</details>
 
-Only use --trusted-local on code you trust completely. Tests, plugins, package scripts and Git filters can execute with your privileges. A scratch copy protects against accidental edits only. Without an execution flag the test command records a blocked run. Review [SECURITY.md](SECURITY.md) before enabling Docker.
+<details>
+<summary><b>Configuration, reporting and optional provider setup</b></summary>
 
-Run akuma init --repo PATH once to create akuma.json without overwriting existing files. Defaults are 12 model steps, 3 repair attempts, 120 seconds per command and 1800 seconds per run. The default all suite selects all detected adapters. The unit suite excludes pytest API and browser markers. The run command uses the same service. Goals contribute to the configuration hash only. The reviewed CLI candidate workflow uses the contract below.
+- `akuma init --repo PATH` creates a configuration without overwriting an existing file. Default budget: 12 steps, 3 attempts, 120 seconds per command and 1800 seconds per run.
+- Reports support JSON, HTML and Markdown; `akuma coverage coverage.json` imports existing coverage.py totals.
+- `akuma generate --provider ollama --model MODEL --requirement "Test that ships_free accepts 500"` drafts a test for review without executing it.
+- For the explicitly selected `openai` transport, configure a trusted HTTPS chat completions endpoint via `AKUMA_CHAT_URL`, and `AKUMA_API_KEY` through a secret manager. External vendor support is not generally verified.
+- For the single-project dashboard use `akuma serve --repo examples/python --trusted-local --candidate examples/inclusive.diff` only with the trusted example; visit `http://127.0.0.1:8765` and enter the temporary token. Omit execution flags for read-only access.
+- Core CLI exit codes: 0 success, 1 test failure, 2 invalid input, 3 blocked/inconclusive, 130 interruption. Some Lab commands use different exit-code contracts; check their guides.
 
-The scanner copies indexed Python, JS/TS and selected manifests only. No hidden files, dependencies, data fixtures or automatic installs. Use self-contained examples. Arbitrary projects may need assets missing from the snapshot. PASSED applies only to reported checks. Always inspect counts. Reports support json, html and markdown. Set AKUMA_HOME to an owner-only folder outside your project or use ~/.akuma. Delete that folder when idle to erase all local history. Keep reports private.
+</details>
 
-Exit codes are 0 for command success, 1 for test failure, 2 for invalid input, 3 for blocked or inconclusive execution and 130 for interrupted execution. Querying a saved failed run returns 0 if retrieval succeeds.
+## Security and limitations
 
-## Optional provider
+AKUMA is designed for an explicitly trusted operator on a dedicated local machine, not arbitrary untrusted code or public multi-tenant hosting.
 
-    akuma generate --provider ollama --model MODEL --requirement "Test that ships_free accepts 500"
-    akuma coverage coverage.json
+- Use `--trusted-local` only with code you completely trust; tests, Git filters and package scripts can execute with your privileges.
+- Scratch copies protect against accidental changes, not malicious code execution. Use prepared containers on a disposable Linux Docker host for repository execution and read [SECURITY.md](SECURITY.md).
+- Snapshot scanners and native runners have bounded source and dependency support. Runtime imports, configuration, custom build steps, external assets and generated sources may be missed.
+- Tests and independent rules are evidence, not universal correctness guarantees. Partial or unstable runs cannot establish a verified result.
+- Capsules are hash-checked but unsigned; review their contents before sharing.
+- Keep tokens and private source out of public issues, logs and screenshots. Set AKUMA_HOME to a private directory outside the repository (default `~/.akuma`).
+- Inspect proposed changes and replay evidence before applying or publishing a patch. No automatic deployment or merge approval is implied.
 
-Supply an installed local model at loopback port 11434. For cloud use, explicitly choose --provider openai and configure AKUMA_CHAT_URL with your trusted full HTTPS chat completions endpoint and AKUMA_API_KEY through a secret manager. Only enter public requirements. The provider receives the supplied text. Drafts are untrusted JSON for review and are never executed. Coverage imports existing coverage.py JSON totals.
+For troubleshooting installation, missing evidence, dirty snapshots and runtime settings, consult [Studio](docs/STUDIO.md), [runtime validation](docs/RUNTIME_VALIDATION.md) and [environment setup](docs/ENVIRONMENT.md).
 
-See [feature status](docs/FEATURE_MATRIX.md), [progress](docs/PROGRESS.md) and [design](docs/DECISIONS.md).
+## Documentation and contributing
 
-## Verify an inclusive boundary fix
+| Getting started | Advanced | Project |
+| :--- | :--- | :--- |
+| [Beta notes](docs/BETA.md) | [Lab](docs/LAB.md) | [Contributing](CONTRIBUTING.md) |
+| [Studio](docs/STUDIO.md) | [Evidence benchmark](docs/BENCHMARK.md) | [Development progress](docs/PROGRESS.md) |
+| [First review](docs/FIRST_REVIEW.md) | [Automation](docs/AUTOMATION.md) | [Architecture decisions](docs/DECISIONS.md) |
+| [Test Center](docs/TEST_CENTER.md) | [Dependency profiles](docs/DEPENDENCIES.md) | [Security](SECURITY.md) |
+| [Affected tests](docs/AFFECTED.md) | [GitHub App](docs/GITHUB_APP.md) | [Release checklist](docs/RELEASE.md) |
 
-Run from the Git clone on Linux with the virtual environment active. Keep output files outside examples/python.
+[Report a reproducible issue](https://github.com/AmalBajpayee09/Akuma/issues) with the OS, version and a sanitized minimal example. Review the [contribution guide](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md) before submitting changes.
 
-    akuma run --repo examples/python --trusted-local --mode repair --candidate examples/inclusive.diff
+### License
 
-The supplied diff is a reviewed example. The first two executions should fail at 500. A scratch-only edit changes the comparator. Both original tests must then pass. A fresh copy runs both tests again alongside three independent probes derived from the function docstring. The original checkout keeps its defect. A VERIFIED verdict describes this observed evidence only. Use the printed run_id below.
+Original AKUMA code is distributed under the [MIT license](LICENSE). Third-party projects retain their respective licenses and notices; see [third-party inventory](docs/THIRD_PARTY.md).
 
-    akuma debug --run-id RUN_ID
-    akuma verify --run-id RUN_ID
-    akuma capsule export --run-id RUN_ID --out proof.zip
-    akuma capsule replay proof.zip --repo examples/python --trusted-local
+<div align="center">
 
-Verify checks stored evidence. Replay executes a new run and compares outcomes. Use a new archive name. A matching replay exits 0 even when replaying a reproduced failing baseline. Use --reproduce instead of --mode repair and --candidate to capture only a failure.
+**Build confidence in a change, one reproducible check at a time.**
 
-**Scope.** Reproduction requires an explicitly trusted clean Git directory fully represented by the scanner. Every indexed file must match a Git blob byte for byte. Use LF checkouts. Repair currently supports one directly imported Python function with a single integer comparison, a docstring ending in “from N inclusive.” and an unambiguous failing assertion. The only accepted patch is the exact zero-context unified diff replacing > with >= at the same threshold. Other shapes are rejected or require review. No patch is applied to the source checkout. The oracle blocks skips, missing test IDs, regressions and changed protected files.
-
-For experimental model proposals replace --candidate examples/inclusive.diff with --provider ollama --model MODEL or explicitly configure the cloud provider described above. Only the numeric bound and predicate are supplied. A model may propose a comparison operator within budget. The live Ollama check uses qwen2.5-coder:1.5b. Cloud inference remains unverified. No provider is required for the reviewed example.
-
-**Quick selection.** For trusted Python projects, `akuma test --repo PATH --trusted-local --base COMMIT_SHA` follows transitive imports on a clean checkout. Unmapped changes and several ambiguous patterns trigger full regression. Static analysis can miss runtime dependencies. Repair always runs full regression.
-
-## Optional web example
-
-On Linux in the activated environment, install the optional dependencies and browser explicitly.
-
-    python -m pip install ".[browser]"
-    PLAYWRIGHT_BROWSERS_PATH=0 python -m playwright install chromium --only-shell
-    akuma test --repo examples/web --trusted-local
-
-This pytest fixture starts a temporary loopback server. Three HTTP checks cover 499, 500 and invalid input. A headless Chromium click checks the displayed quote. This example requires browser system libraries. Use --suite api or --suite browser to select the corresponding pytest marker.
-These selectors run existing marked tests. There is no general-purpose URL driver.
-To exercise the dashboard run python scripts/check_dashboard.py from the clone.
-
-## Troubleshooting
-
-- If repair is blocked, check git status, the selected root and the candidate path.
-  Generated files inside the fixture can make it dirty. Keep AKUMA_HOME outside it.
-- A missing run usually means a different absolute project path or evidence directory.
-  A modified artifact is also rejected. Create new evidence instead of editing it.
-- If Chromium cannot launch, install the pinned headless shell and its required OS
-  libraries. The API-only fixture runs without the browser extra.
-- If the dashboard refuses the connection, use 127.0.0.1 with the exact port and
-  the token from this server process. Reloading clears the in-memory token.
-
-## Isolated Python repairs
-
-See [runtime validation](docs/RUNTIME_VALIDATION.md) for Docker setup, two historical cases, evidence and limits. The model selects a bounded patch across up to three modules. Docker replay uses the saved patch without inference. Review the resulting diff before applying it. Original files remain unchanged.
-
-For the local AI route, install Ollama, start its loopback service and run the following on a disposable Linux Docker host. No vendor key is needed.
-
-    ollama pull qwen2.5-coder:1.5b
-    docker build -t akuma-runner:local containers
-    python scripts/isolation.py
-    python scripts/linked.py
-
-GitHub Actions starts its own temporary service. It shuts down when the job ends. For optional vendor hosting, AKUMA_CHAT_URL means the vendor's HTTPS chat completions URL and AKUMA_API_KEY means a key issued by that vendor. Pass the vendor's model ID with --model. Keep credentials out of code and logs.
-
-## License
-
-Original Akuma code is distributed under the [MIT license](LICENSE). Third-party projects retain their own licenses.
+</div>
