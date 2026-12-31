@@ -947,3 +947,13 @@ was performed.
 ## 2027-01-01 — AKUMA Check (M1)
 
 Added read-only planning, Python package impact and bounded ESLint JSON / JUnit XML imports. See [Check](CHECK.md). Linux Python 3.12 editable install: 259 tests passed across four workers, including 20 new tests. A real pytest JUnit export imported 20 records. Windows and Docker validation remain open.
+
+## 2027-01-01 — API and browser checks (M2)
+
+Based on the M1 patch confirmed at 39a76e1. Added explicit loopback GET
+assertions, marker discovery and external API, browser JUnit and Ghost imports.
+See [Check](CHECK.md). Linux Python 3.12 passed 271 tests with four warnings
+across four workers. Separate checkout fixture passed three API cases and one
+Chromium browser case. The standalone Ghost demo passed both viewport sizes
+and Check imported both reports together. Node test failures now include
+exit code, timeout flag and duration. Windows suite stability is still open.

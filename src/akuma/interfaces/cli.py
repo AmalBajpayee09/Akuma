@@ -407,7 +407,9 @@ def check(
         [], "--changed", help="Changed Python path, repeatable."
     ),
     report: list[str] = typer.Option(
-        [], "--report", help="eslint:FILE or junit:FILE under the repo."
+        [],
+        "--report",
+        help="TOOL:FILE under repo (eslint, junit, api-junit, browser-junit, api, ghost).",
     ),
     json_output: bool = typer.Option(False, "--json"),
 ):
@@ -432,6 +434,9 @@ def check(
             f"AKUMA Check | {result['indexed']} indexed files | No tests executed"
         )
         typer.echo("Detected test plans: " + (", ".join(result["plan"]) or "none"))
+        for name, paths in result["marked_test_files"].items():
+            if paths:
+                typer.echo(f"{name} markers: " + ", ".join(paths))
         if impact := result["impact"]:
             typer.echo("Python scope: " + impact["scope"])
             for field in ("packages", "selection", "fallback"):
@@ -448,4 +453,38 @@ def check(
                 )
                 typer.echo(f"  {item['state']} {location}{item['id']}")
     if result["status"] == "external_failures":
+        raise typer.Exit(1)
+
+
+@app.command()
+def api_check(
+    port: int = typer.Option(..., min=1024, max=65535),
+    path: str = typer.Option(..., help="Reviewed local route, e.g. /health"),
+    expect_status: int = typer.Option(200, min=200, max=599),
+    expect_json: str | None = None,
+    out: Path | None = None,
+):
+    """Send one GET to your trusted 127.0.0.1 test app and compare the response."""
+    import asyncio
+
+    import httpx
+
+    from akuma.lab.api_check import probe
+
+    try:
+        result = asyncio.run(probe(port, path, expect_status, expect_json))
+        raw = result.model_dump_json()
+        if out:
+            with out.open("x", encoding="utf-8") as stream:
+                stream.write(raw + "\n")
+    except FileExistsError:
+        typer.echo("Output already exists. Choose a new file.", err=True)
+        raise typer.Exit(2) from None
+    except (httpx.HTTPError, OSError, ValueError, RecursionError):
+        typer.echo(
+            "Blocked. Check route, JSON, local service and output path.", err=True
+        )
+        raise typer.Exit(2) from None
+    typer.echo(raw)
+    if not result.passed():
         raise typer.Exit(1)

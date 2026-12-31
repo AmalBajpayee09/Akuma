@@ -22,7 +22,7 @@ def test_real_failure(tmp_path):
 def test_node(tmp_path):
     shutil.copytree("examples/node", tmp_path, dirs_exist_ok=True)
     result, out = execute(command("npm", False, tmp_path), tmp_path, 15)
-    assert result["exit_code"] == 0
+    assert result["exit_code"] == 0, result
     assert parse_tap(out)[0].id == "sum"
 
 

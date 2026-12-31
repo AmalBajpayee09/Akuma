@@ -1,5 +1,6 @@
 """Read-only planning and import of external observations."""
 
+import ast
 import json
 from collections import Counter
 from pathlib import Path
@@ -9,7 +10,7 @@ from xml.etree import ElementTree as ET
 from pydantic import BaseModel
 
 from akuma.core.models import digest
-from akuma.intelligence.graph import analyze
+from akuma.intelligence.graph import analyze, test_path
 from akuma.intelligence.scan import inventory
 from akuma.testing.adapters import clean
 
@@ -22,7 +23,7 @@ class Finding(BaseModel):
 
 
 class Evidence(BaseModel):
-    tool: Literal["eslint", "junit"]
+    tool: Literal["eslint", "junit", "api", "ghost", "api-junit", "browser-junit"]
     sha256: str
     findings: list[Finding]
     provenance: Literal["external"] = "external"
@@ -140,6 +141,57 @@ def junit(data):
     return results
 
 
+def marked_tests(data):
+    try:
+        tree = ast.parse(data)
+    except (SyntaxError, ValueError, RecursionError):
+        return
+    for node in ast.walk(tree):
+        if not isinstance(
+            node, (ast.FunctionDef, ast.AsyncFunctionDef)
+        ) or not node.name.startswith("test"):
+            continue
+        for decorator in node.decorator_list:
+            marker = decorator.func if isinstance(decorator, ast.Call) else decorator
+            if isinstance(marker, ast.Attribute) and marker.attr in ("api", "browser"):
+                parent = marker.value
+                if (
+                    isinstance(parent, ast.Attribute)
+                    and parent.attr == "mark"
+                    and isinstance(parent.value, ast.Name)
+                    and parent.value.id == "pytest"
+                ):
+                    yield marker.attr
+
+
+def web_findings(tool, data):
+    if tool == "api":
+        from akuma.lab.api_check import Observation
+
+        row = Observation.model_validate_json(data)
+        require(row.passed() == (row.verdict == "PASS"))
+        return [Finding(id="GET", state="passed" if row.passed() else "failure")]
+    obj = json.loads(data.decode("utf-8-sig"))
+    require(isinstance(obj, dict) and obj.get("feature") == "ghost")
+    runs = obj["runs"]
+    require(isinstance(runs, list) and len(runs) == 2)
+    findings = []
+    for row, size in zip(runs, [(1366, 768), (390, 844)], strict=True):
+        require(isinstance(row, dict) and (row.get("width"), row.get("height")) == size)
+        require(row.get("verdict") in ("PASS", "FAIL"))
+        findings.append(
+            Finding(
+                id=f"{size[0]}x{size[1]}",
+                state="passed" if row["verdict"] == "PASS" else "failure",
+            )
+        )
+    require(
+        obj.get("verdict")
+        == ("PASS" if all(x.state == "passed" for x in findings) else "FAIL")
+    )
+    return findings
+
+
 def build_plan(repo, changed, reports):
     root = repo.resolve(strict=True)
     index = inventory(root)
@@ -155,13 +207,20 @@ def build_plan(repo, changed, reports):
         "impact": None,
         "status": "planned",
     }
+    sources = {}
+    markers = {"api": [], "browser": []}
+    for key, expected in hashes.items():
+        if not key.endswith(".py") or not (changed or test_path(key)):
+            continue
+        data = read(local(root, key), 500000)
+        require(digest(data) == expected)
+        if changed:
+            sources[key] = data
+        if test_path(key):
+            for name in sorted(set(marked_tests(data))):
+                markers[name].append(clean(key))
+    result["marked_test_files"] = markers
     if changed:
-        sources = {}
-        for key, expected in hashes.items():
-            if key.endswith(".py"):
-                data = read(local(root, key), 500000)
-                require(digest(data) == expected)
-                sources[key] = data
         impact = analyze(sources, changed, package_scope=True)
         result["impact"] = {
             "scope": impact["scope"],
@@ -174,12 +233,19 @@ def build_plan(repo, changed, reports):
     total = 0
     for spec in reports:
         tool, _, name = spec.partition(":")
-        require(tool in ("eslint", "junit"))
+        require(
+            tool in ("eslint", "junit", "api-junit", "browser-junit", "api", "ghost")
+        )
         data = read(local(root, name), 2_000_000)
         sha = digest(data)
         require(sha not in seen)
         seen.add(sha)
-        findings = eslint(root, data) if tool == "eslint" else junit(data)
+        if tool == "eslint":
+            findings = eslint(root, data)
+        elif tool in ("api", "ghost"):
+            findings = web_findings(tool, data)
+        else:
+            findings = junit(data)
         total += len(findings)
         require(total <= 5000)
         evidence = Evidence(tool=tool, sha256=sha, findings=findings)
