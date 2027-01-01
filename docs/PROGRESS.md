@@ -1000,3 +1000,9 @@ failing cases. No package installation or runner execution occurs during check.
 Added static Python project summaries and external pytest-json-report
 imports to check and gate. Tested real assertion and fixture failures.
 Coverage thresholds continue to use the existing coverage.py integration.
+
+## E2.3 · Multi-language planning and external reports
+
+Added advisory JVM, Go, Rust, CMake and .NET project discovery with Go JSON
+and flat TRX imports for check and gate. Verified CTest JUnit output using
+a local passing and failing pair. Go and TRX validation uses sample events.

@@ -181,3 +181,33 @@ Expected failures count as skipped and non-strict unexpected passes count
 as passed. A nonzero session exit with no individual failure produces a
 session error. Only skipped results cannot satisfy the gate. Never commit
 raw reports containing sensitive logs or environment data.
+
+## Multi-language projects
+
+Use `akuma check --repo . --plan --json` and inspect projects. Each entry
+groups sources under the nearest recognized manifest and suggests commands
+relative to that directory. Java and Kotlin use Maven or Gradle, Go uses
+go.mod, Rust uses Cargo, C and C++ use CMake, and C# uses .NET projects or
+solutions. CTest suggestions assume an existing configured build directory.
+Review commands and any project scripts before manual execution.
+
+Language suffixes and text matches are advisory. Comments may match and
+versions, wrappers and plugins are not resolved. Only the first 64 KiB per
+file is sampled. Check project_warnings for the 5,000 file and 8 MB limits.
+The base inventory count and digest exclude this additional scan. A source
+without a recognized manifest is grouped at the repository root.
+
+Import existing UTF-8 reports from inside the repository with commands like
+
+~~~sh
+akuma check --repo . --report go-json:go-results.json
+akuma gate --repo . --report trx:results.trx
+akuma check --repo . --report junit:ctest.xml
+~~~
+
+Go input is a newline-delimited go test -json stream with package start
+and terminal events and paired run and result events. Subtests and parent
+tests count separately. Incomplete streams and unsupported build events
+are blocked. TRX support covers flat TeamTest 2010 UnitTestResult records
+with summary counters. Nested results are unsupported. Other tools can
+supply compatible JUnit XML. Evidence is external and freshness is unknown.

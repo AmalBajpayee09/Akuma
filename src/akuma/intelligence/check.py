@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from akuma.core.models import digest
 from akuma.intelligence.graph import analyze, test_path
+from akuma.intelligence.multilang import projects
 from akuma.intelligence.python_plan import discover
 from akuma.intelligence.scan import inventory
 from akuma.testing.adapters import clean
@@ -25,6 +26,8 @@ class Finding(BaseModel):
 
 class Evidence(BaseModel):
     tool: Literal[
+        "go-json",
+        "trx",
         "pytest-json",
         "jest",
         "vitest",
@@ -371,6 +374,107 @@ def pytest_results(data):
     return findings
 
 
+def go_results(data):
+    states = {"pass": "passed", "fail": "failure", "skip": "skipped"}
+    active = set()
+    running = set()
+    failed = set()
+    results = []
+    for line in data.decode("utf-8-sig").splitlines():
+        event = json.loads(line)
+        require(isinstance(event, dict))
+        action = event.get("Action")
+        package = event.get("Package")
+        name = event.get("Test", "")
+        require(
+            isinstance(package, str)
+            and package.strip()
+            and isinstance(name, str)
+            and isinstance(action, str)
+        )
+        key = (package, name)
+        if action == "start":
+            require(not name and package not in active)
+            active.add(package)
+            continue
+        require(package in active)
+        if action == "run":
+            require(name and key not in running)
+            running.add(key)
+        elif action in ("pause", "cont", "output", "bench"):
+            continue
+        elif action in states:
+            if name:
+                require(key in running)
+                running.remove(key)
+                results.append(
+                    Finding(id=clean(package + "::" + name), state=states[action])
+                )
+                if action == "fail":
+                    failed.add(package)
+            else:
+                active.remove(package)
+                if action == "fail" and package not in failed:
+                    results.append(Finding(id=clean(package), state="error"))
+                failed.discard(package)
+        else:
+            require(False)
+        require(len(results) <= 5000)
+    require(results and not running and not active)
+    return results
+
+
+def trx_results(data):
+    require(b"<!" not in data and b"\0" not in data)
+    root = ET.fromstring(data.decode("utf-8-sig"))
+    ns = "{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}"
+    require(root.tag == ns + "TestRun")
+    summaries = root.findall(ns + "ResultSummary")
+    blocks = root.findall(ns + "Results")
+    require(len(summaries) == len(blocks) == 1)
+    summary = summaries[0]
+    cases = list(blocks[0])
+    require(
+        0 < len(cases) <= 5000
+        and len(cases) == len(root.findall(".//" + ns + "UnitTestResult"))
+    )
+    states = {
+        "Passed": "passed",
+        "Failed": "failure",
+        "NotExecuted": "skipped",
+        "Error": "error",
+        "Timeout": "error",
+        "Aborted": "error",
+    }
+    results = []
+    for case in cases:
+        name = case.get("testName")
+        outcome = case.get("outcome")
+        require(
+            case.tag == ns + "UnitTestResult"
+            and name
+            and name.strip()
+            and outcome in states
+        )
+        results.append(Finding(id=clean(name), state=states[outcome]))
+    counters = summary.find(ns + "Counters")
+    counts = Counter(f.state for f in results)
+    require(counters is not None and counters.get("total") == str(len(results)))
+    for attr, state in (
+        ("passed", "passed"),
+        ("failed", "failure"),
+        ("notExecuted", "skipped"),
+    ):
+        require(counters.get(attr, "0") == str(counts[state]))
+    if (
+        summary.get("outcome") not in ("Completed", "Passed")
+        and not counts["failure"]
+        and not counts["error"]
+    ):
+        results.append(Finding(id="TRX session error", state="error"))
+    return results
+
+
 def build_plan(repo, changed, reports):
     root = repo.resolve(strict=True)
     index = inventory(root)
@@ -380,6 +484,7 @@ def build_plan(repo, changed, reports):
         "schema_version": 1,
         "executed": False,
         "indexed": len(files),
+        "project_warnings": [],
         "javascript": javascript_plans(root, hashes),
         "plan": index["plan"],
         "inventory_sha256": digest(json.dumps(hashes, sort_keys=True).encode()),
@@ -387,6 +492,7 @@ def build_plan(repo, changed, reports):
         "impact": None,
         "status": "planned",
     }
+    result["projects"] = projects(root, result["project_warnings"])
     sources = {}
     markers = {"api": [], "browser": []}
     for key, expected in hashes.items():
@@ -416,6 +522,8 @@ def build_plan(repo, changed, reports):
         require(
             tool
             in (
+                "go-json",
+                "trx",
                 "pytest-json",
                 "jest",
                 "vitest",
@@ -431,7 +539,11 @@ def build_plan(repo, changed, reports):
         sha = digest(data)
         require(sha not in seen)
         seen.add(sha)
-        if tool == "pytest-json":
+        if tool == "go-json":
+            findings = go_results(data)
+        elif tool == "trx":
+            findings = trx_results(data)
+        elif tool == "pytest-json":
             findings = pytest_results(data)
         elif tool in ("jest", "vitest"):
             findings = javascript_results(data)
