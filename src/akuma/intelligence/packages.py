@@ -14,8 +14,9 @@ def owner(path):
     return parts[0]
 
 
-def impact(sources, tests, changed, reverse):
-    owners = {path: owner(path) for path in sources}
+def impact(sources, tests, changed, reverse, *, owners=None):
+    if owners is None:
+        owners = {path: owner(path) for path in sources}
     consumers = defaultdict(set)
     for dependency, users in reverse.items():
         for user in users:

@@ -104,6 +104,7 @@ For the five-language lab and real repository snapshots, see [Docker setup](docs
 
 | Area | What AKUMA provides | Guide |
 | :--- | :--- | :--- |
+| **Map a repository** | Run `akuma understand --repo .` for a read-only map of source files, framework signals, packages, possible routes and tests. | [Repository map](docs/UNDERSTAND.md) |
 | **Plan and gate a change** | Use `akuma check` for discovery, `akuma api-check` for a local GET assertion and `akuma gate` to evaluate imported evidence against coverage and warning thresholds. | [Check and gates](docs/CHECK.md) |
 | **Review code** | Diff Lens finds behavior-changing integer inputs in supported diffs; Patch Duel compares integer predicates offline. | [Diff Lens](docs/DIFF_LENS.md) · [Patch Duel](docs/PATCH_DUEL.md) |
 | **Compare fixes** | Agent Battles evaluates 2–8 submitted Python patches against original tests and an independent rule; Code Duel compares complete Python files or same-base PRs. | [Battles and Code Duel](docs/BATTLES.md) |

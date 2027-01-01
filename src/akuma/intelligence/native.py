@@ -46,7 +46,7 @@ def analyze(files, changed, language, *, package_scope=False):
     )
 
 
-def node(text, suffixes, link, reasons):
+def node(text, suffixes, link, reasons, *, resolve=None):
     for src, body in text.items():
         if re.search(
             r"""\b(?:import\s*\(|require\s*\(\s*(?![\s'"])|require\.resolve|eval\s*\()""",
@@ -64,6 +64,8 @@ def node(text, suffixes, link, reasons):
             if ref.startswith("node:"):
                 continue
             if not ref.startswith(("./", "../")):
+                if resolve is not None and resolve(src, ref):
+                    continue
                 reasons.add("Package or alias outside relative graph")
                 continue
             base = posixpath.normpath(posixpath.join(posixpath.dirname(src), ref))

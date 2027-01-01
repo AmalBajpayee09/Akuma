@@ -10,6 +10,7 @@ from akuma.intelligence.scan import baseline, inventory
 from akuma.interfaces.app_setup import github_setup
 from akuma.interfaces.bot import github_app
 from akuma.interfaces.gate import gate
+from akuma.interfaces.understand import understand
 from akuma.lab.cli import register
 
 app = typer.Typer(pretty_exceptions_enable=False, no_args_is_help=True)
@@ -17,6 +18,7 @@ register(app)
 app.command()(github_app)
 app.command()(github_setup)
 app.command()(gate)
+app.command()(understand)
 
 
 @app.callback(invoke_without_command=True)

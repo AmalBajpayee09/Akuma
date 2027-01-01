@@ -17,3 +17,4 @@ include scripts/bench_impact.py scripts/benchmark.py
 recursive-include examples/package-impact *.py
 include docs/CHECK.md docs/IMPACT_AUDIT.md
 include docs/impact-samples.json
+include docs/UNDERSTAND.md

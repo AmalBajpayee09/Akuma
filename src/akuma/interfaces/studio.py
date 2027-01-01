@@ -340,6 +340,7 @@ class Experiment(BaseModel):
         "repair-module",
         "check-suites",
         "dependencies",
+        "understand",
         "guard",
         "monorepo",
         "mutation",
@@ -425,6 +426,13 @@ def routes(app, studio):
                     raise Problem(
                         "Check the selected language, module layout, worker status and Docker image."
                     ) from exc
+            if job.mode == "understand":
+                from akuma.intelligence.understand import understand
+
+                try:
+                    return understand(studio.module_root or project.workspace.root, job.selected or [])
+                except (OSError, ValueError, RuntimeError, OverflowError) as exc:
+                    raise Problem("Check repository paths, permissions and map limits.") from exc
             if job.mode == "dependencies":
                 from akuma.core.models import digest
                 from akuma.lab.affected import review

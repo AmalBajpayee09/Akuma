@@ -31,10 +31,6 @@ def analyze(files, changed, *, package_scope=False):
     tests = {k for k in sources if test_path(k)}
     changed = sorted(set(changed))
     reasons = set()
-    reverse = defaultdict(set)
-    packages = {
-        k[: -len("/__init__.py")]: k for k in sources if k.endswith("/__init__.py")
-    }
     if not tests:
         reasons.add("No standard Python test files detected")
     if not all(safe_target(k) for k in tests):
@@ -46,6 +42,16 @@ def analyze(files, changed, *, package_scope=False):
         for k in changed
     ):
         reasons.add("Shared setup or package initialization changed")
+    reverse, edges = python_links(files, sources, reasons)
+    return summarize(sources, tests, changed, reverse, reasons, edges, package_scope)
+
+
+def python_links(files, sources, reasons):
+    """Share static Python edges with read-only architecture reports."""
+    reverse = defaultdict(set)
+    packages = {
+        k[: -len("/__init__.py")]: k for k in sources if k.endswith("/__init__.py")
+    }
     # Index nested src layouts without probing the filesystem or changing sys.path.
     layouts = defaultdict(set)
     for path in sources:
@@ -122,7 +128,23 @@ def analyze(files, changed, *, package_scope=False):
                             edges += 1
                             if edges > 60000:
                                 raise ValueError("edge limit")
-    return summarize(sources, tests, changed, reverse, reasons, edges, package_scope)
+    return reverse, edges
+
+
+def covered_sources(tests, reverse):
+    """Find files reachable through test imports, including transitive paths."""
+    covered = set(tests)
+    forward = defaultdict(set)
+    for target, users in reverse.items():
+        for user in users:
+            forward[user].add(target)
+    queue = deque(tests)
+    while queue:
+        for dep in forward[queue.popleft()]:
+            if dep not in covered:
+                covered.add(dep)
+                queue.append(dep)
+    return covered
 
 
 def summarize(sources, tests, changed, reverse, reasons, edges, package_scope=False):
@@ -147,17 +169,7 @@ def summarize(sources, tests, changed, reverse, reasons, edges, package_scope=Fa
             else [chain[-1], "…", *reversed(chain[:22])]
         )
     # A second changed file without test coverage must not hide behind a hit.
-    covered = set(tests)
-    forward = defaultdict(set)
-    for target, users in reverse.items():
-        for user in users:
-            forward[user].add(target)
-    queue = deque(tests)
-    while queue:
-        for dep in forward[queue.popleft()]:
-            if dep not in covered:
-                covered.add(dep)
-                queue.append(dep)
+    covered = covered_sources(tests, reverse)
     if set(changed) - covered:
         reasons.add("At least one change has no known test path")
     targets = graph["tests"] if package_scope else hits

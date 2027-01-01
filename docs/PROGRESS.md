@@ -978,3 +978,13 @@ fresh replay passed. Built wheel and sdist, checked installed dependencies
 and ran web discovery from a fresh wheel environment. See the
 [method and measurements](IMPACT_AUDIT.md). Windows reruns, Docker parity
 and full third-party execution remain open.
+
+## E1 — Repository intelligence
+
+Built separately from the M4 snapshot reported at a13edf5. Release preparation
+remains paused. Added the read-only understand CLI and Studio map, manifest
+boundaries, workspace and alias resolution, framework signals and route hints.
+See [scope and limits](UNDERSTAND.md). Linux Python 3.12 passed 323 tests
+including 20 new cases with four TestClient warnings across four workers.
+Chromium opened the map and exported the expected shop impact as JSON.
+Windows E1 validation and remote synchronization remain pending.

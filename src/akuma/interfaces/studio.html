@@ -1626,6 +1626,8 @@ assert ships_free(500) == True</pre>
           <div id="depPanel" class="stack">
           <div class="mini">Dependency paths · ${esc(state.module_root||p.name)}</div>
           <p>Trace changes across packages in one runnable workspace. Planning runs locally. Testing requires a prepared Docker image.</p>
+          <div class="actions"><button id="depMap">Map repository</button>
+          <small>All supported languages · changed paths optional</small></div>
           <label>Module language
             <select id="depLanguage"><option value="python">Python</option>
             ${state.module_root?'<option value="javascript">JavaScript</option><option value="typescript">TypeScript</option><option value="go">Go</option><option value="java">Java</option>':""}
@@ -1713,6 +1715,42 @@ assert ships_free(500) == True</pre>
           }catch(e){status.textContent=e.message;}
           finally{panel.querySelectorAll("button,textarea,select,#depPackages").forEach(el=>el.disabled=false);}
         }
+        $("depMap").onclick=async()=>{
+          const changed=paths.value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
+          const inputs=panel.querySelectorAll("button,textarea,select,#depPackages");
+          inputs.forEach(el=>el.disabled=true);
+          board.replaceChildren();status.textContent="Mapping repository…";
+          try{
+            const data=await api("/lab",{project,mode:"understand",selected:changed});
+            if(!panel.isConnected||!modal.open)return;
+            status.textContent=data.indexed+" indexed files · "+data.packages.length+" packages · "+data.test_files.length+" test files · no code executed";
+            const list=(title,items)=>{if(items.length)block(title,items.slice(0,60).join("\n")+(items.length>60?"\nSee JSON for the full list.":""));};
+            list("Repository overview",[
+              Object.entries(data.languages).map(([lang,count])=>lang+" ("+count+")").join(" · ")||"No supported sources",
+              data.frameworks.join(" · "),data.package_managers.join(" · ")
+            ].filter(Boolean));
+            if(changed.length){
+              list("Affected packages · "+data.recommendation,data.affected.length?data.affected:["No matching packages"]);
+              list("Linked tests",data.linked_tests);
+            }
+            list("Limitations",data.warnings);
+            list("Workspace members",data.workspace_members);
+            list("Manifest roots",data.manifest_roots);
+            list("Package boundaries",data.packages);
+            list("Dependency → consumers",Object.entries(data.consumers).map(([name,users])=>name+" → "+users.join(", ")));
+            list("Possible routes",data.endpoints.map(r=>r.method+" "+r.path+" · "+r.file+":"+r.line));
+            list("Test files",data.test_files);
+            const save=document.createElement("button");
+            save.textContent="Export repository map";
+            save.onclick=()=>{
+              const link=document.createElement("a");
+              link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+              link.download="akuma-map.json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+            };
+            board.append(save);
+          }catch(e){status.textContent=e.message;}
+          finally{inputs.forEach(el=>el.disabled=false);}
+        };
         $("depPlan").onclick=()=>check("plan");
         if($("depMark")){
           $("depMark").onclick=()=>check("mark");
