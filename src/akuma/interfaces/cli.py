@@ -413,7 +413,7 @@ def check(
     report: list[str] = typer.Option(
         [],
         "--report",
-        help="TOOL:FILE under repo (jest, vitest, eslint, junit, api-junit, browser-junit, api, ghost).",
+        help="TOOL:FILE under repo (pytest-json, jest, vitest, eslint, junit, api-junit, browser-junit, api, ghost).",
     ),
     json_output: bool = typer.Option(False, "--json"),
 ):
@@ -438,6 +438,15 @@ def check(
             f"AKUMA Check | {result['indexed']} indexed files | No tests executed"
         )
         typer.echo("Detected test plans: " + (", ".join(result["plan"]) or "none"))
+        for project in result["python"]:
+            signals = project["managers"] + project["frameworks"]
+            typer.echo(
+                f"Python {project['root']} | {', '.join(signals) or 'project'} | "
+                f"{project['test_definitions']} test definitions | "
+                f"{len(project['possible_routes'])} possible routes"
+            )
+            for command in project["commands"]:
+                typer.echo(f"  Suggested: {command}")
         for project in result["javascript"]:
             signals = project["managers"] + project["frameworks"] + project["runners"]
             script = "test script present" if project["test_script"] else "no test script"

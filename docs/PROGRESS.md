@@ -994,3 +994,9 @@ Windows E1 validation and remote synchronization remain pending.
 Added per-package Jest and Vitest suggestions and external report imports
 for check and gate. Tested both runners with passing, skipped and deliberately
 failing cases. No package installation or runner execution occurs during check.
+
+## E2.2 · Python project discovery and pytest JSON
+
+Added static Python project summaries and external pytest-json-report
+imports to check and gate. Tested real assertion and fixture failures.
+Coverage thresholds continue to use the existing coverage.py integration.

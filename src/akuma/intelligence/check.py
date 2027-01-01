@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from akuma.core.models import digest
 from akuma.intelligence.graph import analyze, test_path
+from akuma.intelligence.python_plan import discover
 from akuma.intelligence.scan import inventory
 from akuma.testing.adapters import clean
 
@@ -24,6 +25,7 @@ class Finding(BaseModel):
 
 class Evidence(BaseModel):
     tool: Literal[
+        "pytest-json",
         "jest",
         "vitest",
         "eslint",
@@ -323,6 +325,52 @@ def javascript_results(data):
     return results
 
 
+def pytest_results(data):
+    report = json.loads(data.decode("utf-8-sig"))
+    require(isinstance(report, dict))
+    summary = report.get("summary")
+    cases = report.get("tests")
+    code = report.get("exitcode")
+    require(type(code) is int and code in range(6))
+    require(
+        isinstance(summary, dict) and isinstance(cases, list) and len(cases) <= 5000
+    )
+    require(type(summary.get("total")) is int and summary["total"] == len(cases))
+    states = {
+        "passed": "passed",
+        "failed": "failure",
+        "error": "error",
+        "skipped": "skipped",
+        "xfailed": "skipped",
+        "xpassed": "passed",
+    }
+    counts = Counter()
+    findings = []
+    seen = set()
+    for case in cases:
+        require(isinstance(case, dict))
+        name = case.get("nodeid")
+        outcome = case.get("outcome")
+        require(isinstance(name, str) and name.strip() and name not in seen)
+        require(isinstance(outcome, str) and outcome in states)
+        seen.add(name)
+        counts[outcome] += 1
+        state = states[outcome]
+        for phase in ("setup", "call", "teardown"):
+            item = case.get(phase, {})
+            require(isinstance(item, dict))
+            if item.get("outcome") == "failed":
+                state = "failure" if phase == "call" else "error"
+        findings.append(Finding(id=clean(name), state=state))
+    for key in states:
+        value = summary.get(key, 0)
+        require(type(value) is int and value == counts[key])
+    if code and not any(f.state in ("failure", "error") for f in findings):
+        findings.append(Finding(id="pytest session error", state="error"))
+    require(findings)
+    return findings
+
+
 def build_plan(repo, changed, reports):
     root = repo.resolve(strict=True)
     index = inventory(root)
@@ -342,15 +390,15 @@ def build_plan(repo, changed, reports):
     sources = {}
     markers = {"api": [], "browser": []}
     for key, expected in hashes.items():
-        if not key.endswith(".py") or not (changed or test_path(key)):
+        if not key.endswith(".py"):
             continue
         data = read(local(root, key), 500000)
         require(digest(data) == expected)
-        if changed:
-            sources[key] = data
+        sources[key] = data
         if test_path(key):
             for name in sorted(set(marked_tests(data))):
                 markers[name].append(clean(key))
+    result["python"] = discover(root, hashes, sources)
     result["marked_test_files"] = markers
     if changed:
         impact = analyze(sources, changed, package_scope=True)
@@ -368,6 +416,7 @@ def build_plan(repo, changed, reports):
         require(
             tool
             in (
+                "pytest-json",
                 "jest",
                 "vitest",
                 "eslint",
@@ -382,7 +431,9 @@ def build_plan(repo, changed, reports):
         sha = digest(data)
         require(sha not in seen)
         seen.add(sha)
-        if tool in ("jest", "vitest"):
+        if tool == "pytest-json":
+            findings = pytest_results(data)
+        elif tool in ("jest", "vitest"):
             findings = javascript_results(data)
         elif tool == "eslint":
             findings = eslint(root, data)

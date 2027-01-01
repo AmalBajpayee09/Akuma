@@ -150,3 +150,34 @@ total, passed and failed test counts. Suite and runner errors count as
 failures even if all listed assertions pass. Skipped-only reports cannot
 satisfy the gate. Tool labels are supplied by the caller. Report contents
 do not prove which runner produced them or which revision was tested.
+
+## Python projects and pytest JSON
+
+Run `akuma check --repo . --plan --json` to inspect the python list.
+AKUMA groups indexed Python sources by nearest recognized manifest,
+configuration or manage.py directory. It looks for Django, FastAPI and
+Flask imports, conventional settings.py paths, literal route decorators,
+pytest markers, test definitions and direct TestCase subclasses. Package
+manager signals come from lockfiles, Pipfile and requirements.txt.
+
+These are static hints. Configuration filenames do not confirm active
+pytest settings. Custom discovery, aliases, inherited tests, generated
+routes and parameter expansions can change runtime results. Inspect
+commands before running them in the corresponding trusted project.
+
+For a trusted project with pytest-json-report already installed, choose an
+unused report filename and run the first command manually. The remaining
+commands only read existing evidence.
+
+~~~sh
+python -m pytest --json-report --json-report-file=pytest-results.json
+akuma check --repo . --report pytest-json:pytest-results.json
+akuma gate --repo . --report pytest-json:pytest-results.json --coverage coverage.json --min-coverage 80
+~~~
+
+The gate example also needs coverage.py JSON. Full pytest reports must
+include unique node IDs, outcomes, matching summary counts and exitcode.
+Expected failures count as skipped and non-strict unexpected passes count
+as passed. A nonzero session exit with no individual failure produces a
+session error. Only skipped results cannot satisfy the gate. Never commit
+raw reports containing sensitive logs or environment data.
