@@ -967,3 +967,14 @@ Linux Python 3.12 passed 296 tests across four workers with four warnings.
 The 25 focused tests covered 148/154 statements across the two new gate
 modules. The sample pricing change identified 500 and returned exit 1 with
 the comparison policy enabled. Windows M3 validation remains open.
+
+## 2027-01-01 — Regression and selection audit (M4)
+
+Based on the M3 patches reported pushed at 0cf48bb. Linux Python 3.12
+passed 303 tests with four warnings across four workers. Both controlled
+regressions were detected in selected and full runs. Elapsed times varied.
+Click and pytest static scans recommended full suites. Repair controls and
+fresh replay passed. Built wheel and sdist, checked installed dependencies
+and ran web discovery from a fresh wheel environment. See the
+[method and measurements](IMPACT_AUDIT.md). Windows reruns, Docker parity
+and full third-party execution remain open.

@@ -12,3 +12,8 @@ include scripts/enterprise.py
 include scripts/lens_action.py src/akuma/lab/lens.py action.yml
 include Start-Akuma.sh Start-Akuma.cmd CHANGELOG.md
 include docs/RELEASE.md docs/BETA.md
+
+include scripts/bench_impact.py scripts/benchmark.py
+recursive-include examples/package-impact *.py
+include docs/CHECK.md docs/IMPACT_AUDIT.md
+include docs/impact-samples.json

@@ -104,6 +104,7 @@ For the five-language lab and real repository snapshots, see [Docker setup](docs
 
 | Area | What AKUMA provides | Guide |
 | :--- | :--- | :--- |
+| **Plan and gate a change** | Use `akuma check` for discovery, `akuma api-check` for a local GET assertion and `akuma gate` to evaluate imported evidence against coverage and warning thresholds. | [Check and gates](docs/CHECK.md) |
 | **Review code** | Diff Lens finds behavior-changing integer inputs in supported diffs; Patch Duel compares integer predicates offline. | [Diff Lens](docs/DIFF_LENS.md) · [Patch Duel](docs/PATCH_DUEL.md) |
 | **Compare fixes** | Agent Battles evaluates 2–8 submitted Python patches against original tests and an independent rule; Code Duel compares complete Python files or same-base PRs. | [Battles and Code Duel](docs/BATTLES.md) |
 | **Explain impact** | Behaviour Change Maps show fixed, regressed and unchanged checks, with before/after outcomes and counterexamples. | [Behaviour maps](docs/BEHAVIOR.md) |
@@ -254,6 +255,8 @@ See [architecture decisions](docs/DECISIONS.md) and [interface contracts](docs/I
 ## Validation and status
 
 **Current package: `0.1.0b1` (public beta preparation, not an officially published release).**
+
+The [test selection audit](docs/IMPACT_AUDIT.md) caught both planted regressions in reduced and full runs. Selecting fewer files did not consistently reduce elapsed time. Static scans of Click and pytest recommended full suites.
 
 Recorded development evidence at the beta checkpoint includes:
 

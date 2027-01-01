@@ -9,3 +9,6 @@ build/
 .akuma/
 node_modules/
 .venv-studio/
+
+/.gate-tests.xml
+/.impact-results.json

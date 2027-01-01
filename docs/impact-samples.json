@@ -1,0 +1,603 @@
+{
+  "python": "3.12.16",
+  "system": "Linux",
+  "repeats": 4,
+  "results": [
+    {
+      "language": "python",
+      "changed": "libs/rates/tax.py",
+      "phases": [
+        {
+          "phase": "clean",
+          "snapshot": "e20bbc86912139e978cc9d58e73951a7c95e7b604a689e901473c6df349bef93",
+          "paths": {
+            "full": [
+              "apps/admin/test_admin.py",
+              "apps/shop/test_label.py",
+              "apps/shop/test_total.py"
+            ],
+            "selected": [
+              "apps/shop/test_label.py",
+              "apps/shop/test_total.py"
+            ]
+          },
+          "median_ms": {
+            "full": 533.0,
+            "selected": 565.0
+          },
+          "samples": [
+            {
+              "full": {
+                "ms": 638,
+                "cases": [
+                  "pytest tests::pytest::apps.admin.test_admin::test_admin_route",
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": []
+              },
+              "selected": {
+                "ms": 565,
+                "cases": [
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": []
+              }
+            },
+            {
+              "selected": {
+                "ms": 565,
+                "cases": [
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": []
+              },
+              "full": {
+                "ms": 533,
+                "cases": [
+                  "pytest tests::pytest::apps.admin.test_admin::test_admin_route",
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": []
+              }
+            },
+            {
+              "full": {
+                "ms": 533,
+                "cases": [
+                  "pytest tests::pytest::apps.admin.test_admin::test_admin_route",
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": []
+              },
+              "selected": {
+                "ms": 565,
+                "cases": [
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": []
+              }
+            },
+            {
+              "selected": {
+                "ms": 517,
+                "cases": [
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": []
+              },
+              "full": {
+                "ms": 517,
+                "cases": [
+                  "pytest tests::pytest::apps.admin.test_admin::test_admin_route",
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": []
+              }
+            }
+          ]
+        },
+        {
+          "phase": "broken",
+          "snapshot": "061fb832c3f73efdfdb6da1740b6b06f475b42e568d705943bb9a673bcd7fb51",
+          "paths": {
+            "full": [
+              "apps/admin/test_admin.py",
+              "apps/shop/test_label.py",
+              "apps/shop/test_total.py"
+            ],
+            "selected": [
+              "apps/shop/test_label.py",
+              "apps/shop/test_total.py"
+            ]
+          },
+          "median_ms": {
+            "full": 565.0,
+            "selected": 549.0
+          },
+          "samples": [
+            {
+              "full": {
+                "ms": 565,
+                "cases": [
+                  "pytest tests::pytest::apps.admin.test_admin::test_admin_route",
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": [
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ]
+              },
+              "selected": {
+                "ms": 502,
+                "cases": [
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": [
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ]
+              }
+            },
+            {
+              "selected": {
+                "ms": 665,
+                "cases": [
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": [
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ]
+              },
+              "full": {
+                "ms": 565,
+                "cases": [
+                  "pytest tests::pytest::apps.admin.test_admin::test_admin_route",
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": [
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ]
+              }
+            },
+            {
+              "full": {
+                "ms": 671,
+                "cases": [
+                  "pytest tests::pytest::apps.admin.test_admin::test_admin_route",
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": [
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ]
+              },
+              "selected": {
+                "ms": 566,
+                "cases": [
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": [
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ]
+              }
+            },
+            {
+              "selected": {
+                "ms": 532,
+                "cases": [
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": [
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ]
+              },
+              "full": {
+                "ms": 501,
+                "cases": [
+                  "pytest tests::pytest::apps.admin.test_admin::test_admin_route",
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": [
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "phase": "restored",
+          "snapshot": "e20bbc86912139e978cc9d58e73951a7c95e7b604a689e901473c6df349bef93",
+          "paths": {
+            "full": [
+              "apps/admin/test_admin.py",
+              "apps/shop/test_label.py",
+              "apps/shop/test_total.py"
+            ],
+            "selected": [
+              "apps/shop/test_label.py",
+              "apps/shop/test_total.py"
+            ]
+          },
+          "median_ms": {
+            "full": 505.5,
+            "selected": 504.0
+          },
+          "samples": [
+            {
+              "full": {
+                "ms": 533,
+                "cases": [
+                  "pytest tests::pytest::apps.admin.test_admin::test_admin_route",
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": []
+              },
+              "selected": {
+                "ms": 502,
+                "cases": [
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": []
+              }
+            },
+            {
+              "selected": {
+                "ms": 565,
+                "cases": [
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": []
+              },
+              "full": {
+                "ms": 502,
+                "cases": [
+                  "pytest tests::pytest::apps.admin.test_admin::test_admin_route",
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": []
+              }
+            },
+            {
+              "full": {
+                "ms": 509,
+                "cases": [
+                  "pytest tests::pytest::apps.admin.test_admin::test_admin_route",
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": []
+              },
+              "selected": {
+                "ms": 506,
+                "cases": [
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": []
+              }
+            },
+            {
+              "selected": {
+                "ms": 502,
+                "cases": [
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": []
+              },
+              "full": {
+                "ms": 465,
+                "cases": [
+                  "pytest tests::pytest::apps.admin.test_admin::test_admin_route",
+                  "pytest tests::pytest::apps.shop.test_label::test_label",
+                  "pytest tests::pytest::apps.shop.test_total::test_total"
+                ],
+                "failed": []
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "javascript",
+      "changed": "src/fee.js",
+      "phases": [
+        {
+          "phase": "clean",
+          "snapshot": "49152813798eed18fad80650507c1be41fc823ce7dc4dcb6b8038591a98f0f54",
+          "paths": {
+            "full": [
+              "tests/fee.test.js",
+              "tests/other.test.js"
+            ],
+            "selected": [
+              "tests/fee.test.js"
+            ]
+          },
+          "median_ms": {
+            "full": 166.0,
+            "selected": 132.5
+          },
+          "samples": [
+            {
+              "full": {
+                "ms": 201,
+                "cases": [
+                  "other",
+                  "threshold"
+                ],
+                "failed": []
+              },
+              "selected": {
+                "ms": 134,
+                "cases": [
+                  "threshold"
+                ],
+                "failed": []
+              }
+            },
+            {
+              "selected": {
+                "ms": 133,
+                "cases": [
+                  "threshold"
+                ],
+                "failed": []
+              },
+              "full": {
+                "ms": 132,
+                "cases": [
+                  "other",
+                  "threshold"
+                ],
+                "failed": []
+              }
+            },
+            {
+              "full": {
+                "ms": 167,
+                "cases": [
+                  "other",
+                  "threshold"
+                ],
+                "failed": []
+              },
+              "selected": {
+                "ms": 132,
+                "cases": [
+                  "threshold"
+                ],
+                "failed": []
+              }
+            },
+            {
+              "selected": {
+                "ms": 132,
+                "cases": [
+                  "threshold"
+                ],
+                "failed": []
+              },
+              "full": {
+                "ms": 165,
+                "cases": [
+                  "other",
+                  "threshold"
+                ],
+                "failed": []
+              }
+            }
+          ]
+        },
+        {
+          "phase": "broken",
+          "snapshot": "143f25386538bed2ebc3f6161348b57e2df7f3a376544dddcef14fd09f0289f0",
+          "paths": {
+            "full": [
+              "tests/fee.test.js",
+              "tests/other.test.js"
+            ],
+            "selected": [
+              "tests/fee.test.js"
+            ]
+          },
+          "median_ms": {
+            "full": 149.5,
+            "selected": 182.0
+          },
+          "samples": [
+            {
+              "full": {
+                "ms": 132,
+                "cases": [
+                  "other",
+                  "threshold"
+                ],
+                "failed": [
+                  "threshold"
+                ]
+              },
+              "selected": {
+                "ms": 132,
+                "cases": [
+                  "threshold"
+                ],
+                "failed": [
+                  "threshold"
+                ]
+              }
+            },
+            {
+              "selected": {
+                "ms": 200,
+                "cases": [
+                  "threshold"
+                ],
+                "failed": [
+                  "threshold"
+                ]
+              },
+              "full": {
+                "ms": 132,
+                "cases": [
+                  "other",
+                  "threshold"
+                ],
+                "failed": [
+                  "threshold"
+                ]
+              }
+            },
+            {
+              "full": {
+                "ms": 167,
+                "cases": [
+                  "other",
+                  "threshold"
+                ],
+                "failed": [
+                  "threshold"
+                ]
+              },
+              "selected": {
+                "ms": 164,
+                "cases": [
+                  "threshold"
+                ],
+                "failed": [
+                  "threshold"
+                ]
+              }
+            },
+            {
+              "selected": {
+                "ms": 200,
+                "cases": [
+                  "threshold"
+                ],
+                "failed": [
+                  "threshold"
+                ]
+              },
+              "full": {
+                "ms": 200,
+                "cases": [
+                  "other",
+                  "threshold"
+                ],
+                "failed": [
+                  "threshold"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "phase": "restored",
+          "snapshot": "49152813798eed18fad80650507c1be41fc823ce7dc4dcb6b8038591a98f0f54",
+          "paths": {
+            "full": [
+              "tests/fee.test.js",
+              "tests/other.test.js"
+            ],
+            "selected": [
+              "tests/fee.test.js"
+            ]
+          },
+          "median_ms": {
+            "full": 173.0,
+            "selected": 164.5
+          },
+          "samples": [
+            {
+              "full": {
+                "ms": 132,
+                "cases": [
+                  "other",
+                  "threshold"
+                ],
+                "failed": []
+              },
+              "selected": {
+                "ms": 166,
+                "cases": [
+                  "threshold"
+                ],
+                "failed": []
+              }
+            },
+            {
+              "selected": {
+                "ms": 165,
+                "cases": [
+                  "threshold"
+                ],
+                "failed": []
+              },
+              "full": {
+                "ms": 204,
+                "cases": [
+                  "other",
+                  "threshold"
+                ],
+                "failed": []
+              }
+            },
+            {
+              "full": {
+                "ms": 201,
+                "cases": [
+                  "other",
+                  "threshold"
+                ],
+                "failed": []
+              },
+              "selected": {
+                "ms": 164,
+                "cases": [
+                  "threshold"
+                ],
+                "failed": []
+              }
+            },
+            {
+              "selected": {
+                "ms": 164,
+                "cases": [
+                  "threshold"
+                ],
+                "failed": []
+              },
+              "full": {
+                "ms": 145,
+                "cases": [
+                  "other",
+                  "threshold"
+                ],
+                "failed": []
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
