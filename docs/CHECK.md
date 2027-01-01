@@ -127,3 +127,26 @@ akuma gate --report junit:tests.xml --report eslint:lint.json --max-warnings 0 -
 
 Blocked takes precedence over failed. Review source paths, rule identifiers
 and test names before publishing exported reports.
+
+## Jest and Vitest
+
+Run `akuma check --repo . --plan` to see each indexed package.json,
+React and Next.js dependencies, test script availability and suggested
+runner commands. The javascript JSON field is advisory. A local packageManager
+declaration overrides nearest lockfile hints for npm, pnpm, Yarn and Bun.
+The older root npm plan label only signals a test script. Suggestions assume
+a trusted package with local binaries on PATH. Review configuration and
+choose unused output paths before manually running a suggestion.
+
+Import existing reports from inside the repository with either command.
+
+~~~sh
+akuma check --repo . --report jest:jest-results.json --json
+akuma gate --repo . --report vitest:vitest-results.json
+~~~
+
+Use Jest JSON or Vitest's JSON reporter with assertionResults, success and
+total, passed and failed test counts. Suite and runner errors count as
+failures even if all listed assertions pass. Skipped-only reports cannot
+satisfy the gate. Tool labels are supplied by the caller. Report contents
+do not prove which runner produced them or which revision was tested.

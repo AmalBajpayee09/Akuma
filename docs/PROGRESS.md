@@ -988,3 +988,9 @@ See [scope and limits](UNDERSTAND.md). Linux Python 3.12 passed 323 tests
 including 20 new cases with four TestClient warnings across four workers.
 Chromium opened the map and exported the expected shop impact as JSON.
 Windows E1 validation and remote synchronization remain pending.
+
+## E2.1 · JavaScript test planning and JSON evidence
+
+Added per-package Jest and Vitest suggestions and external report imports
+for check and gate. Tested both runners with passing, skipped and deliberately
+failing cases. No package installation or runner execution occurs during check.

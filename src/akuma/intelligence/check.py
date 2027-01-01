@@ -23,7 +23,16 @@ class Finding(BaseModel):
 
 
 class Evidence(BaseModel):
-    tool: Literal["eslint", "junit", "api", "ghost", "api-junit", "browser-junit"]
+    tool: Literal[
+        "jest",
+        "vitest",
+        "eslint",
+        "junit",
+        "api",
+        "ghost",
+        "api-junit",
+        "browser-junit",
+    ]
     sha256: str
     findings: list[Finding]
     provenance: Literal["external"] = "external"
@@ -192,6 +201,128 @@ def web_findings(tool, data):
     return findings
 
 
+def javascript_plans(root, hashes):
+    from akuma.intelligence.understand import MANAGERS
+
+    plans = []
+    for key, expected in sorted(hashes.items()):
+        folder = Path(key).parent
+        if Path(key).name != "package.json":
+            continue
+        data = read(local(root, key), 500000)
+        require(digest(data) == expected)
+        try:
+            package = json.loads(data.decode("utf-8-sig"))
+        except (ValueError, RecursionError):
+            continue
+        if not isinstance(package, dict):
+            continue
+        names = set()
+        for section in ("dependencies", "devDependencies", "peerDependencies"):
+            values = package.get(section)
+            if isinstance(values, dict):
+                names.update(values)
+        scripts = package.get("scripts")
+        script = scripts.get("test") if isinstance(scripts, dict) else None
+        script = script.strip() if isinstance(script, str) else ""
+        runner = script.split(maxsplit=1)[0] if script else ""
+        if runner in ("jest", "vitest"):
+            names.add(runner)
+        managers = set()
+        for parent in (folder, *folder.parents):
+            for lock, mgr in MANAGERS.items():
+                if (
+                    mgr in ("npm", "pnpm", "yarn", "bun")
+                    and (root / parent / lock).is_file()
+                ):
+                    managers.add(mgr)
+            if managers:
+                break
+        declared = package.get("packageManager")
+        if isinstance(declared, str) and declared.split("@")[0] in (
+            "npm",
+            "pnpm",
+            "yarn",
+            "bun",
+        ):
+            managers = {declared.split("@")[0]}
+        plans.append(
+            {
+                "package": clean(folder.as_posix()),
+                "managers": sorted(managers),
+                "frameworks": [
+                    label
+                    for dep, label in (("react", "React"), ("next", "Next.js"))
+                    if dep in names
+                ],
+                "runners": sorted(names & {"jest", "vitest"}),
+                "report_commands": [
+                    cmd
+                    for dep, cmd in (
+                        ("jest", "jest --json --outputFile=jest-results.json"),
+                        (
+                            "vitest",
+                            "vitest run --reporter=json --outputFile=vitest-results.json",
+                        ),
+                    )
+                    if dep in names
+                ],
+                "test_script": bool(script),
+            }
+        )
+    return plans
+
+
+def javascript_results(data):
+    states = {
+        "passed": "passed",
+        "failed": "failure",
+        "pending": "skipped",
+        "skipped": "skipped",
+        "todo": "skipped",
+        "disabled": "skipped",
+    }
+    obj = json.loads(data.decode("utf-8-sig"))
+    require(isinstance(obj, dict) and type(obj.get("success")) is bool)
+    suites = obj.get("testResults")
+    require(isinstance(suites, list) and 0 < len(suites) <= 5000)
+    results = []
+    for suite in suites:
+        require(
+            isinstance(suite, dict)
+            and suite.get("status") in ("passed", "failed", "pending", "skipped")
+        )
+        cases = suite.get("assertionResults")
+        require(isinstance(cases, list) and len(results) + len(cases) <= 5000)
+        failed = False
+        for case in cases:
+            require(isinstance(case, dict))
+            name = case.get("fullName") or case.get("title")
+            status = case.get("status")
+            require(
+                isinstance(name, str)
+                and name.strip()
+                and isinstance(status, str)
+                and status in states
+            )
+            failed |= status == "failed"
+            results.append(Finding(id=clean(name), state=states[status]))
+        if suite["status"] == "failed" and not failed:
+            results.append(Finding(id="Suite error", state="error"))
+    counts = Counter(f.state for f in results)
+    for key, expected in (
+        ("numTotalTests", len(results) - counts["error"]),
+        ("numPassedTests", counts["passed"]),
+        ("numFailedTests", counts["failure"]),
+    ):
+        require(type(obj.get(key)) is int and obj[key] == expected)
+    runner_failed = not obj["success"] or obj.get("numFailedTestSuites")
+    if runner_failed and not counts["error"] and not counts["failure"]:
+        results.append(Finding(id="Runner error", state="error"))
+    require(results)
+    return results
+
+
 def build_plan(repo, changed, reports):
     root = repo.resolve(strict=True)
     index = inventory(root)
@@ -201,6 +332,7 @@ def build_plan(repo, changed, reports):
         "schema_version": 1,
         "executed": False,
         "indexed": len(files),
+        "javascript": javascript_plans(root, hashes),
         "plan": index["plan"],
         "inventory_sha256": digest(json.dumps(hashes, sort_keys=True).encode()),
         "reports": [],
@@ -234,13 +366,25 @@ def build_plan(repo, changed, reports):
     for spec in reports:
         tool, _, name = spec.partition(":")
         require(
-            tool in ("eslint", "junit", "api-junit", "browser-junit", "api", "ghost")
+            tool
+            in (
+                "jest",
+                "vitest",
+                "eslint",
+                "junit",
+                "api-junit",
+                "browser-junit",
+                "api",
+                "ghost",
+            )
         )
         data = read(local(root, name), 2_000_000)
         sha = digest(data)
         require(sha not in seen)
         seen.add(sha)
-        if tool == "eslint":
+        if tool in ("jest", "vitest"):
+            findings = javascript_results(data)
+        elif tool == "eslint":
             findings = eslint(root, data)
         elif tool in ("api", "ghost"):
             findings = web_findings(tool, data)
