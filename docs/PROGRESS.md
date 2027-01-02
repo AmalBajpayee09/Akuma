@@ -1006,3 +1006,9 @@ Coverage thresholds continue to use the existing coverage.py integration.
 Added advisory JVM, Go, Rust, CMake and .NET project discovery with Go JSON
 and flat TRX imports for check and gate. Verified CTest JUnit output using
 a local passing and failing pair. Go and TRX validation uses sample events.
+
+## E2.4-A · Detection and local diagnostics
+
+Added detect, project-aware doctor and node:test script recognition.
+Preserved bare doctor JSON. Node version probing requires --versions.
+No dependency installation or project test execution is performed.

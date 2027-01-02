@@ -211,3 +211,33 @@ tests count separately. Incomplete streams and unsupported build events
 are blocked. TRX support covers flat TeamTest 2010 UnitTestResult records
 with summary counters. Nested results are unsupported. Other tools can
 supply compatible JUnit XML. Evidence is external and freshness is unknown.
+
+## Detect and diagnose
+
+~~~sh
+akuma detect --repo .
+akuma detect --repo examples/node --json
+akuma doctor --repo .
+akuma doctor --repo . --json
+akuma doctor --repo examples/node --versions
+~~~
+
+Detect suggests commands relative to each listed directory. JSON includes
+the underlying plans, including projects without a test suggestion.
+A test script beginning with node --test signals node:test. When a single
+manager is known, the suggestion uses the project's test script. Otherwise
+direct runner suggestions omit custom script options and lifecycle hooks.
+Only run commands after reviewing the project.
+
+Bare doctor retains the original host JSON. With --repo, it checks selected
+commands on PATH and common framework distributions in AKUMA's own Python.
+It reports active interpreter isolation and project venv markers separately.
+Review means a tool needs attention, the scan was limited or no command was
+found. Tools_found is advisory. It does not validate dependency trees, build
+artifacts, runtime compatibility or test success. Both statuses exit zero.
+Blocked scans exit 2.
+
+Only use --versions with trusted host tools and PATH. It additionally invokes
+host Node --version outside the project with a three-second timeout. Python
+version is always read from the running interpreter. Other tool checks are
+presence checks. The executed flag refers to project tests.

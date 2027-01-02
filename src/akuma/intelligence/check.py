@@ -233,6 +233,7 @@ def javascript_plans(root, hashes):
         runner = script.split(maxsplit=1)[0] if script else ""
         if runner in ("jest", "vitest"):
             names.add(runner)
+        native_test = script.split()[:2] == ["node", "--test"]
         managers = set()
         for parent in (folder, *folder.parents):
             for lock, mgr in MANAGERS.items():
@@ -260,7 +261,8 @@ def javascript_plans(root, hashes):
                     for dep, label in (("react", "React"), ("next", "Next.js"))
                     if dep in names
                 ],
-                "runners": sorted(names & {"jest", "vitest"}),
+                "runners": sorted(names & {"jest", "vitest"})
+                + (["node:test"] if native_test else []),
                 "report_commands": [
                     cmd
                     for dep, cmd in (

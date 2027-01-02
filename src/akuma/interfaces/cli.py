@@ -9,6 +9,7 @@ from akuma.core.models import VERSION, Budget
 from akuma.intelligence.scan import baseline, inventory
 from akuma.interfaces.app_setup import github_setup
 from akuma.interfaces.bot import github_app
+from akuma.interfaces.detect import detect, show
 from akuma.interfaces.gate import gate
 from akuma.interfaces.understand import understand
 from akuma.lab.cli import register
@@ -18,6 +19,7 @@ register(app)
 app.command()(github_app)
 app.command()(github_setup)
 app.command()(gate)
+app.command()(detect)
 app.command()(understand)
 
 
@@ -34,7 +36,15 @@ def main(
 
 
 @app.command()
-def doctor():
+def doctor(
+    repo: Path | None = None,
+    json_output: bool = typer.Option(False, "--json"),
+    versions: bool = typer.Option(False, "--versions", help="Run trusted host Node version probe."),
+):
+    """Check host tools or inspect a project with --repo."""
+    if repo is not None or versions:
+        return show(repo or Path("."), json_output, diagnose=True, versions=versions)
+
     typer.echo(
         json.dumps(
             {
